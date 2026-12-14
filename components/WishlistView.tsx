@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import { useWishlist } from "@/store/wishlist";
+import { useWishlistReady } from "@/store/hydration";
 import { getWishlistProducts } from "@/app/actions/shop";
 import type { ProductDTO } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
@@ -10,10 +11,9 @@ import { ProductGridSkeleton } from "./ProductGrid";
 
 export function WishlistView() {
   const ids = useWishlist((s) => s.ids);
-  const [hydrated, setHydrated] = useState(() => useWishlist.persist?.hasHydrated() ?? false);
+  const hydrated = useWishlistReady();
   const [products, setProducts] = useState<ProductDTO[] | null>(null);
 
-  useEffect(() => useWishlist.persist.onFinishHydration(() => setHydrated(true)), []);
   useEffect(() => {
     if (!hydrated) return;
     let live = true;

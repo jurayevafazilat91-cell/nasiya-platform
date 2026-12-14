@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
@@ -12,7 +13,9 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
       <Header account={<AccountButton />} />
       <main id="main" className="flex-1">{children}</main>
       <Footer />
-      <CartDrawer />
+      <Suspense>
+        <CartDrawer />
+      </Suspense>
     </>
   );
 }

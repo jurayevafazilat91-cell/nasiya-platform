@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useWishlist } from "@/store/wishlist";
+import { useWishlistReady } from "@/store/hydration";
 
 export function WishlistLink() {
-  const n = useWishlist((s) => s.ids.length);
+  const ready = useWishlistReady();
+  const n = useWishlist((s) => s.ids.length) * Number(ready);
   return (
     <Link href="/wishlist" className="icon-btn hidden sm:grid" aria-label={`Sevimlilar, ${n} ta`}>
       <Heart className="size-5" />

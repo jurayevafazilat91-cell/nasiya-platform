@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ShoppingBag, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCart, cartSubtotal } from "@/store/cart";
+import { useCartReady } from "@/store/hydration";
 import { formatSum } from "@/lib/money";
 import { computeTotals, type CouponLike } from "@/lib/pricing";
 import { checkCoupon } from "@/app/actions/shop";
@@ -16,7 +17,9 @@ export function CartView() {
   const [coupon, setCouponData] = useState<CouponLike | null>(null);
   const subtotal = cartSubtotal(lines);
   const totals = computeTotals(subtotal, coupon, "standard");
+  const ready = useCartReady();
 
+  if (!ready) return <div className="skeleton h-72 rounded-3xl" />;
   if (lines.length === 0)
     return (
       <div className="flex flex-col items-center gap-4 rounded-[2rem] bg-surface py-24 text-center">

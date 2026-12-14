@@ -2,9 +2,11 @@
 import { ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCart, cartCount } from "@/store/cart";
+import { useCartReady } from "@/store/hydration";
 
 export function CartButton() {
-  const count = useCart((s) => cartCount(s.lines));
+  const ready = useCartReady();
+  const count = useCart((s) => cartCount(s.lines)) * Number(ready);
   const setOpen = useCart((s) => s.setOpen);
   return (
     <button onClick={() => setOpen(true)} className="icon-btn" aria-label={`Savat, ${count} ta mahsulot`} data-cart-target>

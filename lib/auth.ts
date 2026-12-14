@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { signToken, verifyToken, SESSION_DAYS } from "./token";
@@ -24,6 +25,7 @@ export async function destroySession() {
 export async function getCurrentUser() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
+  await io(); // token expiry check reads the clock
   const payload = await verifyToken(token);
   if (!payload) return null;
   return db.user.findUnique({

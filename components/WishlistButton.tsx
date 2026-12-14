@@ -3,10 +3,12 @@ import { Heart } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { useWishlist } from "@/store/wishlist";
+import { useWishlistReady } from "@/store/hydration";
 import { cn } from "@/lib/cn";
 
 export function WishlistButton({ id, name, className }: { id: string; name: string; className?: string }) {
-  const on = useWishlist((s) => s.ids.includes(id));
+  const ready = useWishlistReady();
+  const on = useWishlist((s) => s.ids.includes(id)) && ready;
   const toggle = useWishlist((s) => s.toggle);
   return (
     <motion.button
