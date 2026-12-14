@@ -23,9 +23,9 @@ export function couponError(c: CouponLike | null, subtotal: number, now = new Da
   return null;
 }
 
-export function computeTotals(subtotal: number, coupon: CouponLike | null, delivery: Delivery, now = new Date()) {
+export function computeTotals(subtotal: number, coupon: CouponLike | null, delivery: Delivery, now?: Date) {
   let discount = 0;
-  if (coupon && !couponError(coupon, subtotal, now)) {
+  if (coupon && !couponError(coupon, subtotal, now ?? new Date())) {
     discount = coupon.type === "PERCENT" ? Math.floor((subtotal * coupon.value) / 100) : coupon.value;
     discount = Math.min(discount, subtotal);
   }

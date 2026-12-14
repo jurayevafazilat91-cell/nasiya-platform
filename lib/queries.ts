@@ -97,3 +97,10 @@ export async function searchProducts(f: CatalogFilters) {
     priceRange: [bounds._min.price ?? 0, bounds._max.price ?? 0] as const,
   };
 }
+
+export async function getAllSlugs() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog");
+  return db.product.findMany({ select: { slug: true } });
+}

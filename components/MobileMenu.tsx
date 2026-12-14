@@ -9,12 +9,12 @@ export function MobileMenu({ categories }: { categories: { slug: string; name: s
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="icon-btn lg:hidden" onClick={() => setOpen(true)} aria-label="Menyu" aria-expanded={open}>
+      <button className="icon-btn xl:hidden" onClick={() => setOpen(true)} aria-label="Menyu" aria-expanded={open}>
         <Menu className="size-5" />
       </button>
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
             <motion.div className="absolute inset-0 bg-[#0b0e1a]/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
             <motion.nav
               className="absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-surface p-6"
