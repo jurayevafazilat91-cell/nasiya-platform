@@ -30,7 +30,7 @@ export function ProductCard({ p, priority }: { p: ProductDTO; priority?: boolean
           />
         )}
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
-          {off > 0 && <span className="rounded-full bg-anor px-2.5 py-1 font-mono text-xs font-semibold text-white">−{off}%</span>}
+          {off > 0 && <span className="rounded-full bg-anor px-2.5 py-1 font-mono text-xs font-semibold text-on-anor">−{off}%</span>}
           {p.stock === 0 && <span className="rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-bg">Tugagan</span>}
           {p.stock > 0 && p.stock <= 5 && <span className="rounded-full bg-saffron px-2.5 py-1 text-xs font-semibold text-[#12162b]">{p.stock} ta qoldi</span>}
         </div>

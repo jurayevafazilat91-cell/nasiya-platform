@@ -56,7 +56,7 @@ async function Order({ params, searchParams }: PageProps<"/order/[id]">) {
           {order.items.map((it) => (
             <li key={it.id} className="flex items-center gap-4 py-4">
               <Link href={`/product/${it.product.slug}`} className="relative size-16 shrink-0 overflow-hidden rounded-2xl bg-surface-2">
-                <Image src={it.image} alt="" fill sizes="64px" className="object-cover" />
+                <Image src={it.image} alt={it.name} fill sizes="64px" className="object-cover" />
               </Link>
               <div className="min-w-0 flex-1">
                 <Link href={`/product/${it.product.slug}`} className="font-medium hover:text-cobalt">{it.name}</Link>

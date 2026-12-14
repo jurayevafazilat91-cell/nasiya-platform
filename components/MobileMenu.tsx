@@ -4,9 +4,11 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { useModal } from "./useModal";
 
 export function MobileMenu({ categories }: { categories: { slug: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
+  const dialog = useModal(open, () => setOpen(false));
   return (
     <>
       <button className="icon-btn xl:hidden" onClick={() => setOpen(true)} aria-label="Menyu" aria-expanded={open}>
@@ -14,7 +16,7 @@ export function MobileMenu({ categories }: { categories: { slug: string; name: s
       </button>
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
+          <div ref={dialog} className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Menyu">
             <motion.div className="absolute inset-0 bg-[#0b0e1a]/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
             <motion.nav
               className="absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-surface p-6"

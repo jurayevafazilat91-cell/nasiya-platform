@@ -12,7 +12,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         Asosiy qismga o'tish
       </a>
       <Header account={<AccountButton />} />
-      <main id="main" className="flex-1">{children}</main>
+      <main id="main" className="min-h-svh flex-1">{/* keeps the footer below the fold while sections stream in (no layout shift) */}{children}</main>
       <Footer />
       <Suspense>
         <CartDrawer />

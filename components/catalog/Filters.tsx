@@ -6,6 +6,7 @@ import { SlidersHorizontal, Star, X } from "lucide-react";
 import { SORTS, toQueryString, type CatalogFilters, type Sort } from "@/lib/catalog";
 import { formatNumber } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useModal } from "../useModal";
 
 type Ctx = { f: CatalogFilters; set: (patch: Partial<CatalogFilters>) => void; pending: boolean };
 const FiltersCtx = createContext<Ctx | null>(null);
@@ -49,6 +50,7 @@ type Cat = { slug: string; name: string; count: number };
 
 export function Filters({ categories, priceRange }: { categories: Cat[]; priceRange: [number, number] }) {
   const [open, setOpen] = useState(false);
+  const dialog = useModal(open, () => setOpen(false));
   return (
     <>
       <button className="btn-outline lg:hidden" onClick={() => setOpen(true)}>
@@ -59,7 +61,7 @@ export function Filters({ categories, priceRange }: { categories: Cat[]; priceRa
       </aside>
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filtrlar">
+          <div ref={dialog} className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filtrlar">
             <motion.div className="absolute inset-0 bg-[#0b0e1a]/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
             <motion.div
               className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[2rem] bg-surface p-6"
@@ -132,6 +134,8 @@ function FilterBody({ categories, priceRange }: { categories: Cat[]; priceRange:
           <input className="input h-10 px-3 font-mono text-xs" inputMode="numeric" placeholder={formatNumber(priceRange[0])} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))} onBlur={applyPrice} aria-label="Minimal narx" />
           <span className="text-muted">—</span>
           <input className="input h-10 px-3 font-mono text-xs" inputMode="numeric" placeholder={formatNumber(priceRange[1])} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))} onBlur={applyPrice} aria-label="Maksimal narx" />
+          {/* a form with two text fields only submits on Enter when it has a submit button */}
+          <button type="submit" className="sr-only">Narxni qo'llash</button>
         </form>
       </Group>
 

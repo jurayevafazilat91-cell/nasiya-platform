@@ -1,13 +1,14 @@
 "use client";
-import { useActionState, useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createCoupon, deleteCoupon, toggleCoupon } from "@/app/actions/admin";
 import type { FormState } from "@/lib/validators";
 import { cn } from "@/lib/cn";
+import { useFormAction } from "../useFormAction";
 
 export function CouponForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(createCoupon, undefined);
+  const [state, submit, pending] = useFormAction<FormState>(createCoupon, undefined);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.ok) {
@@ -17,7 +18,7 @@ export function CouponForm() {
   }, [state]);
   const err = (k: string) => state?.fields?.[k]?.[0];
   return (
-    <form ref={form} action={action} className="card h-fit space-y-4 p-6">
+    <form ref={form} onSubmit={submit} className="card h-fit space-y-4 p-6">
       <h2 className="font-display font-semibold">Yangi promokod</h2>
       <L label="Kod" error={err("code")}><input name="code" className="input font-mono uppercase" placeholder="YOZ25" required /></L>
       <div className="grid grid-cols-2 gap-3">

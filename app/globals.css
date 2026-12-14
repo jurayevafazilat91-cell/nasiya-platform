@@ -48,6 +48,7 @@
   --color-saffron: var(--saffron);
   --color-anor: var(--anor);
   --color-on-cobalt: var(--on-cobalt);
+  --color-on-anor: var(--on-cobalt); /* anor flips light/dark like cobalt, so the same text colour passes AA */
   --font-sans: var(--font-onest);
   --font-display: var(--font-unbounded);
   --font-mono: var(--font-geist-mono);

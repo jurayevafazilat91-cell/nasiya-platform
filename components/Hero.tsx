@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
@@ -21,18 +22,21 @@ export function Hero({ products }: { products: HeroProduct[] }) {
     <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6">
       <div className="relative grid overflow-hidden rounded-[2rem] bg-cobalt text-white lg:grid-cols-[1.1fr_1fr] dark:bg-[#1a2a8f]">
         <div className="relative z-10 flex flex-col justify-center gap-6 px-6 py-14 sm:px-12 lg:py-24">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/70">Qishki yarmarka · 31-dekabrgacha</p>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/85">Qishki yarmarka · 31-dekabrgacha</p>
           <h1 className="font-display text-[clamp(2.4rem,6vw,4.6rem)] font-semibold leading-[0.98] tracking-tight">
             {words.map((w, i) => (
+              // real spaces between the animated words, so the heading reads as a sentence
+              <Fragment key={i}>
+              {i > 0 && " "}
               <motion.span
-                key={i}
-                className="mr-[0.25em] inline-block"
+                className="inline-block"
                 initial={reduce ? false : { opacity: 0, y: "0.6em", rotate: 4 }}
                 animate={{ opacity: 1, y: 0, rotate: 0 }}
                 transition={{ delay: 0.1 + i * 0.08, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
               >
                 {w}
               </motion.span>
+              </Fragment>
             ))}
           </h1>
           <motion.p

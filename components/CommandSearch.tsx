@@ -1,12 +1,13 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, CornerDownLeft, LayoutGrid, Loader2, Search } from "lucide-react";
 import { quickSearch } from "@/app/actions/shop";
 import { formatSum } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useModal } from "./useModal";
 
 type Result = Awaited<ReturnType<typeof quickSearch>>;
 const POPULAR = ["Quloqchin", "Krossovka", "Atir", "Noutbuk", "Sumka"];
@@ -18,7 +19,7 @@ export function CommandSearch() {
   const [res, setRes] = useState<Result>({ products: [], categories: [] });
   const [active, setActive] = useState(0);
   const [pending, start] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
+  const dialog = useModal(open, () => setOpen(false));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,16 +41,6 @@ export function CommandSearch() {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => input.current?.focus(), 30);
-    document.body.style.overflow = "hidden";
-    return () => {
-      clearTimeout(t);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
-  useEffect(() => {
     if (!q.trim()) return;
     const t = setTimeout(() => start(async () => { setRes(await quickSearch(q)); setActive(0); }), 180);
     return () => clearTimeout(t);
@@ -67,8 +58,7 @@ export function CommandSearch() {
   };
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") setOpen(false);
-    else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length)); }
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     else if (e.key === "Enter") {
       e.preventDefault();
@@ -81,7 +71,7 @@ export function CommandSearch() {
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Qidiruv">
+        <div ref={dialog} className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Qidiruv">
           <motion.div className="absolute inset-0 bg-[#0b0e1a]/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
           <motion.div
             className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl"
@@ -94,7 +84,7 @@ export function CommandSearch() {
             <div className="flex items-center gap-3 border-b border-line px-5">
               {pending ? <Loader2 className="size-5 animate-spin text-muted" /> : <Search className="size-5 text-muted" />}
               <input
-                ref={input}
+                data-autofocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Mahsulot, brend yoki kategoriya…"

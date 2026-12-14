@@ -19,7 +19,7 @@ export function CartButton() {
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.4, opacity: 0 }}
             transition={{ type: "spring", stiffness: 600, damping: 20 }}
-            className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-anor px-1 font-mono text-[11px] font-bold text-white tabular"
+            className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-anor px-1 font-mono text-[11px] font-bold text-on-anor tabular"
           >
             {count}
           </motion.span>

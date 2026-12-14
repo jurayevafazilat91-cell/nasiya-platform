@@ -9,7 +9,7 @@ export function DeleteAddressButton({ id }: { id: string }) {
     <button
       onClick={() => start(() => deleteAddress(id))}
       disabled={pending}
-      className="text-muted hover:text-anor disabled:opacity-40"
+      className="-m-2 grid size-10 place-items-center rounded-full text-muted hover:text-anor disabled:opacity-40"
       aria-label="Manzilni o'chirish"
     >
       <Trash2 className="size-4" />

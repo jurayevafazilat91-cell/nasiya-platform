@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { streamed } from "@/components/admin/streamed";
 import Image from "next/image";
 import { AlertTriangle, ArrowRight, ShoppingCart, TrendingUp, Users, Wallet } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -21,7 +22,9 @@ async function loadDashboard() {
   ]);
 }
 
-export default async function Dashboard() {
+export default streamed(Dashboard);
+
+async function Dashboard() {
   await requireAdmin();
   const [orders30, customers, recent, lowStock, top] = await loadDashboard();
   const live = orders30.filter((o) => o.status !== "CANCELLED");
@@ -54,7 +57,7 @@ export default async function Dashboard() {
         ))}
       </Stagger>
 
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="card p-6">
           <h2 className="mb-4 font-display font-semibold">Kunlik tushum, 14 kun</h2>
           <RevenueChart days={days} />
@@ -74,7 +77,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="card p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display font-semibold">So'nggi buyurtmalar</h2>

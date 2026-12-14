@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { streamed } from "@/components/admin/streamed";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -8,7 +9,9 @@ import { PageHead } from "@/components/admin/PageHead";
 import { DeleteProductButton } from "@/components/admin/DeleteProductButton";
 import { SavedToast } from "@/components/admin/SavedToast";
 
-export default async function AdminProducts({ searchParams }: PageProps<"/admin/products">) {
+export default streamed(AdminProducts);
+
+async function AdminProducts({ searchParams }: PageProps<"/admin/products">) {
   await requireAdmin();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";

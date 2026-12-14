@@ -1,10 +1,13 @@
 import { requireAdmin } from "@/lib/auth";
+import { streamed } from "@/components/admin/streamed";
 import { db } from "@/lib/db";
 import { formatSum } from "@/lib/money";
 import { formatDate } from "@/lib/orders";
 import { PageHead } from "@/components/admin/PageHead";
 
-export default async function AdminUsers() {
+export default streamed(AdminUsers);
+
+async function AdminUsers() {
   await requireAdmin();
   const [users, spent] = await Promise.all([
     db.user.findMany({ where: { passwordHash: { not: "!" } }, orderBy: { createdAt: "desc" }, include: { _count: { select: { orders: true } } } }),

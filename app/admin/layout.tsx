@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminSkeleton } from "@/components/admin/streamed";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin · Bozor" }, robots: { index: false } };
 
@@ -26,7 +27,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </Link>
       </aside>
       <main className="min-w-0 flex-1 p-4 sm:p-8">
-        <Suspense fallback={<div className="space-y-6"><div className="skeleton h-10 w-60 rounded-full" /><div className="skeleton h-96 rounded-3xl" /></div>}>
+        <Suspense fallback={<AdminSkeleton />}>
           <AdminGate>{children}</AdminGate>
         </Suspense>
       </main>

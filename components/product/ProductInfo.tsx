@@ -35,7 +35,7 @@ export function ProductInfo({ p }: { p: ProductDTO }) {
 
       <div className="flex items-center gap-3">
         <Price price={p.price} oldPrice={p.oldPrice} size="lg" />
-        {off > 0 && <span className="rounded-full bg-anor px-2.5 py-1 font-mono text-xs font-semibold text-white">−{off}%</span>}
+        {off > 0 && <span className="rounded-full bg-anor px-2.5 py-1 font-mono text-xs font-semibold text-on-anor">−{off}%</span>}
       </div>
 
       <StockLine stock={p.stock} />

@@ -1,10 +1,13 @@
 import { requireAdmin } from "@/lib/auth";
+import { streamed } from "@/components/admin/streamed";
 import { db } from "@/lib/db";
 import { formatSum } from "@/lib/money";
 import { PageHead } from "@/components/admin/PageHead";
 import { CouponForm, CouponActions } from "@/components/admin/Coupons";
 
-export default async function AdminCoupons() {
+export default streamed(AdminCoupons);
+
+async function AdminCoupons() {
   await requireAdmin();
   const coupons = await db.coupon.findMany({ orderBy: { createdAt: "desc" } });
   return (

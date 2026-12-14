@@ -1,16 +1,17 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { submitReview } from "@/app/actions/account";
 import type { FormState } from "@/lib/validators";
 import { cn } from "@/lib/cn";
+import { useFormAction } from "../useFormAction";
 
 const LABELS = ["", "Yomon", "O'rtacha emas", "Yaxshi", "Juda yaxshi", "A'lo"];
 
 export function ReviewForm({ productId, initial }: { productId: string; initial: { rating: number; comment: string } | null }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(submitReview, undefined);
+  const [state, submit, pending] = useFormAction<FormState>(submitReview, undefined);
   const [rating, setRating] = useState(initial?.rating ?? 0);
   const [hover, setHover] = useState(0);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function ReviewForm({ productId, initial }: { productId: string; initial:
   const shown = hover || rating;
 
   return (
-    <form action={action} className="mt-8 space-y-3 rounded-3xl bg-surface-2 p-5">
+    <form onSubmit={submit} className="mt-8 space-y-3 rounded-3xl bg-surface-2 p-5">
       <p className="font-medium">{initial ? "Sharhingizni tahrirlash" : "Sharh yozish"}</p>
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="rating" value={rating} />

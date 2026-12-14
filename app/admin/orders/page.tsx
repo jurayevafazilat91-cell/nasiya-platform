@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { streamed } from "@/components/admin/streamed";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatSum } from "@/lib/money";
@@ -7,7 +8,9 @@ import { PageHead } from "@/components/admin/PageHead";
 import { StatusSelect } from "@/components/admin/StatusSelect";
 import { cn } from "@/lib/cn";
 
-export default async function AdminOrders({ searchParams }: PageProps<"/admin/orders">) {
+export default streamed(AdminOrders);
+
+async function AdminOrders({ searchParams }: PageProps<"/admin/orders">) {
   await requireAdmin();
   const sp = await searchParams;
   const status = typeof sp.status === "string" && STATUSES.includes(sp.status) ? sp.status : undefined;

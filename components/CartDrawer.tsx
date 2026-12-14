@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useCart, cartSubtotal } from "@/store/cart";
 import { useCartReady } from "@/store/hydration";
 import { refreshCart } from "@/store/refresh";
+import { useModal } from "./useModal";
 import { formatSum } from "@/lib/money";
 import { FREE_SHIPPING_FROM } from "@/lib/pricing";
 
@@ -23,21 +24,12 @@ export function CartDrawer() {
   useEffect(() => {
     if (ready) refreshCart();
   }, [ready]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, setOpen]);
+  const dialog = useModal(open, () => setOpen(false));
 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Savat">
+        <div ref={dialog} className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Savat">
           <motion.div
             className="absolute inset-0 bg-[#0b0e1a]/50 backdrop-blur-sm"
             initial={{ opacity: 0 }}
@@ -54,7 +46,7 @@ export function CartDrawer() {
           >
             <header className="flex items-center justify-between border-b border-line px-6 py-4">
               <h2 className="font-display text-lg font-semibold">Savat</h2>
-              <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Yopish" autoFocus>
+              <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Yopish" data-autofocus>
                 <X className="size-5" />
               </button>
             </header>

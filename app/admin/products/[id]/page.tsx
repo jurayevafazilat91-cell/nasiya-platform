@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { streamed } from "@/components/admin/streamed";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -7,7 +8,9 @@ import { toDTO } from "@/lib/products";
 import { PageHead } from "@/components/admin/PageHead";
 import { ProductEditor } from "@/components/admin/ProductEditor";
 
-export default async function EditProduct({ params }: PageProps<"/admin/products/[id]">) {
+export default streamed(EditProduct);
+
+async function EditProduct({ params }: PageProps<"/admin/products/[id]">) {
   await requireAdmin();
   const { id } = await params;
   const [row, categories] = await Promise.all([

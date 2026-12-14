@@ -36,7 +36,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         errors={state?.fields?.password}
         hint={mode === "register" ? "Kamida 8 ta belgi" : undefined}
         suffix={
-          <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink" aria-label={show ? "Parolni yashirish" : "Parolni ko'rsatish"}>
+          <button type="button" onClick={() => setShow(!show)} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink" aria-label={show ? "Parolni yashirish" : "Parolni ko'rsatish"}>
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         }
@@ -64,13 +64,13 @@ export function Field({ name, label, errors, hint, suffix, ...props }: React.Inp
     <div>
       <label htmlFor={id} className="label">{label}</label>
       <div className="relative">
-        <input id={id} name={name} className="input" aria-invalid={!!errors} aria-describedby={errors ? `${id}-err` : undefined} {...props} />
+        <input id={id} name={name} className={suffix ? "input pr-12" : "input"} aria-invalid={!!errors} aria-describedby={errors ? `${id}-err` : hint ? `${id}-hint` : undefined} {...props} />
         {suffix}
       </div>
       {errors ? (
         <p id={`${id}-err`} className="mt-1.5 text-sm text-anor">{errors[0]}</p>
       ) : hint ? (
-        <p className="mt-1.5 text-xs text-muted">{hint}</p>
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">{hint}</p>
       ) : null}
     </div>
   );

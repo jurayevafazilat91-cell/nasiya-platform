@@ -1,9 +1,9 @@
 export const STATUS: Record<string, { label: string; tone: string }> = {
   PENDING: { label: "Qabul qilindi", tone: "bg-saffron/20 text-ink" },
   PAID: { label: "To'langan", tone: "bg-cobalt-soft text-cobalt" },
-  SHIPPED: { label: "Yo'lda", tone: "bg-feruza/15 text-feruza" },
-  DELIVERED: { label: "Yetkazildi", tone: "bg-feruza text-white" },
-  CANCELLED: { label: "Bekor qilindi", tone: "bg-anor/10 text-anor" },
+  SHIPPED: { label: "Yo'lda", tone: "bg-feruza/15 text-ink" },
+  DELIVERED: { label: "Yetkazildi", tone: "bg-feruza text-[#0b0e1a]" },
+  CANCELLED: { label: "Bekor qilindi", tone: "bg-anor/15 text-ink" },
 };
 export const STATUSES = Object.keys(STATUS);
 

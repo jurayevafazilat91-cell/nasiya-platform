@@ -1,11 +1,12 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { saveProduct } from "@/app/actions/admin";
 import type { FormState } from "@/lib/validators";
 import { cn } from "@/lib/cn";
+import { useFormAction } from "../useFormAction";
 
 export type EditorProduct = {
   id?: string; name: string; brand: string; categoryId: string; description: string; price: number; oldPrice: number | null;
@@ -13,13 +14,13 @@ export type EditorProduct = {
 };
 
 export function ProductEditor({ product, categories }: { product?: EditorProduct; categories: { id: string; name: string }[] }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveProduct, undefined);
+  const [state, submit, pending] = useFormAction<FormState>(saveProduct, undefined);
   const [images, setImages] = useState(product?.images.join("\n") ?? "");
   const err = (k: string) => state?.fields?.[k]?.[0];
   const preview = images.split("\n").map((s) => s.trim()).filter((s) => s.startsWith("https://images.unsplash.com/"));
 
   return (
-    <form action={action} className="grid gap-6 xl:grid-cols-[1fr_340px]">
+    <form onSubmit={submit} className="grid gap-6 xl:grid-cols-[1fr_340px]">
       {product?.id && <input type="hidden" name="id" value={product.id} />}
       <div className="card space-y-5 p-6">
         <F label="Nomi" error={err("name")}><input name="name" defaultValue={product?.name} className="input" required /></F>
