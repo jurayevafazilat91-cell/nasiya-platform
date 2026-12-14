@@ -1,6 +1,6 @@
 # Reja
 
-- [ ] 1. Asos: dizayn tizimi, layout, tema, Prisma schema + seed, test sozlash
+- [x] 1. Asos: dizayn tizimi, layout, tema, Prisma schema + seed, test sozlash
 - [ ] 2. Katalog: filtr, saralash, qidiruv, sahifalash
 - [ ] 3. Mahsulot sahifasi, savat, sevimlilar
 - [ ] 4. Auth: ro'yxatdan o'tish, kirish, chiqish, sessiya

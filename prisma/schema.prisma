@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -10,4 +5,125 @@ generator client {
 
 datasource db {
   provider = "sqlite"
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         String    @default("USER") // USER | ADMIN
+  createdAt    DateTime  @default(now())
+  orders       Order[]
+  reviews      Review[]
+  addresses    Address[]
+}
+
+model Address {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName String
+  phone    String
+  city     String
+  address  String
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  slug     String    @unique
+  name     String
+  image    String
+  products Product[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  brand       String
+  description String
+  price       Int // so'm
+  oldPrice    Int?
+  stock       Int         @default(0)
+  images      String // JSON string[]
+  colors      String      @default("[]") // JSON string[]
+  sizes       String      @default("[]") // JSON string[]
+  specs       String      @default("{}") // JSON Record<string,string>
+  rating      Float       @default(0)
+  reviewCount Int         @default(0)
+  sold        Int         @default(0)
+  featured    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  reviews     Review[]
+  orderItems  OrderItem[]
+
+  @@index([categoryId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  number         Int         @unique
+  status         String      @default("PAID") // PENDING | PAID | SHIPPED | DELIVERED | CANCELLED
+  subtotal       Int
+  discount       Int         @default(0)
+  shipping       Int
+  total          Int
+  couponCode     String?
+  fullName       String
+  phone          String
+  city           String
+  address        String
+  note           String?
+  delivery       String // standard | express
+  payment        String // card | cash
+  createdAt      DateTime    @default(now())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  items          OrderItem[]
+
+  @@index([userId])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  image     String
+  price     Int
+  quantity  Int
+  color     String?
+  size      String?
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  type        String // PERCENT | FIXED
+  value       Int
+  minSubtotal Int       @default(0)
+  active      Boolean   @default(true)
+  expiresAt   DateTime?
+  usageLimit  Int?
+  used        Int       @default(0)
+  createdAt   DateTime  @default(now())
 }

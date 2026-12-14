@@ -1,0 +1,18 @@
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { CartDrawer } from "@/components/CartDrawer";
+import { AccountButton } from "@/components/AccountButton";
+
+export default function ShopLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-cobalt focus:px-4 focus:py-2 focus:text-on-cobalt">
+        Asosiy qismga o'tish
+      </a>
+      <Header account={<AccountButton />} />
+      <main id="main" className="flex-1">{children}</main>
+      <Footer />
+      <CartDrawer />
+    </>
+  );
+}
