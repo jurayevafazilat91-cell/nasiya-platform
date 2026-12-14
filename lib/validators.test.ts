@@ -30,3 +30,22 @@ describe("safeNext", () => {
     expect(safeNext(null)).toBe("/account");
   });
 });
+
+import { reviewSchema, profileSchema } from "./validators";
+
+describe("reviewSchema", () => {
+  it("accepts 1-5 stars with a short comment", () => {
+    expect(reviewSchema.safeParse({ productId: "p", rating: 5, comment: "Juda zo'r mahsulot" }).success).toBe(true);
+  });
+  it("rejects out-of-range rating and too-short comment", () => {
+    expect(reviewSchema.safeParse({ productId: "p", rating: 6, comment: "Juda zo'r mahsulot" }).success).toBe(false);
+    expect(reviewSchema.safeParse({ productId: "p", rating: 4, comment: "ok" }).success).toBe(false);
+  });
+});
+
+describe("profileSchema", () => {
+  it("normalizes phone and allows empty phone", () => {
+    expect(profileSchema.parse({ name: "Ali", phone: "+998 (90) 123-45-67" })).toEqual({ name: "Ali", phone: "+998901234567" });
+    expect(profileSchema.parse({ name: "Ali", phone: "" })).toEqual({ name: "Ali", phone: null });
+  });
+});

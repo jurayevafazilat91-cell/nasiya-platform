@@ -7,6 +7,7 @@ import { getAllSlugs, getProductBySlug, getRelated, getReviews } from "@/lib/que
 import { Gallery } from "@/components/product/Gallery";
 import { ProductInfo } from "@/components/product/ProductInfo";
 import { ProductTabs } from "@/components/product/ProductTabs";
+import { ReviewGate } from "@/components/product/ReviewGate";
 import { Section } from "@/components/Section";
 import { ProductGrid } from "@/components/ProductGrid";
 
@@ -50,6 +51,7 @@ async function Product({ params }: { params: PageProps<"/product/[slug]">["param
           description={p.description}
           specs={p.specs}
           rating={p.rating}
+          reviewForm={<Suspense fallback={null}><ReviewGate productId={p.id} slug={p.slug} /></Suspense>}
           reviews={reviews.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, name: r.user.name, date: r.createdAt.toISOString() }))}
         />
       </div>

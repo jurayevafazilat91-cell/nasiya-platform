@@ -32,3 +32,14 @@ export function safeNext(next: unknown, fallback = "/account"): string {
 }
 
 export type FormState = { error?: string; fields?: Record<string, string[] | undefined>; values?: Record<string, string>; ok?: boolean } | undefined;
+
+export const reviewSchema = z.object({
+  productId: z.string().min(1).max(40),
+  rating: z.coerce.number().int().min(1, "Baho tanlang").max(5),
+  comment: z.string().trim().min(5, "Kamida 5 ta belgi yozing").max(1000),
+});
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(2, "Ismingizni kiriting").max(60),
+  phone: z.union([z.literal("").transform(() => null), phone]),
+});
