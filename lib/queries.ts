@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "./db";
 import { toDTO } from "./products";
+import { buildOrderBy, buildWhere, PAGE_SIZE, type CatalogFilters } from "./catalog";
 
 const catSelect = { category: { select: { slug: true, name: true } } } as const;
 
@@ -77,4 +78,22 @@ export async function getProductsByIds(ids: string[]) {
   cacheTag("catalog");
   const rows = await db.product.findMany({ where: { id: { in: ids } }, include: catSelect });
   return rows.map(toDTO);
+}
+
+export async function searchProducts(f: CatalogFilters) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog");
+  const where = buildWhere(f);
+  const [total, rows, bounds] = await Promise.all([
+    db.product.count({ where }),
+    db.product.findMany({ where, include: catSelect, orderBy: buildOrderBy(f.sort), skip: (f.page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    db.product.aggregate({ _min: { price: true }, _max: { price: true } }),
+  ]);
+  return {
+    total,
+    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    products: rows.map(toDTO),
+    priceRange: [bounds._min.price ?? 0, bounds._max.price ?? 0] as const,
+  };
 }

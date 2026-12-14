@@ -2,9 +2,9 @@ import type { ProductDTO } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
 import { Stagger } from "./Reveal";
 
-export function ProductGrid({ products }: { products: ProductDTO[] }) {
+export function ProductGrid({ products, dense }: { products: ProductDTO[]; dense?: boolean }) {
   return (
-    <Stagger className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+    <Stagger className={`grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 ${dense ? "" : "lg:grid-cols-4"}`}>
       {products.map((p) => (
         <ProductCard key={p.id} p={p} />
       ))}
