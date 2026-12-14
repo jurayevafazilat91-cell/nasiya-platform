@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -11,6 +11,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [state, action, pending] = useActionState<FormState, FormData>(mode === "login" ? login : register, undefined);
   const next = useSearchParams().get("next") ?? "";
   const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (state?.redirect) window.location.assign(state.redirect);
+  }, [state]);
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
 
   return (
@@ -38,8 +41,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </button>
         }
       />
-      <button className="btn-primary h-12 w-full" disabled={pending}>
-        {pending && <Loader2 className="size-4 animate-spin" />}
+      <button className="btn-primary h-12 w-full" disabled={pending || !!state?.redirect}>
+        {(pending || state?.redirect) && <Loader2 className="size-4 animate-spin" />}
         {mode === "login" ? "Kirish" : "Hisob yaratish"}
       </button>
       <p className="text-center text-sm text-muted">

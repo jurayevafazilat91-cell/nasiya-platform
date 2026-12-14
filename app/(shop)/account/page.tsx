@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { OrderRow } from "@/components/account/OrderRow";
-import { ArrowRight, LogOut, MapPin, Package, Wallet } from "lucide-react";
+import { ArrowRight, MapPin, Package, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatSum } from "@/lib/money";
-import { logout } from "@/app/actions/auth";
+import { LogoutButton } from "@/components/account/LogoutButton";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { DeleteAddressButton } from "@/components/account/DeleteAddressButton";
 import { Stagger } from "@/components/Reveal";
@@ -41,9 +41,7 @@ async function Account() {
             <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Salom, {user.name.split(" ")[0]}</h1>
           </div>
         </div>
-        <form action={logout}>
-          <button className="btn-outline"><LogOut className="size-4" /> Chiqish</button>
-        </form>
+        <LogoutButton />
       </div>
 
       <Stagger className="mb-10 grid gap-4 sm:grid-cols-3">

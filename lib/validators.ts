@@ -31,7 +31,7 @@ export function safeNext(next: unknown, fallback = "/account"): string {
   return typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : fallback;
 }
 
-export type FormState = { error?: string; fields?: Record<string, string[] | undefined>; values?: Record<string, string>; ok?: boolean } | undefined;
+export type FormState = { error?: string; fields?: Record<string, string[] | undefined>; values?: Record<string, string>; ok?: boolean; redirect?: string } | undefined;
 
 export const reviewSchema = z.object({
   productId: z.string().min(1).max(40),

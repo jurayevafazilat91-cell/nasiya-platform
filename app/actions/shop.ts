@@ -23,3 +23,18 @@ export async function getWishlistProducts(ids: unknown) {
   const products = await getProductsByIds([...parsed.data].sort());
   return parsed.data.map((id) => products.find((p) => p.id === id)).filter((p) => !!p);
 }
+
+export async function quickSearch(raw: unknown) {
+  const q = z.string().trim().min(1).max(60).safeParse(raw);
+  if (!q.success) return { products: [], categories: [] };
+  const [products, categories] = await Promise.all([
+    db.product.findMany({
+      where: { OR: [{ name: { contains: q.data } }, { brand: { contains: q.data } }] },
+      select: { id: true, slug: true, name: true, brand: true, price: true, images: true },
+      orderBy: { sold: "desc" },
+      take: 6,
+    }),
+    db.category.findMany({ where: { name: { contains: q.data } }, select: { slug: true, name: true }, take: 3 }),
+  ]);
+  return { products: products.map((p) => ({ ...p, image: JSON.parse(p.images)[0] as string, images: undefined })), categories };
+}

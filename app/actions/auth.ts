@@ -1,6 +1,5 @@
 "use server";
 import bcrypt from "bcryptjs";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { loginSchema, registerSchema, safeNext, type FormState } from "@/lib/validators";
@@ -25,7 +24,8 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   }
   clearFailures(email);
   await createSession(user.id, user.role);
-  redirect(safeNext(form.get("next"), user.role === "ADMIN" ? "/admin" : "/account"));
+  // Full page load on the client (not redirect()): the router would reuse routes cached while signed out.
+  return { redirect: safeNext(form.get("next"), user.role === "ADMIN" ? "/admin" : "/account") };
 }
 
 export async function register(_: FormState, form: FormData): Promise<FormState> {
@@ -37,10 +37,9 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
 
   const user = await db.user.create({ data: { name, email, passwordHash: await bcrypt.hash(password, 10) } });
   await createSession(user.id, user.role);
-  redirect(safeNext(form.get("next")));
+  return { redirect: safeNext(form.get("next")) };
 }
 
 export async function logout() {
   await destroySession();
-  redirect("/");
 }

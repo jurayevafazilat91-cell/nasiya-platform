@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
+import { CommandSearch } from "@/components/CommandSearch";
 import { AccountButton } from "@/components/AccountButton";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
       <Footer />
       <Suspense>
         <CartDrawer />
+        <CommandSearch />
       </Suspense>
     </>
   );

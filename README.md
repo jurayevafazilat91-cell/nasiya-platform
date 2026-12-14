@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bozor — onlayn do'kon
 
-## Getting Started
+Next.js 16 (App Router) + Prisma 7 (SQLite) + Tailwind 4 + Motion asosidagi to'liq funksiyali e-commerce demo. Interfeys o'zbekcha, narxlar so'mda, to'lov **simulyatsiya** (haqiqiy pul yechilmaydi).
 
-First, run the development server:
+## Ishga tushirish
 
-```bash
+```powershell
+npm install
+Copy-Item .env.example .env   # keyin AUTH_SECRET ga kamida 32 belgili tasodifiy qiymat yozing
+npx prisma migrate dev
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Brauzerda: http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Bazani boshidan to'ldirish: `npm run db:reset` (hamma ma'lumot o'chadi va seed qayta ishlaydi).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Demo hisoblar
 
-## Learn More
+| Rol | Email | Parol |
+|-----|-------|-------|
+| Xaridor | demo@bozor.uz | demo12345 |
+| Admin | admin@bozor.uz | admin12345 |
 
-To learn more about Next.js, take a look at the following resources:
+## Test kartalar (simulyatsiya)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Karta | Natija |
+|-------|--------|
+| 4242 4242 4242 4242 | Muvaffaqiyatli to'lov |
+| 4000 0000 0000 0002 | Rad etiladi |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Istalgan kelajakdagi muddat (masalan `12/29`) va istalgan 3 xonali CVC. "Qabul qilganda" (naqd) usuli ham bor.
 
-## Deploy on Vercel
+## Promokodlar
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`BOZOR10` (−10%), `YANGI50` (−50 000 so'm, 300 000 dan), `FERUZA20` (−20%, 1 000 000 dan).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Imkoniyatlar
+
+- Katalog: kategoriya, narx, reyting, mavjudlik filtrlari, saralash, qidiruv, sahifalash (URL orqali)
+- **Ctrl/⌘ + K** — tezkor qidiruv palitrasi
+- Mahsulot sahifasi: galereya, rang/o'lcham, sharhlar (faqat sotib olganlar yozadi), o'xshash mahsulotlar
+- Savat (drawer + sahifa), "uchib tushish" animatsiyasi, promokod, bepul yetkazish chegarasi (500 000 so'm)
+- Sevimlilar, light/dark tema
+- Ro'yxatdan o'tish / kirish (bcrypt + imzolangan httpOnly cookie), kirish urinishlari cheklovi
+- 3 qadamli checkout: narx, chegirma va qoldiq serverda qayta hisoblanadi (tranzaksiyada)
+- Kabinet: profil, manzillar, buyurtmalar tarixi va holat timeline
+- Admin (`/admin`): dashboard va sotuv grafigi, mahsulot CRUD, buyurtma holatlari, promokodlar, mijozlar
+
+## Testlar
+
+```powershell
+npm test            # Vitest: narx, kupon, savat, katalog, validatsiya, sessiya, checkout, admin
+npm run test:e2e    # Playwright: katalog → savat → kirish → checkout (o'rnatilgan Google Chrome kerak)
+```
+
+E2E test lokal bazada haqiqiy buyurtma yaratadi (demo xaridor, naqd to'lov).
+
+## Eslatmalar
+
+- Mahsulot rasmlari — `images.unsplash.com` havolalari (fayl yuklash yo'q).
+- Kirish cheklovi xotirada saqlanadi: bitta server jarayoni uchun yetarli, bir nechta instansiyada Redis kabi umumiy omborga o'tkazish kerak.
