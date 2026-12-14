@@ -27,8 +27,12 @@ export const addressSchema = z.object({
 });
 
 /** Only same-origin paths: blocks `//host`, `/\host` and absolute URLs (open redirect). */
+/** Record ids arriving as server action arguments (those are untyped at runtime). */
+export const idSchema = z.string().min(1).max(40);
+
 export function safeNext(next: unknown, fallback = "/account"): string {
-  return typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : fallback;
+  // Browsers strip tabs/newlines from URLs, so "/\t/evil.com" would become "//evil.com": reject control chars outright.
+  return typeof next === "string" && /^\/(?![/\\])/.test(next) && !/[\x00-\x1f\x7f\\]/.test(next) ? next : fallback;
 }
 
 export type FormState = { error?: string; fields?: Record<string, string[] | undefined>; values?: Record<string, string>; ok?: boolean; redirect?: string } | undefined;

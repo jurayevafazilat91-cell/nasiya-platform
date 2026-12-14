@@ -5,7 +5,7 @@ export const SESSION_DAYS = 7;
 
 function key() {
   const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 32) throw new Error("AUTH_SECRET must be set (32+ chars)");
+  if (!s || s.length < 32 || s.includes("change-me")) throw new Error("AUTH_SECRET must be set (32+ chars)");
   return new TextEncoder().encode(s);
 }
 

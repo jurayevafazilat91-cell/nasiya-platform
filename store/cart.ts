@@ -29,6 +29,22 @@ export function setLineQty(lines: CartLine[], key: string, qty: number): CartLin
   return lines.map((l) => (l.key === key ? { ...l, quantity: clamp(qty, l.stock) } : l));
 }
 
+type Fresh = { id: string; name: string; price: number; stock: number };
+
+/** Refresh persisted lines with current server data; products no longer sold are dropped. */
+export function syncLines(lines: CartLine[], fresh: Fresh[]): CartLine[] {
+  let changed = false;
+  const next = lines.flatMap((l) => {
+    const p = fresh.find((f) => f.id === l.productId);
+    if (!p) return (changed = true), [];
+    const quantity = clamp(l.quantity, p.stock);
+    if (p.name === l.name && p.price === l.price && p.stock === l.stock && quantity === l.quantity) return [l];
+    changed = true;
+    return [{ ...l, name: p.name, price: p.price, stock: p.stock, quantity }];
+  });
+  return changed ? next : lines;
+}
+
 type CartState = {
   lines: CartLine[];
   open: boolean;
@@ -37,6 +53,7 @@ type CartState = {
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
+  sync: (fresh: Fresh[]) => void;
   setOpen: (open: boolean) => void;
   setCoupon: (code: string | null) => void;
 };
@@ -51,6 +68,7 @@ export const useCart = create<CartState>()(
       setQty: (key, qty) => set((s) => ({ lines: setLineQty(s.lines, key, qty) })),
       remove: (key) => set((s) => ({ lines: s.lines.filter((l) => l.key !== key) })),
       clear: () => set({ lines: [], coupon: null }),
+      sync: (fresh) => set((s) => ({ lines: syncLines(s.lines, fresh) })),
       setOpen: (open) => set({ open }),
       setCoupon: (coupon) => set({ coupon }),
     }),

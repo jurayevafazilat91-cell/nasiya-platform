@@ -26,6 +26,8 @@ describe("safeNext", () => {
     expect(safeNext("/account?tab=1")).toBe("/account?tab=1");
     expect(safeNext("//evil.com")).toBe("/account");
     expect(safeNext("https://evil.com")).toBe("/account");
+    expect(safeNext("/\t/evil.com")).toBe("/account");
+    expect(safeNext("/\n/evil.com")).toBe("/account");
     expect(safeNext("/\\evil.com")).toBe("/account");
     expect(safeNext(null)).toBe("/account");
   });

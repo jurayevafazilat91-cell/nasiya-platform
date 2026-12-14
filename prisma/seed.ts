@@ -93,6 +93,8 @@ const reviewTexts = [
 ];
 
 async function main() {
+  // Demo accounts have public passwords (shown on /login and in README).
+  if (process.env.NODE_ENV === "production") throw new Error("Demo seed is for local development only");
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
   await db.review.deleteMany();

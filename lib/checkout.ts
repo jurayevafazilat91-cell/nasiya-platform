@@ -28,6 +28,7 @@ export const checkoutSchema = z.discriminatedUnion("payment", [
     note: z.string().trim().max(300).optional(),
     couponCode: z.string().trim().toUpperCase().max(32).optional(),
     saveAddress: z.boolean().optional(),
+    expectedTotal: z.number().int().min(0).optional(), // the total the buyer saw on the Pay button
   }),
 );
 export type CheckoutInput = z.input<typeof checkoutSchema>;

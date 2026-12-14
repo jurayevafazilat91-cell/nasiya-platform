@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { canTransition, couponFormSchema, productFormSchema, slugify } from "@/lib/admin";
 import { STATUSES } from "@/lib/orders";
-import type { FormState } from "@/lib/validators";
+import { idSchema, type FormState } from "@/lib/validators";
 
 // Every action re-checks the role: server actions are public endpoints regardless of which page renders them.
 
@@ -34,8 +34,9 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   redirect("/admin/products?saved=1");
 }
 
-export async function deleteProduct(id: string): Promise<{ error?: string }> {
+export async function deleteProduct(rawId: string): Promise<{ error?: string }> {
   await requireAdmin();
+  const id = idSchema.parse(rawId);
   const sold = await db.orderItem.count({ where: { productId: id } });
   if (sold) return { error: "Bu mahsulot buyurtmalarda bor. O'chirish o'rniga zaxirani 0 qiling." };
   await db.product.delete({ where: { id } });
@@ -43,22 +44,27 @@ export async function deleteProduct(id: string): Promise<{ error?: string }> {
   return {};
 }
 
-export async function updateOrderStatus(id: string, status: string): Promise<{ error?: string }> {
+export async function updateOrderStatus(rawId: string, status: string): Promise<{ error?: string }> {
   await requireAdmin();
+  const id = idSchema.parse(rawId);
   if (!STATUSES.includes(status)) return { error: "Noma'lum holat" };
   const order = await db.order.findUnique({ where: { id }, include: { items: true } });
   if (!order) return { error: "Buyurtma topilmadi" };
   if (!canTransition(order.status, status)) return { error: "Bu holatga o'tkazib bo'lmaydi" };
 
-  await db.$transaction(async (tx) => {
+  const changed = await db.$transaction(async (tx) => {
     // Status is re-checked in the WHERE so two admins can't cancel (and restock) the same order twice.
     const { count } = await tx.order.updateMany({ where: { id, status: order.status }, data: { status } });
-    if (count !== 1) throw new Error("Buyurtma holati o'zgargan, sahifani yangilang");
+    if (count !== 1) return false;
     if (status === "CANCELLED") {
       for (const it of order.items)
         await tx.product.update({ where: { id: it.productId }, data: { stock: { increment: it.quantity }, sold: { decrement: it.quantity } } });
+      if (order.couponCode) // give the coupon use back
+        await tx.coupon.updateMany({ where: { code: order.couponCode, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
     }
+    return true;
   });
+  if (!changed) return { error: "Buyurtma holati o'zgargan, sahifani yangilang" };
   if (status === "CANCELLED") updateTag("catalog");
   refresh();
   return {};
@@ -74,15 +80,17 @@ export async function createCoupon(_: FormState, form: FormData): Promise<FormSt
   return { ok: true };
 }
 
-export async function toggleCoupon(id: string) {
+export async function toggleCoupon(rawId: string) {
   await requireAdmin();
+  const id = idSchema.parse(rawId);
   const c = await db.coupon.findUnique({ where: { id } });
   if (c) await db.coupon.update({ where: { id }, data: { active: !c.active } });
   refresh();
 }
 
-export async function deleteCoupon(id: string) {
+export async function deleteCoupon(rawId: string) {
   await requireAdmin();
+  const id = idSchema.parse(rawId);
   await db.coupon.deleteMany({ where: { id } });
   refresh();
 }

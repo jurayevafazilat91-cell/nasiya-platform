@@ -17,6 +17,7 @@ export async function checkCoupon(rawCode: string, subtotal: number): Promise<Co
   return { ok: true, code: c.code, coupon: { type, value, minSubtotal, active, expiresAt, usageLimit, used } };
 }
 
+/** Catalog data for a list of ids (wishlist page and cart price refresh). */
 export async function getWishlistProducts(ids: unknown) {
   const parsed = z.array(z.string().max(40)).max(200).safeParse(ids);
   if (!parsed.success || parsed.data.length === 0) return [];

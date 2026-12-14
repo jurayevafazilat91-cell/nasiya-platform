@@ -3,7 +3,7 @@ import { refresh, updateTag } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPurchased } from "@/lib/purchases";
-import { profileSchema, reviewSchema, type FormState } from "@/lib/validators";
+import { idSchema, profileSchema, reviewSchema, type FormState } from "@/lib/validators";
 
 export async function updateProfile(_: FormState, form: FormData): Promise<FormState> {
   const user = await getCurrentUser();
@@ -15,9 +15,10 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   return { ok: true };
 }
 
-export async function deleteAddress(id: string) {
+export async function deleteAddress(rawId: string) {
   const user = await getCurrentUser();
   if (!user) return;
+  const id = idSchema.parse(rawId);
   await db.address.deleteMany({ where: { id, userId: user.id } }); // scoped to owner
   refresh();
 }

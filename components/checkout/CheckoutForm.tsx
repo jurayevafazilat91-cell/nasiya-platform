@@ -11,6 +11,7 @@ import { useCartReady } from "@/store/hydration";
 import { computeTotals, SHIPPING, FREE_SHIPPING_FROM, type CouponLike, type Delivery } from "@/lib/pricing";
 import { formatSum } from "@/lib/money";
 import { placeOrder } from "@/app/actions/checkout";
+import { refreshCart } from "@/store/refresh";
 import { CouponBox, Totals } from "../CartView";
 import { CardPreview } from "./CardPreview";
 import { cn } from "@/lib/cn";
@@ -74,12 +75,14 @@ export function CheckoutForm({ user, addresses }: { user: { name: string; phone:
         note: note || undefined,
         couponCode: coupon ? code ?? undefined : undefined,
         saveAddress,
+        expectedTotal: totals.total,
         ...(payment === "card" ? { payment: "card" as const, card } : { payment: "cash" as const }),
       });
       if (!r.ok) {
         setError(r.error);
         toast.error(r.error);
         if (r.field?.startsWith("address")) go(0);
+        if (r.field === "prices") refreshCart();
         return;
       }
       setPlaced(true);
@@ -246,7 +249,7 @@ export function CheckoutForm({ user, addresses }: { user: { name: string; phone:
         <CouponBox
           subtotal={subtotal}
           savedCode={code}
-          applied={!!coupon}
+          coupon={coupon}
           onApply={(c, data) => { setCoupon(c); setCouponData(data); }}
           onClear={() => { setCoupon(null); setCouponData(null); }}
         />

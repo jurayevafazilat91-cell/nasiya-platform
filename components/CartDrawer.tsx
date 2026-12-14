@@ -6,6 +6,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus, Trash2, X, ShoppingBag } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCart, cartSubtotal } from "@/store/cart";
+import { useCartReady } from "@/store/hydration";
+import { refreshCart } from "@/store/refresh";
 import { formatSum } from "@/lib/money";
 import { FREE_SHIPPING_FROM } from "@/lib/pricing";
 
@@ -16,6 +18,11 @@ export function CartDrawer() {
   const left = Math.max(0, FREE_SHIPPING_FROM - subtotal);
 
   useEffect(() => setOpen(false), [pathname, setOpen]);
+  // Drawer lives in the shop layout, so this runs once per full page load.
+  const ready = useCartReady();
+  useEffect(() => {
+    if (ready) refreshCart();
+  }, [ready]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

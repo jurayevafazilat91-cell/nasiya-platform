@@ -7,7 +7,11 @@ import { couponError } from "@/lib/pricing";
 
 export type PlaceOrderResult = { ok: true; orderId: string } | { ok: false; error: string; field?: string };
 
-class OrderError extends Error {}
+class OrderError extends Error {
+  constructor(message: string, readonly field?: string) {
+    super(message);
+  }
+}
 
 export async function placeOrder(input: CheckoutInput): Promise<PlaceOrderResult> {
   const user = await getCurrentUser();
@@ -31,6 +35,8 @@ export async function placeOrder(input: CheckoutInput): Promise<PlaceOrderResult
       const coupon = data.couponCode ? await tx.coupon.findUnique({ where: { code: data.couponCode } }) : null;
       const priced = priceOrder(products, data.items, coupon, data.delivery);
       if (!priced.ok) throw new OrderError(priced.error);
+      if (data.expectedTotal !== undefined && data.expectedTotal !== priced.totals.total)
+        throw new OrderError("Narxlar yangilandi. Yangi summani tekshirib, qayta tasdiqlang.", "prices");
       if (data.couponCode) {
         const err = couponError(coupon, priced.totals.subtotal);
         if (err) throw new OrderError(err);
@@ -75,7 +81,7 @@ export async function placeOrder(input: CheckoutInput): Promise<PlaceOrderResult
     updateTag("catalog");
     return { ok: true, orderId: order.id };
   } catch (e) {
-    if (e instanceof OrderError) return { ok: false, error: e.message };
+    if (e instanceof OrderError) return { ok: false, error: e.message, field: e.field };
     console.error("placeOrder failed", e);
     return { ok: false, error: "Buyurtmani saqlab bo'lmadi. Birozdan keyin qayta urinib ko'ring." };
   }

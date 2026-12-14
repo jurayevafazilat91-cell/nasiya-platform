@@ -8,4 +8,4 @@
 - [x] 6. Kabinet va sharhlar
 - [x] 7. Admin panel
 - [x] 8. Sayqal: Ctrl+K qidiruv, bosh sahifa, xato sahifalari, e2e
-- [ ] 9. Kod va xavfsizlik review, tuzatishlar
+- [x] 9. Kod va xavfsizlik review, tuzatishlar

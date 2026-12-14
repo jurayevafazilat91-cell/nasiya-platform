@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useCart, cartSubtotal } from "@/store/cart";
 import { useCartReady } from "@/store/hydration";
 import { formatSum } from "@/lib/money";
-import { computeTotals, type CouponLike } from "@/lib/pricing";
+import { computeTotals, couponError, type CouponLike } from "@/lib/pricing";
 import { checkCoupon } from "@/app/actions/shop";
 import { QtyStepper } from "./CartDrawer";
 
@@ -60,7 +60,7 @@ export function CartView() {
         <CouponBox
           subtotal={subtotal}
           savedCode={savedCode}
-          applied={!!coupon}
+          coupon={coupon}
           onApply={(code, c) => { setCoupon(code); setCouponData(c); }}
           onClear={() => { setCoupon(null); setCouponData(null); }}
         />
@@ -95,8 +95,8 @@ function Row({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
   );
 }
 
-export function CouponBox({ subtotal, savedCode, applied, onApply, onClear }: {
-  subtotal: number; savedCode: string | null; applied: boolean;
+export function CouponBox({ subtotal, savedCode, coupon, onApply, onClear }: {
+  subtotal: number; savedCode: string | null; coupon: CouponLike | null;
   onApply: (code: string, c: CouponLike) => void; onClear: () => void;
 }) {
   const [code, setCode] = useState(savedCode ?? "");
@@ -116,6 +116,7 @@ export function CouponBox({ subtotal, savedCode, applied, onApply, onClear }: {
       }
     });
 
+  const applied = !!coupon;
   // Re-validate a saved code once on mount (subtotal may have changed since it was applied).
   // Mounts only once the cart has rehydrated, so savedCode is already known here.
   useEffect(() => {
@@ -123,11 +124,16 @@ export function CouponBox({ subtotal, savedCode, applied, onApply, onClear }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // e.g. the cart dropped below the coupon's minimum after it was applied
+  const warning = coupon ? couponError(coupon, subtotal) : null;
   if (applied && savedCode)
     return (
+      <div>
       <div className="flex items-center justify-between rounded-2xl bg-feruza/10 px-4 py-3 text-sm">
         <span className="flex items-center gap-2 font-medium text-feruza"><Tag className="size-4" /> {savedCode}</span>
         <button onClick={() => { onClear(); setCode(""); }} aria-label="Promokodni olib tashlash" className="text-muted hover:text-ink"><X className="size-4" /></button>
+      </div>
+      {warning && <p role="status" className="mt-2 text-sm text-anor">{warning}</p>}
       </div>
     );
 
