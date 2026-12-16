@@ -46,6 +46,8 @@ next-env.d.ts
 /prisma/*.db
 /prisma/*.db-journal
 *.db
+*.db-wal
+*.db-shm
 /test-results
 /playwright-report
 !.env.example
