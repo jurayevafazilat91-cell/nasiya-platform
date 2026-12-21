@@ -1,0 +1,42 @@
+# Risks and Open Questions
+
+Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated. Decisions referenced as D-xxx are in [DECISIONS.md](DECISIONS.md).
+
+## Blocking gates
+
+| Gate | Blocks | Needed to close |
+|---|---|---|
+| G1 — Legal sign-off on personal data (Art. 27¹ LRU-547 as amended 2026, database registration, cross-border transfer) | Any real customer data | Written opinion from qualified Uzbek counsel; update [COMPLIANCE_RESEARCH.md](COMPLIANCE_RESEARCH.md) |
+| G2 — Legal reading of PQ-294 for retailer-managed installments | Marketing claims of compliance; enabling caps as hard blocks | Counsel opinion on clauses 3(ж), 3(к), 4, 6(б) |
+| G3 — Hosting plans allow commercial use | Pilot with real stores | Re-read Vercel/Neon/Cloudflare terms; choose paid plans if needed |
+| G4 — Backup and restore drill passed | Pilot | Restore a nightly dump into a clean database and compare row counts/checksums |
+
+## Risk register
+
+| ID | Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|---|
+| R1 | PQ-294 interpretation differs from ours (e.g. the "half of the annual installment amount" cap, early-repayment markup rebate) | Medium | High | Rules are configurable, default to warnings; legal review (G2) |
+| R2 | A tenant falls under PQ-294 3(к) and needs DTI checks, identification and credit-bureau reporting that MVP does not provide | Medium | High | Turnover/share monitor and warning; export; separate phase (D-003) |
+| R3 | Customer phone numbers classed as "telecom subscriber data" that must stay in Uzbekistan | Low (our assumption) | High | Counsel question; keep storage behind adapters so a local provider can be used |
+| R4 | Telegram notifications transfer personal data abroad | Medium | Medium | Opt-in only; minimal message content; counsel review before enabling |
+| R5 | Drizzle ORM is pre-1.0 | Medium | Medium | Pin versions; review SQL migrations; integration tests |
+| R6 | RLS tenant context leaks across pooled connections | Low | High | `set_config(..., true)` inside each transaction; automated test against the real pooler |
+| R7 | Free tiers mistaken for production reliability (Neon Free keeps 6 h history, 1 snapshot) | High | High | Nightly encrypted dump to object storage; paid plan for pilot; G4 |
+| R8 | Our receipts mistaken for fiscal receipts | Medium | Medium | Label "not a fiscal receipt"; check online cash-register rules |
+| R9 | Concurrent sales oversell the same unit | Medium | High | Row locks / conditional updates; concurrency tests |
+| R10 | Cross-tenant data exposure through an unscoped query | Low | Critical | Composite FKs, RLS, server-derived tenant context, isolation tests per module |
+| R11 | Retail stores with unstable internet lose work | Medium | Medium | Idempotent retries in MVP; offline queue is a later phase |
+| R12 | Vercel Hobby limits (commercial use unclear, schedules at most daily) | High | Medium | G3; a daily reminder job fits the Hobby limit during development |
+
+## Open questions
+
+| ID | Question | Who answers | Default until answered |
+|---|---|---|---|
+| Q-L1 | Does PQ-294 3(ж)(iii) mean non-principal payments ≤ half of the installment amount per year? | Counsel | Warning at a configurable threshold (default 50% annualized) |
+| Q-L2 | On early full repayment, must the unearned markup be reduced? | Counsel | Allow early repayment without penalty; markup unchanged; configurable later |
+| Q-L3 | Is personal-data database registration still required after the 2026 amendments, and by whom (platform or each store)? | Counsel | Treat as required; document data categories |
+| Q-L4 | Which online cash-register / fiscal receipt rules apply to installment payments received by a store? | Counsel / accountant | Our receipt is non-fiscal |
+| Q-L5 | Is a paper agreement plus staff-recorded acknowledgement acceptable proof? Is E-IMZO needed? | Counsel | Paper signature in MVP |
+| Q-L6 | Content of LRU-1173 (e-commerce amendments) relevant to storefronts | Research + counsel | Storefront shows catalog only, no online orders |
+| Q-P1 | Subscription prices and quotas | Owner + market test | Configurable plan table; no prices hard-coded |
+| Q-P2 | Transactional email provider | Owner (account) | Chosen in Phase 1 by data-processing terms and free allowance |

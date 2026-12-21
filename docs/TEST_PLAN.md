@@ -1,0 +1,83 @@
+# Test Plan
+
+Status: proposed, 2026-12-21. Requirement IDs from [PRD.md](PRD.md). Algorithms from [DATA_MODEL.md](DATA_MODEL.md).
+
+## Layers
+
+| Layer | Tool | Runs against | When |
+|---|---|---|---|
+| Unit | Vitest | Pure functions (`lib/money`, `lib/dates`, schedule, allocation, permissions, state machines) | Every commit |
+| Integration | Vitest | Real PostgreSQL (local PG 18; CI service container) with migrations + RLS applied, app role | Every commit |
+| E2E | Playwright | Running app + seeded database | Every PR; full suite before release |
+| Accessibility | Playwright + axe (dependency to be reviewed in Phase 12) / manual keyboard pass | Key pages | Each UI slice |
+| Static | `tsc --noEmit`, ESLint, `npm audit` | Repo | Every commit |
+
+No mocks of the database in integration tests. Clock is injected (`adapters/clock`) so date tests are deterministic.
+
+## Financial invariants
+
+Each invariant has at least one integration test that tries to break it.
+
+| # | Invariant | Test idea |
+|---|---|---|
+| FI-1 | Σ schedule amounts = financed | Property test over random F, n, u; DB trigger rejects tampered insert |
+| FI-2 | down payment + financed = total; total = cash price + markup | CHECK constraint violation test |
+| FI-3 | Σ allocations of a payment ≤ payment amount | Concurrent allocations on the same payment |
+| FI-4 | Item `paid` only if net allocated ≥ amount | Partial then reversal → status back to partially paid/overdue |
+| FI-5 | Reversed payments excluded from net collections; reversal row exists | Collections report before/after reversal |
+| FI-6 | Overpayment never disappears | Pay more than remaining → credit balance = excess; refund ≤ credit |
+| FI-7 | Sale + stock + cash + agreement commit together or not at all | Inject failure after stock update → nothing persisted |
+| FI-8 | Same idempotency key → one financial effect | Parallel duplicate requests for sale and payment |
+| FI-9 | Cancel/return creates reversals; nothing deleted | Row counts of append-only tables never decrease |
+| FI-10 | Tenant and branch boundaries on every read/write | Matrix test: tenant A session × every service function × tenant B IDs → not found / forbidden |
+
+## Edge cases (master prompt 6.4)
+
+| Case | Expected |
+|---|---|
+| Zero down payment | financed = total; schedule n items |
+| Full down payment | F = 0 → no agreement, sale paid |
+| n = 1 and n = 12, n = 13 | 13 → warning (or block in block mode) |
+| Uneven division | last item absorbs remainder (example in DATA_MODEL) |
+| F < n·u | unit falls back to 1 |
+| F < n | validation error |
+| First due 31 Jan | 28/29 Feb, 31 Mar, 30 Apr … |
+| First due 29 Feb 2028 | 29 Mar 2028, 28 Feb 2029 |
+| Full, partial, early, late, duplicate, reversed, refunded, excess payment | Status and balances per DATA_MODEL derived rules |
+| Payment at wrong branch | Reverse + re-record; both audited; branch reports correct |
+| Sale cancellation before / after a payment | Before: allowed; after: requires reversal of payments first |
+| Return one item of multi-item sale | Only that unit back in stock; refund amount correct |
+| Insufficient stock, reserved stock | Rejected with clear error |
+| Concurrent sale of the same unit | Exactly one succeeds |
+| Transfer in transit | Unit not sellable at either branch |
+| Merge customers with agreements | Agreements and credit move; old profile tombstoned |
+| Staff removed / role changed with active session | Next request denied / uses new permissions |
+| Retried notification | One message per dedupe key |
+| Portal token wrong digits ×5, revoked token | Locked 15 min / "ask the store" |
+| Tenant A reads/modifies Tenant B | Not found; RLS also blocks raw SQL with A's context |
+
+## E2E journeys
+
+1. Owner sign-up → onboarding → add branch, seller, cashier.
+2. Receive serialized products (IMEI) → cash sale → receipt.
+3. Installment sale with disclosure → acknowledgement → down payment.
+4. Partial payment → reversal → re-record.
+5. Customer portal via token.
+6. Seller cannot see costs or reverse payments.
+7. Tenant isolation: two tenants in two browser contexts.
+8. Mobile viewport (375 px) for POS and portal.
+
+## Verification report template
+
+Filled from real runs only. `Not run` is never replaced with `Pass`.
+
+| Check | Command/tool | Result | Evidence or limitation |
+|---|---|---|---|
+| Type check | `npm run typecheck` | Not run | |
+| Lint | `npm run lint` | Not run | |
+| Unit tests | `npm test` | Not run | |
+| Integration tests | `npm run test:integration` | Not run | |
+| E2E tests | `npm run test:e2e` | Not run | |
+| Build | `npm run build` | Not run | |
+| Security review | review skill + manual | Not run | |
+| Data-residency review | Counsel | Unresolved | G1 |
