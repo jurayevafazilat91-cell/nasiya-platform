@@ -1,10 +1,20 @@
 "use client";
 
+import { ArrowUpRight, LoaderCircle } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useActionState, useId } from "react";
+import { EASE_OUT } from "@/components/motion";
 import type { FormState } from "@/lib/validation";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
+
+const message = {
+  initial: { opacity: 0, y: -6, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1 },
+  exit: { opacity: 0, transition: { duration: 0.12 } },
+  transition: { duration: 0.25, ease: EASE_OUT },
+};
 
 const FormContext = createContext<{ state: FormState; pending: boolean }>({ state: {}, pending: false });
 
@@ -16,16 +26,18 @@ export function Form({ action, children, className = "space-y-4" }: { action: Ac
   return (
     <form action={formAction} noValidate className={className}>
       <FormContext value={{ state, pending }}>
-        {state.error && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-            {t(`errors.${state.error}`)}
-          </p>
-        )}
-        {state.notice && (
-          <p role="status" className="rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">
-            {t(state.notice)}
-          </p>
-        )}
+        <AnimatePresence initial={false}>
+          {state.error && (
+            <motion.p key={`e-${state.error}`} role="alert" {...message} className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+              {t(`errors.${state.error}`)}
+            </motion.p>
+          )}
+          {state.notice && (
+            <motion.p key={`n-${state.notice}`} role="status" {...message} className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+              {t(state.notice)}
+            </motion.p>
+          )}
+        </AnimatePresence>
         {children}
       </FormContext>
     </form>
@@ -54,8 +66,8 @@ export function Field({
   const id = `${useId()}-${name}`; // unique when a page has several forms with the same fields
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-stone-700">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-semibold text-slate-700">
         {label}
       </label>
       <input
@@ -67,15 +79,15 @@ export function Field({
         defaultValue={value}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base shadow-xs outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 aria-invalid:border-red-500"
+        className="block w-full rounded-xl border border-transparent bg-muted px-4 py-3 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/50"
       />
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-red-700">
+        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
           {t(error)}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-sm text-stone-500">
+          <p id={`${id}-hint`} className="text-xs text-slate-500">
             {hint}
           </p>
         )
@@ -106,28 +118,22 @@ export function Checkboxes({
   const id = `${useId()}-${name}`;
   return (
     <fieldset key={selected.join()} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} className="space-y-2">
-      <legend className="text-sm font-medium text-stone-700">{legend}</legend>
-      <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+      <legend className="mb-1 text-sm font-semibold text-slate-700">{legend}</legend>
+      <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
         {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2 py-1 text-sm">
-            <input
-              type="checkbox"
-              name={name}
-              value={o.value}
-              defaultChecked={selected.includes(o.value)}
-              className="size-4 accent-brand-700"
-            />
+          <label key={o.value} className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 text-sm transition-colors hover:text-ink-950">
+            <input type="checkbox" name={name} value={o.value} defaultChecked={selected.includes(o.value)} className="checkbox" />
             {o.label}
           </label>
         ))}
       </div>
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-red-700">
+        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
           {t(error)}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-sm text-stone-500">
+          <p id={`${id}-hint`} className="text-xs text-slate-500">
             {hint}
           </p>
         )
@@ -143,13 +149,18 @@ export function Submit({ children, compact = false }: { children: ReactNode; com
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className={`rounded-md font-medium disabled:opacity-60 ${
+      className={`group pressable inline-flex items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:cursor-wait disabled:opacity-60 ${
         compact
-          ? "border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-800 hover:bg-stone-50"
-          : "w-full bg-brand-700 px-4 py-2.5 text-white hover:bg-brand-800"
+          ? "border border-slate-200 bg-white px-4 py-2 text-ink-950 hover:border-slate-300 hover:bg-muted"
+          : "w-full bg-ink-950 px-5 py-3.5 text-white hover:bg-ink-800"
       }`}
     >
       {children}
+      {pending ? (
+        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+      ) : (
+        !compact && <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:rotate-45" />
+      )}
     </button>
   );
 }

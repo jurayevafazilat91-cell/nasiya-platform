@@ -1,6 +1,8 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Checkboxes, Field, Form, Submit } from "@/components/form";
+import { Stagger, StaggerItem } from "@/components/motion";
+import { HeroButton, PageHero } from "@/components/page-hero";
+import { ArrowLink, Badge, Card, CardHeader, table } from "@/components/ui";
 import { PERMISSIONS } from "@/server/authz/permissions";
 import { requirePermission } from "@/server/auth/session";
 import { listRoles } from "@/server/services/roles";
@@ -17,41 +19,60 @@ export default async function RolesPage({ params }: { params: Promise<{ slug: st
   ]);
   const permissionOptions = PERMISSIONS.map((p) => ({ value: p, label: perm(p.replace(".", "_")) }));
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-stone-600">{t("lead")}</p>
-      </div>
-
-      <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-        {list.map((role) => (
-          <li key={role.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
-            <div>
-              <p className="font-medium">{role.isSystem ? app(`roles.${role.key}`) : role.name}</p>
-              <p className="text-sm text-stone-500">
-                {role.isSystem ? t("system") : t("custom")} · {t("permissionCount", { count: role.permissions.length })} ·{" "}
-                {t("memberCount", { count: role.members })}
-              </p>
+    <>
+      <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>} />
+      <Stagger className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <StaggerItem>
+          <Card>
+            <CardHeader title={t("list")} subtitle={t("listLead")} />
+            <div className={table.wrap}>
+              <table className={table.table}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={table.th}>{t("colName")}</th>
+                    <th scope="col" className={table.th}>{t("colType")}</th>
+                    <th scope="col" className={table.th}>{t("colPermissions")}</th>
+                    <th scope="col" className={table.th}>{t("colMembers")}</th>
+                    <th scope="col" className={table.th}>
+                      <span className="sr-only">{t("edit")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <Stagger as="tbody" step={0.04}>
+                  {list.map((role) => {
+                    const name = role.isSystem ? app(`roles.${role.key}`) : role.name;
+                    return (
+                      <StaggerItem as="tr" key={role.id} className={table.row}>
+                        <td className={`${table.td} font-bold`}>{name}</td>
+                        <td className={table.td}>
+                          <Badge tone={role.isSystem ? "gray" : "violet"} dot>
+                            {role.isSystem ? t("system") : t("custom")}
+                          </Badge>
+                        </td>
+                        <td className={`${table.td} text-slate-600`}>{t("permissionCount", { count: role.permissions.length })}</td>
+                        <td className={`${table.td} text-slate-600`}>{t("memberCount", { count: role.members })}</td>
+                        <td className={`${table.td} text-right`}>
+                          {!role.isSystem && <ArrowLink href={`/app/${slug}/settings/roles/${role.id}`} label={`${t("edit")}: ${name}`} />}
+                        </td>
+                      </StaggerItem>
+                    );
+                  })}
+                </Stagger>
+              </table>
             </div>
-            {!role.isSystem && (
-              <Link href={`/app/${slug}/settings/roles/${role.id}`} className="text-sm text-brand-700 underline">
-                {t("edit")}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-4 font-medium">{t("add")}</h2>
-        <Form action={createRoleAction.bind(null, slug)}>
-          <Field name="roleName" label={t("name")} autoComplete="off" />
-          <Checkboxes name="permissions" legend={t("permissions")} options={permissionOptions} />
-          <div className="max-w-xs">
-            <Submit>{t("create")}</Submit>
-          </div>
-        </Form>
-      </div>
-    </section>
+          </Card>
+        </StaggerItem>
+        <StaggerItem id="add" className="scroll-mt-4">
+          <Card>
+            <CardHeader title={t("add")} />
+            <Form action={createRoleAction.bind(null, slug)}>
+              <Field name="roleName" label={t("name")} autoComplete="off" />
+              <Checkboxes name="permissions" legend={t("permissions")} options={permissionOptions} />
+              <Submit>{t("create")}</Submit>
+            </Form>
+          </Card>
+        </StaggerItem>
+      </Stagger>
+    </>
   );
 }

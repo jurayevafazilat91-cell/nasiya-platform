@@ -1,5 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { Field, Form, Submit } from "@/components/form";
+import { Stagger, StaggerItem } from "@/components/motion";
+import { HeroButton, PageHero } from "@/components/page-hero";
+import { Badge, Card, CardHeader } from "@/components/ui";
 import { requirePermission } from "@/server/auth/session";
 import { listBranches } from "@/server/services/branches";
 import { createBranchAction, renameBranchAction, setBranchActiveAction } from "../actions";
@@ -9,40 +12,50 @@ export default async function BranchesPage({ params }: { params: Promise<{ slug:
   const actor = await requirePermission(slug, "store.settings");
   const [list, t, common] = await Promise.all([listBranches(actor), getTranslations("branches"), getTranslations("common")]);
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-stone-600">{t("lead")}</p>
-      </div>
-
-      <div className="max-w-md rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-4 font-medium">{t("add")}</h2>
-        <Form action={createBranchAction.bind(null, slug)}>
-          <Field name="branchName" label={t("name")} autoComplete="off" />
-          <Submit>{t("create")}</Submit>
-        </Form>
-      </div>
-
-      {list.length === 0 ? (
-        <p className="text-stone-600">{t("empty")}</p>
-      ) : (
-        <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-          {list.map((branch) => (
-            <li key={branch.id} className="grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-start">
-              <Form action={renameBranchAction.bind(null, slug, branch.id)} className="space-y-2">
-                <Field name="branchName" label={t("name")} defaultValue={branch.name} autoComplete="off" />
-                <Submit compact>{common("save")}</Submit>
-              </Form>
-              <Form action={setBranchActiveAction.bind(null, slug, branch.id, !branch.isActive)} className="space-y-2 sm:text-right">
-                <p className={branch.isActive ? "text-sm text-green-800" : "text-sm text-stone-500"}>
-                  {branch.isActive ? common("active") : common("inactive")}
-                </p>
-                <Submit compact>{branch.isActive ? common("deactivate") : common("activate")}</Submit>
-              </Form>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <>
+      <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>} />
+      <Stagger className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <StaggerItem>
+          <Card>
+            <CardHeader title={t("list")} subtitle={t("listLead")} />
+            {list.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">{t("empty")}</p>
+            ) : (
+              <Stagger as="ul" className="space-y-3" step={0.05}>
+                {list.map((branch) => (
+                  <StaggerItem
+                    as="li"
+                    key={branch.id}
+                    className="grid gap-4 rounded-2xl bg-muted p-4 transition-shadow duration-300 hover:shadow-card sm:grid-cols-[1fr_auto] sm:items-end"
+                  >
+                    <Form action={renameBranchAction.bind(null, slug, branch.id)} className="flex flex-wrap items-end gap-3">
+                      <div className="min-w-48 flex-1">
+                        <Field name="branchName" label={t("name")} defaultValue={branch.name} autoComplete="off" />
+                      </div>
+                      <Submit compact>{common("save")}</Submit>
+                    </Form>
+                    <Form action={setBranchActiveAction.bind(null, slug, branch.id, !branch.isActive)} className="flex items-center gap-3 sm:justify-end">
+                      <Badge tone={branch.isActive ? "green" : "gray"} dot>
+                        {branch.isActive ? common("active") : common("inactive")}
+                      </Badge>
+                      <Submit compact>{branch.isActive ? common("deactivate") : common("activate")}</Submit>
+                    </Form>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+            )}
+          </Card>
+        </StaggerItem>
+        <StaggerItem id="add" className="scroll-mt-4">
+          <Card>
+            <CardHeader title={t("add")} />
+            <Form action={createBranchAction.bind(null, slug)}>
+              <Field name="branchName" label={t("name")} autoComplete="off" />
+              <Submit>{t("create")}</Submit>
+            </Form>
+          </Card>
+        </StaggerItem>
+      </Stagger>
+    </>
   );
 }

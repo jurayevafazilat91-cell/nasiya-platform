@@ -1,11 +1,52 @@
 @import "tailwindcss";
 
+/* "Integrate" look: navy-black panel, light grey canvas, white cards, one violet accent
+   (docs/superpowers/specs/2026-12-21-integrate-redesign-design.md). */
 @theme {
-  --color-brand-50: oklch(0.97 0.02 175);
-  --color-brand-100: oklch(0.93 0.04 175);
-  --color-brand-600: oklch(0.52 0.1 175);
-  --color-brand-700: oklch(0.45 0.09 175);
-  --color-brand-800: oklch(0.38 0.07 175);
+  --font-sans: var(--font-mulish), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink-950: #0b0d17;
+  --color-ink-900: #141827;
+  --color-ink-800: #1e2234;
+  --color-ink-700: #2b3047;
+  --color-canvas: #eef0f3;
+  --color-muted: #f5f6f8;
+
+  --color-brand-50: #f4f1ff;
+  --color-brand-100: #e9e3ff;
+  --color-brand-200: #d3c8ff;
+  --color-brand-300: #b5a3ff;
+  --color-brand-400: #9a82ff;
+  --color-brand-500: #7c5cfc;
+  --color-brand-600: #6a48f0;
+  --color-brand-700: #5936d6;
+  --color-brand-800: #482bae;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 1px rgb(16 24 40 / 0.02);
+  --shadow-lift: 0 12px 32px -12px rgb(16 24 40 / 0.18);
+
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-stripes: stripes 1.6s linear infinite;
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes stripes {
+    to {
+      background-position: 28px 0;
+    }
+  }
+  @keyframes float {
+    50% {
+      translate: 0 -10px;
+    }
+  }
 }
 
 :root {
@@ -13,5 +54,126 @@
 }
 
 body {
-  @apply min-h-dvh bg-stone-50 text-stone-900 antialiased;
+  @apply min-h-dvh bg-canvas font-sans text-ink-950 antialiased;
+}
+
+/* One visible keyboard focus everywhere (violet reads on both the dark panel and white cards). */
+:focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+
+/* Black checkbox from the reference's filter card; still a native input. */
+.checkbox {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #cbd5e1;
+  border-radius: 5px;
+  background: #fff center / 12px no-repeat;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+.checkbox:hover {
+  border-color: #94a3b8;
+}
+.checkbox:checked {
+  border-color: var(--color-ink-950);
+  background-color: var(--color-ink-950);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.checkbox:active {
+  transform: scale(0.9);
+}
+
+/* Diagonal stripes for the striped bar style (decoration only). */
+.stripes {
+  background-image: repeating-linear-gradient(-45deg, var(--color-brand-200) 0 7px, var(--color-brand-100) 7px 14px);
+  background-size: 28px 28px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-muted) 25%, #e6e8ec 50%, var(--color-muted) 75%);
+  background-size: 200% 100%;
+}
+
+/* Press feedback for anything clickable that opts in. */
+.pressable {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Entrances are CSS, not JS: server-rendered content must never wait for hydration to show. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--enter-y, 12px);
+    filter: var(--enter-blur, none);
+  }
+}
+/* `backwards` fill: holds the start frame during the delay, then lets hover states take over. */
+.reveal,
+.stagger > .stagger-item {
+  animation: enter 0.5s var(--ease-out) backwards;
+}
+@keyframes bar-grow {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+.bar-grow {
+  animation: bar-grow 0.7s var(--ease-out) backwards;
+}
+@keyframes bubble-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+.bubble-pop {
+  /* Slight overshoot stands in for the spring. */
+  animation: bubble-pop 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+}
+/* Stagger containers are usually grids: let columns shrink so wide tables scroll instead of
+   stretching the page on phones. */
+.stagger > * {
+  min-width: 0;
+}
+.reveal-blur {
+  --enter-blur: blur(6px);
+}
+.stagger > .stagger-item {
+  --enter-y: 14px;
+  animation-duration: 0.45s;
+  animation-delay: calc(var(--stagger-delay, 0.05s) + var(--n, 0) * var(--stagger-step, 0.06s));
+}
+.stagger > :nth-child(2) { --n: 1; }
+.stagger > :nth-child(3) { --n: 2; }
+.stagger > :nth-child(4) { --n: 3; }
+.stagger > :nth-child(5) { --n: 4; }
+.stagger > :nth-child(6) { --n: 5; }
+.stagger > :nth-child(7) { --n: 6; }
+.stagger > :nth-child(n + 8) { --n: 7; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .pressable:active {
+    transform: none;
+  }
 }

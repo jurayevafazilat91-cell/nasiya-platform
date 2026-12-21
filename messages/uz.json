@@ -19,6 +19,13 @@
       "schedule": "Toʻlov jadvali avtomatik tuziladi, qoldiq va kechikish aniq koʻrinadi.",
       "roles": "Sotuvchi, kassir va omborchi faqat oʻz vazifasini koʻradi.",
       "audit": "Har bir muhim amal jurnalga yoziladi va oʻchirib boʻlmaydi."
+    },
+    "kicker": "Elektronika doʻkonlari uchun",
+    "featuresTitle": "Doʻkon ishi bir joyda",
+    "features": {
+      "schedule": "Toʻlov jadvali",
+      "roles": "Rollar va ruxsatlar",
+      "audit": "Amallar jurnali"
     }
   },
   "signUp": {
@@ -75,7 +82,8 @@
       "seller": "Sotuvchi",
       "cashier": "Kassir",
       "warehouse": "Omborchi"
-    }
+    },
+    "storesLead": "Qaysi doʻkonda ishlaysiz?"
   },
   "notFound": {
     "title": "Sahifa topilmadi",
@@ -123,7 +131,12 @@
     "active": "Faol",
     "inactive": "Nofaol",
     "activate": "Faollashtirish",
-    "deactivate": "Faolsizlantirish"
+    "deactivate": "Faolsizlantirish",
+    "breadcrumb": "Sahifa yoʻli",
+    "previous": "Oldingi",
+    "next": "Keyingi",
+    "open": "Ochish",
+    "all": "Barchasi"
   },
   "storeNav": {
     "label": "Doʻkon boʻlimlari",
@@ -139,7 +152,9 @@
     "name": "Filial nomi",
     "create": "Filial qoʻshish",
     "created": "Filial qoʻshildi.",
-    "empty": "Hali filial yoʻq."
+    "empty": "Hali filial yoʻq.",
+    "list": "Filiallar roʻyxati",
+    "listLead": "Nomini oʻzgartiring yoki faolsizlantiring"
   },
   "roles": {
     "title": "Rollar",
@@ -157,7 +172,13 @@
     "appliesNow": "Oʻzgarish shu roldagi xodimlarga darhol taʼsir qiladi.",
     "delete": "Rolni oʻchirish",
     "deleteHint": "Rol hech kimga biriktirilmagan, uni oʻchirish mumkin.",
-    "inUse": "Rol {count} ta xodimga biriktirilgan. Oʻchirishdan oldin uni xodimlardan olib tashlang."
+    "inUse": "Rol {count} ta xodimga biriktirilgan. Oʻchirishdan oldin uni xodimlardan olib tashlang.",
+    "list": "Rollar roʻyxati",
+    "listLead": "Tizim va maxsus rollar",
+    "colName": "Rol",
+    "colType": "Turi",
+    "colPermissions": "Ruxsatlar",
+    "colMembers": "Xodimlar"
   },
   "permissions": {
     "store_settings": "Doʻkon sozlamalari",
@@ -234,6 +255,41 @@
     "passwordReset": "Parol tiklandi. Yangi vaqtinchalik parolni xodimga shaxsan bering.",
     "deactivateLead": "Faolsizlantirilgan xodim doʻkonga kira olmaydi va barcha qurilmalardan chiqariladi.",
     "activateLead": "Xodim faolsizlantirilgan. Faollashtirilsa, yana kira oladi.",
-    "branchesHintScoped": "Oʻzingizning filiallaringizdan kamida bittasini tanlang."
+    "branchesHintScoped": "Oʻzingizning filiallaringizdan kamida bittasini tanlang.",
+    "colName": "Xodim",
+    "colPhone": "Telefon",
+    "colStatus": "Holat",
+    "filters": "Holat boʻyicha filtr",
+    "list": "Xodimlar roʻyxati",
+    "listLead": "Jamoa aʼzolari va ularning ruxsatlari",
+    "noMatches": "Bu filtrda xodim yoʻq.",
+    "profile": "Profil"
+  },
+  "overview": {
+    "greeting": {
+      "morning": "Xayrli tong, {name}!",
+      "afternoon": "Xayrli kun, {name}!",
+      "evening": "Xayrli kech, {name}!",
+      "night": "Xayrli tun, {name}!"
+    },
+    "addStaff": "Xodim qoʻshish",
+    "newStaff": "Yangi xodim",
+    "newBranch": "Yangi filial",
+    "kpiStaff": "Faol xodimlar",
+    "kpiStaffCaption": "Jami {total} ta, nofaol {inactive} ta",
+    "kpiBranches": "Faol filiallar",
+    "kpiBranchesCaption": "Jami {total} ta filialdan",
+    "kpiRoles": "Rollar",
+    "kpiRolesCaption": "Shundan {custom} tasi maxsus",
+    "byBranch": "Filiallar boʻyicha",
+    "byBranchLead": "Har bir filialga ruxsati bor xodimlar",
+    "staffTable": "Xodimlar",
+    "staffTableLead": "Doʻkon jamoasi",
+    "viewAll": "Barchasi",
+    "rolesChart": "Rollar",
+    "rolesChartLead": "Xodimlarning rollar boʻyicha ulushi",
+    "noRoles": "Hali hech kimga rol biriktirilmagan.",
+    "storeInfo": "Doʻkon",
+    "storeInfoLead": "Hisobingiz va ruxsatlaringiz"
   }
 }

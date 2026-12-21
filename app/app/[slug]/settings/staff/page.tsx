@@ -1,7 +1,10 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Checkboxes, Field, Form, Submit } from "@/components/form";
-import { formatPhone } from "@/lib/validation";
+import { Stagger, StaggerItem } from "@/components/motion";
+import { HeroButton, PageHero } from "@/components/page-hero";
+import { StaffTable } from "@/components/staff-table";
+import { FilterChips } from "@/components/store-nav";
+import { Card, CardHeader, DOTS } from "@/components/ui";
 import { requirePermission } from "@/server/auth/session";
 import { hasAll } from "@/server/authz/permissions";
 import { listBranches } from "@/server/services/branches";
@@ -9,8 +12,14 @@ import { listRoles } from "@/server/services/roles";
 import { listStaff } from "@/server/services/staff";
 import { createStaffAction } from "../actions";
 
-export default async function StaffPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function StaffPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const [{ slug }, { status }] = await Promise.all([params, searchParams]);
   const actor = await requirePermission(slug, "staff.manage");
   const [members, roles, branchList, t, app, common] = await Promise.all([
     listStaff(actor),
@@ -26,61 +35,50 @@ export default async function StaffPage({ params }: { params: Promise<{ slug: st
   const branchOptions = branchList.map((b) => ({ value: b.id, label: b.name }));
   const branchName = (id: string) => branchList.find((b) => b.id === id)?.name ?? "—";
 
+  const filter = status === "active" || status === "inactive" ? status : undefined;
+  // listStaff leaves out removed members, so "inactive" means suspended.
+  const activeMembers = members.filter((m) => m.status === "active");
+  const inactiveMembers = members.filter((m) => m.status !== "active");
+  const shown = filter === "active" ? activeMembers : filter === "inactive" ? inactiveMembers : members;
+  const path = `/app/${slug}/settings/staff`;
+  const chips = [
+    { href: path, label: common("all"), count: members.length, active: !filter },
+    { href: `${path}?status=active`, label: common("active"), count: activeMembers.length, dot: DOTS.green, active: filter === "active" },
+    { href: `${path}?status=inactive`, label: common("inactive"), count: inactiveMembers.length, dot: DOTS.gray, active: filter === "inactive" },
+  ];
+
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-stone-600">{t("lead")}</p>
-      </div>
-
-      {members.length === 0 ? (
-        <p className="text-stone-600">{t("empty")}</p>
-      ) : (
-        <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-          {members.map((m) => (
-            <li key={m.membershipId} className="flex flex-wrap items-start justify-between gap-3 p-4">
-              <div className="space-y-0.5">
-                <p className="font-medium">
-                  {m.name} {m.userId === actor.userId && <span className="text-sm font-normal text-stone-500">({t("you")})</span>}
-                </p>
-                <p className="text-sm text-stone-600">{m.phone ? formatPhone(m.phone) : t("ownerLogin")}</p>
-                <p className="text-sm text-stone-600">
-                  {m.roles.map(roleLabel).join(", ") || "—"} ·{" "}
-                  {m.branchIds.length ? m.branchIds.map(branchName).join(", ") : t("allBranches")}
-                </p>
-                <p className="text-sm">
-                  <span className={m.status === "active" ? "text-green-800" : "text-stone-500"}>
-                    {m.status === "active" ? common("active") : common("inactive")}
-                  </span>
-                  {m.mustChangePassword && <span className="text-amber-800"> · {t("mustChange")}</span>}
-                </p>
-              </div>
-              {m.canManage && (
-                <Link href={`/app/${slug}/settings/staff/${m.membershipId}`} className="text-sm text-brand-700 underline">
-                  {t("manage")}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-1 font-medium">{t("add")}</h2>
-        <p className="mb-4 text-sm text-stone-600">{t("addLead", { slug })}</p>
-        <Form action={createStaffAction.bind(null, slug)}>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field name="name" label={t("name")} autoComplete="off" />
-            <Field name="phone" label={t("phone")} type="tel" autoComplete="off" hint={t("phoneHint")} />
-            <Field name="password" label={t("tempPassword")} type="password" autoComplete="new-password" hint={t("tempPasswordHint")} />
-          </div>
-          <Checkboxes name="roleIds" legend={t("roles")} options={roleOptions} />
-          <Checkboxes name="branchIds" legend={t("branches")} options={branchOptions} hint={t(actor.branchIds.length ? "branchesHintScoped" : "branchesHint")} />
-          <div className="max-w-xs">
-            <Submit>{t("create")}</Submit>
-          </div>
-        </Form>
-      </div>
-    </section>
+    <>
+      <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
+        <FilterChips label={t("filters")} items={chips} />
+      </PageHero>
+      <Stagger className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <StaggerItem>
+          <Card>
+            <CardHeader title={t("list")} subtitle={t("listLead")} />
+            {members.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">{t("empty")}</p>
+            ) : shown.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">{t("noMatches")}</p>
+            ) : (
+              <StaffTable slug={slug} members={shown} actorId={actor.userId} branchName={branchName} />
+            )}
+          </Card>
+        </StaggerItem>
+        <StaggerItem id="add" className="scroll-mt-4">
+          <Card>
+            <CardHeader title={t("add")} subtitle={t("addLead", { slug })} />
+            <Form action={createStaffAction.bind(null, slug)}>
+              <Field name="name" label={t("name")} autoComplete="off" />
+              <Field name="phone" label={t("phone")} type="tel" autoComplete="off" hint={t("phoneHint")} />
+              <Field name="password" label={t("tempPassword")} type="password" autoComplete="new-password" hint={t("tempPasswordHint")} />
+              <Checkboxes name="roleIds" legend={t("roles")} options={roleOptions} />
+              <Checkboxes name="branchIds" legend={t("branches")} options={branchOptions} hint={t(actor.branchIds.length ? "branchesHintScoped" : "branchesHint")} />
+              <Submit>{t("create")}</Submit>
+            </Form>
+          </Card>
+        </StaggerItem>
+      </Stagger>
+    </>
   );
 }
