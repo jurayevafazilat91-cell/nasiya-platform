@@ -1,12 +1,15 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { username } from "better-auth/plugins";
 import { account, auditLogs, rateLimit, session, user, verification } from "@/db/schema";
 import { env } from "@/lib/env";
+import { isStaffUsername } from "@/lib/validation";
 import { sendEmail, type Email } from "@/server/adapters/email";
 import { db } from "@/server/db";
+import { clearMustChangePassword } from "@/server/services/tenancy";
 
 // Not awaited, so response timing does not reveal whether an account exists.
 function sendInBackground(email: Email) {
@@ -52,12 +55,34 @@ export const auth = betterAuth({
   // Applies to HTTP requests to /api/auth/* only, not to auth.api calls made on the server; so
   // sign-in, sign-up and password reset go through the client (lib/auth-client.ts).
   rateLimit: { enabled: true, storage: "database" },
+  // /is-username-available would let anyone test which phones are staff of a store.
+  disabledPaths: ["/is-username-available"],
   hooks: {
+    // Staff usernames are set only by our server (server/services/staff.ts), never through the
+    // public endpoints, so nobody can claim a store's staff login in advance.
+    before: createAuthMiddleware(async (ctx) => {
+      if ((ctx.path === "/sign-up/email" || ctx.path === "/update-user") && ctx.body?.username !== undefined) {
+        throw new APIError("BAD_REQUEST", { message: "username is set by the store" });
+      }
+    }),
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/sign-in/email") return;
-      const userId = ctx.context.newSession?.user.id ?? null;
-      await auditAuthEvent(userId ? "auth.sign_in" : "auth.sign_in_failed", userId);
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
+        const userId = ctx.context.newSession?.user.id ?? null;
+        await auditAuthEvent(userId ? "auth.sign_in" : "auth.sign_in_failed", userId);
+      }
+      // Runs after failures too (returned is then an APIError).
+      if (ctx.path === "/change-password" && !isAPIError(ctx.context.returned)) {
+        const userId = ctx.context.session?.user.id;
+        if (userId) {
+          await clearMustChangePassword(userId);
+          await auditAuthEvent("auth.password_change", userId);
+        }
+      }
     }),
   },
-  plugins: [nextCookies()], // must stay last
+  plugins: [
+    // Staff sign-in by store + phone (DECISIONS D-018). Usernames are written by our server only.
+    username({ maxUsernameLength: 60, usernameValidator: isStaffUsername, displayUsername: false }),
+    nextCookies(), // must stay last
+  ],
 });

@@ -15,6 +15,13 @@
       "when": 1797837114949,
       "tag": "0001_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797839812078,
+      "tag": "0002_staff_username",
+      "breakpoints": true
     }
   ]
 }

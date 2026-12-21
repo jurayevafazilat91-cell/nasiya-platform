@@ -32,6 +32,8 @@ A user has one **membership** per tenant. A membership has one or more **roles**
 
 Platform Super Admin is separate (`/platform`), manages tenants/plans, and **cannot** read tenant customer, sale or payment records.
 
+Phase 2 implementation notes (DECISIONS D-018, D-019): branches and custom roles are changed with `store.settings` (owner); `staff.manage` holders read them to assign them. Staff accounts are per store (store + phone + password). A page the member may not open returns 404.
+
 ## 2. Functional requirements
 
 ### A. Public website and onboarding
@@ -144,3 +146,25 @@ Payment gateways, SMS, e-signature, fiscal integration, credit bureau, identity 
 1. A new owner can sign up, add a branch, a seller and a cashier, add products with IMEI units, sell for cash, sell on installment, record a partial payment, print a receipt and open the customer portal — in a browser, end to end.
 2. All tests in [TEST_PLAN.md](TEST_PLAN.md) pass, with the results table filled from real runs.
 3. Gates G1–G4 in [RISKS_AND_OPEN_QUESTIONS.md](RISKS_AND_OPEN_QUESTIONS.md) are closed before real customer data.
+
+## 6. Delivery roadmap
+
+Approved in planning (2026-12-21). Each phase is a vertical slice: UI + server + migration + permissions + tests.
+
+| # | Phase | Acceptance | Status |
+|---|---|---|---|
+| 0 | Docs | signed off | Done (`968665a`) |
+| 1 | Foundation (tenancy, RLS, auth, audit chain) | tenant isolation and audit chain tests pass | Done (`7dc7395`) |
+| 2 | Staff, roles, branches, invitations | tests per the permission matrix pass | Implemented, not yet committed |
+| 3 | Catalog and inventory (IMEI units, receive, transfer, adjust) | no oversell in two parallel sales; stock changes only via movements | |
+| 4 | Customer CRM, duplicate detection, merge | merging customers with active agreements is audited | |
+| 5 | POS, cash sale, cash shift | sale + stock + cash atomic; idempotency test | |
+| 6 | Installment agreement, schedule, PQ-294 safeguards, printable contract | all master prompt §6.3 invariants and §6.4 edge cases tested | |
+| 7 | Payments, allocation, receipts, reversal, credit, reconciliation | duplicate, overpayment, reversal and early-payment tests | |
+| 8 | Customer portal and mini catalog | foreign token or ID returns 404; price, markup and total in the same font | |
+| 9 | Dashboard, reports, CSV export | every metric checked against an SQL test | |
+| 10 | In-app notifications, outbox, Telegram adapter behind a flag | a retry sends no duplicate message | |
+| 11 | Platform admin, plans, limits | a clear message when a limit is exceeded | |
+| 12 | Hardening (a11y, security review, backup restore, full e2e), then Gate B | §12 table filled with real results | |
+
+Later: Payme/Click, local SMS/OTP, E-IMZO, fiscal integration, offline PWA, AI, credit bureau.

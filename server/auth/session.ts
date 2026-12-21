@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "@/server/auth/auth";
+import { canAccessBranch, type Permission } from "@/server/authz/permissions";
 import { getMembership } from "@/server/services/tenancy";
 
 // Data access layer: every page and action checks access itself (not the layout), per the
@@ -21,5 +22,18 @@ export const requireMember = cache(async (slug: string) => {
   const user = await requireUser();
   const membership = await getMembership(user.id, slug);
   if (!membership) notFound();
+  // A temporary password set by the owner/manager must be replaced before any store page opens.
+  if (membership.mustChangePassword) redirect("/change-password");
   return { user, ...membership };
 });
+
+export type Member = Awaited<ReturnType<typeof requireMember>>;
+
+// Every store page and server action calls this (not the layout). A missing permission or branch
+// looks like a missing page, as for another tenant: 404 rather than 403 (forbidden() is still
+// experimental in Next 16, DECISIONS D-019).
+export async function requirePermission(slug: string, permission: Permission, branchId?: string) {
+  const member = await requireMember(slug);
+  if (!member.permissions.has(permission) || (branchId && !canAccessBranch(member, branchId))) notFound();
+  return member;
+}

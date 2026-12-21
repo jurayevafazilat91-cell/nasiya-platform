@@ -1,5 +1,5 @@
 // Permission codes and the system roles from docs/PRD.md section 1. System roles take their
-// permissions from this file; custom roles (later) store theirs in role_permissions.
+// permissions from this file; custom roles store theirs in role_permissions.
 export const PERMISSIONS = [
   "store.settings",
   "billing.manage",
@@ -50,7 +50,53 @@ export function isSystemRole(key: string): key is SystemRole {
   return Object.hasOwn(SYSTEM_ROLES, key);
 }
 
-// shortcut: system roles only; add role_permissions rows here when custom roles ship (Phase 2).
-export function permissionsFor(roleKeys: readonly string[]): ReadonlySet<Permission> {
-  return new Set(roleKeys.filter(isSystemRole).flatMap((key) => SYSTEM_ROLES[key]));
+export function isPermission(value: string): value is Permission {
+  return (PERMISSIONS as readonly string[]).includes(value);
 }
+
+// System roles by key, plus the role_permissions rows of the member's custom roles.
+export function permissionsFor(roleKeys: readonly string[], customPermissions: readonly string[] = []): ReadonlySet<Permission> {
+  return new Set([
+    ...roleKeys.filter(isSystemRole).flatMap((key) => SYSTEM_ROLES[key]),
+    ...customPermissions.filter(isPermission),
+  ]);
+}
+
+// What the caller may do: their permissions and branch scope (empty = every branch).
+export type Actor = {
+  userId: string;
+  membershipId: string;
+  permissions: ReadonlySet<Permission>;
+  branchIds: readonly string[];
+};
+
+export const hasAll = (granted: ReadonlySet<Permission>, wanted: Iterable<Permission>) =>
+  [...wanted].every((p) => granted.has(p));
+
+export const canAccessBranch = (actor: Pick<Actor, "branchIds">, branchId: string) =>
+  actor.branchIds.length === 0 || actor.branchIds.includes(branchId);
+
+// A branch scope the actor fully covers. An actor limited to some branches cannot hand out or
+// manage the "all branches" scope (an empty list).
+export const coversScope = (actor: Pick<Actor, "branchIds">, branchIds: readonly string[]) =>
+  actor.branchIds.length === 0 || (branchIds.length > 0 && branchIds.every((id) => actor.branchIds.includes(id)));
+
+// PRD section 1, staff.manage: a manager acts only within their own branches and never on owners.
+// Generalised so no custom role can escalate either: the actor may manage a member only if the
+// member's permissions are a subset of the actor's (owners have store.settings, managers do not),
+// and never themself, so a tenant always keeps an owner.
+export function canManageMember(
+  actor: Actor,
+  target: { userId: string; permissions: ReadonlySet<Permission>; branchIds: readonly string[] },
+) {
+  return (
+    actor.permissions.has("staff.manage") &&
+    target.userId !== actor.userId &&
+    hasAll(actor.permissions, target.permissions) &&
+    coversScope(actor, target.branchIds)
+  );
+}
+
+// The same rules for what a member is given: roles and branches the actor could manage afterwards.
+export const canAssign = (actor: Actor, permissions: ReadonlySet<Permission>, branchIds: readonly string[]) =>
+  actor.permissions.has("staff.manage") && hasAll(actor.permissions, permissions) && coversScope(actor, branchIds);

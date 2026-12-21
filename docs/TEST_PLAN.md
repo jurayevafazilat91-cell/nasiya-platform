@@ -56,6 +56,17 @@ Each invariant has at least one integration test that tries to break it.
 | Portal token wrong digits ×5, revoked token | Locked 15 min / "ask the store" |
 | Tenant A reads/modifies Tenant B | Not found; RLS also blocks raw SQL with A's context |
 
+## Phase 2: staff, roles, branches (implemented)
+
+| Test file | Covers |
+|---|---|
+| `tests/integration/permission-matrix.test.ts` | Every system role (owner, manager, seller, cashier, warehouse) and one custom role × reading and changing branches and roles, and adding/managing staff; manager limits (cannot grant Owner, cannot manage owners or themself, a branch manager only adds and manages staff inside their branches); custom role grants only within its own permissions; owners cannot reset another owner's email account; audit rows; ids of another tenant return "not found" for branches, roles and memberships |
+| `tests/integration/staff-auth.test.ts` | Staff sign-in by store + phone through the `/api/auth` handler: success audited, rate limit 3 per 10 s per IP (then 429), one 401 for unknown store/phone or wrong password; failed `/change-password` keeps `must_change_password`, a successful one clears it; public sign-up and `/update-user` cannot set a username; `/is-username-available` is disabled |
+| `tests/unit/permissions.test.ts` | `coversScope`, `canManageMember`, `canAssign`, custom permissions in `permissionsFor` |
+| `tests/unit/messages.test.ts` | uz and ru have the same keys; every permission is named; Uzbek text uses ʻ and ʼ |
+
+Phase 2 adds no new tenant table (it uses `branches`, `roles`, `role_permissions`, `memberships`, `membership_roles`, `membership_branches` from Phase 1, which `rls.test.ts` already isolates); the cross-tenant cases above exercise them through the services.
+
 ## E2E journeys
 
 1. Owner sign-up → onboarding → add branch, seller, cashier.

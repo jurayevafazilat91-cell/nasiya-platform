@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { expect } from "vitest";
-import { user } from "@/db/schema";
-import { db, pgError } from "@/server/db";
-import { createTenantForOwner } from "@/server/services/tenancy";
+import { inArray } from "drizzle-orm";
+import { membershipBranches, membershipRoles, memberships, roles, user } from "@/db/schema";
+import { db, pgError, withContext } from "@/server/db";
+import { createTenantForOwner, getMembership } from "@/server/services/tenancy";
 
 // Synthetic users only (example.test is a reserved domain).
 export async function createUser() {
@@ -20,6 +21,28 @@ export async function createTenant() {
   const slug = uniqueSlug();
   const { tenantId } = await createTenantForOwner({ userId, storeName: `Store ${slug}`, slug, branchName: "Main" });
   return { userId, tenantId, slug };
+}
+
+// A member with the given roles (by key) and branch scope (none = all branches), added directly.
+export async function addMember(tenantId: string, roleKeys: string[], branchIds: string[] = []) {
+  const userId = await createUser();
+  await withContext({ tenantId }, async (tx) => {
+    const [membership] = await tx.insert(memberships).values({ tenantId, userId }).returning({ id: memberships.id });
+    const roleRows = await tx.select({ id: roles.id }).from(roles).where(inArray(roles.key, roleKeys));
+    expect(roleRows).toHaveLength(roleKeys.length);
+    await tx.insert(membershipRoles).values(roleRows.map((r) => ({ tenantId, membershipId: membership.id, roleId: r.id })));
+    if (branchIds.length) {
+      await tx.insert(membershipBranches).values(branchIds.map((branchId) => ({ tenantId, membershipId: membership.id, branchId })));
+    }
+  });
+  return userId;
+}
+
+// The membership a page or action would act with.
+export async function actor(userId: string, slug: string) {
+  const membership = await getMembership(userId, slug);
+  expect(membership).not.toBeNull();
+  return membership!;
 }
 
 // Superuser connection that ignores RLS: only for checking what really is in the database.

@@ -16,6 +16,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </p>
       )}
       <SignInForm />
+      <p className="text-sm">
+        <Link href="/sign-in/staff" className="text-brand-700 underline">
+          {t("staffLink")}
+        </Link>
+      </p>
       <div className="flex justify-between text-sm">
         <Link href="/reset-password" className="text-brand-700 underline">
           {t("forgot")}

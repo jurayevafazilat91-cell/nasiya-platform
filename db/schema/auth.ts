@@ -16,6 +16,8 @@ export const user = pgTable("auth_user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  // Staff login (username plugin, DECISIONS D-018); null for owners, who sign in by email.
+  username: text("username").unique(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
