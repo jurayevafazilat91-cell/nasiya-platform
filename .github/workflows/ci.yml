@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Throwaway container reachable only from this job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Create roles, databases and environment
+        run: |
+          owner_pw=$(openssl rand -hex 16)
+          app_pw=$(openssl rand -hex 16)
+          psql -v ON_ERROR_STOP=1 -v owner_pw="$owner_pw" -v app_pw="$app_pw" -f db/setup.sql
+          db=postgres://nasiya_owner:$owner_pw@localhost:5432
+          app=postgres://nasiya_app:$app_pw@localhost:5432
+          {
+            echo "MIGRATION_DATABASE_URL=$db/nasiya_dev"
+            echo "DATABASE_URL=$app/nasiya_dev"
+            echo "TEST_MIGRATION_DATABASE_URL=$db/nasiya_test"
+            echo "TEST_DATABASE_URL=$app/nasiya_test"
+            echo "TEST_ADMIN_DATABASE_URL=postgres://postgres@localhost:5432/nasiya_test"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
+            echo "BETTER_AUTH_URL=http://localhost:3000"
+          } >> "$GITHUB_ENV"
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run build
+      # Fails on high or critical. The known moderate esbuild advisory (via drizzle-kit, never run in
+      # production) is tracked in docs/RISKS_AND_OPEN_QUESTIONS.md (R13).
+      - run: npm audit --omit=dev --audit-level=high

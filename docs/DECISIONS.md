@@ -91,3 +91,34 @@ Versions are re-checked immediately before installation (Phase 1).
 - Remote device locking / MDM.
 - Cross-tenant shared "blacklists" of customers or devices.
 - Passport scans, biometric or genetic data.
+
+## D-012 — Toolchain pins and deferrals (2026-12-21, Phase 1)
+
+- ESLint **9.39.5**, not 10: `eslint-plugin-import`, `jsx-a11y` and `react` (via `eslint-config-next` 16.5.3) do not yet accept ESLint 10 as a peer.
+- TypeScript **5.9.3**, not 7.x: `typescript-eslint` used by `eslint-config-next` requires `<6.1`.
+- Next.js `cacheComponents` stays **off** until features need it; it is opt-in in Next 16.
+- Vitest uses Vite's built-in `resolve.tsconfigPaths` (no `vite-tsconfig-paths` plugin).
+- Not installed yet, added with the first feature that needs them: react-hook-form, shadcn/ui, Testing Library, Playwright.
+- No seed script: Phase 1 has no domain data; local accounts are created through sign-up.
+
+## D-013 — Locale in a cookie, not the URL (2026-12-21, Phase 1)
+
+Replaces "locale in URL prefix" in ARCHITECTURE. `uz` (default) and `ru` are chosen with a header switch and stored in the `locale` cookie; `i18n/request.ts` reads it. Reason: the app is behind sign-in and the public site is a single landing page for now; URL prefixes would double every route without an SEO benefit. Revisit when public storefront pages (`/s/{slug}`) need indexable language versions.
+
+## D-014 — Public slug directory (2026-12-21, Phase 1)
+
+The tenant slug lives in `tenant_slugs(slug, tenant_id)`, not in `tenants`. `tenants` has `FORCE ROW LEVEL SECURITY`, so nothing (not even a `SECURITY DEFINER` function owned by the table owner) can read another tenant's row without that tenant's context. Sign-up must check slug availability and the future storefront must resolve `/s/{slug}` before any tenant context exists. `tenant_slugs` is readable by everyone (slugs are public URLs) and insertable only for the current tenant.
+
+## D-015 — Auth requests go through `/api/auth` (2026-12-21, Phase 1)
+
+Better Auth applies its rate limiter only to HTTP requests through its handler (`onRequest`), not to `auth.api.*` calls made inside server actions. Sign-up, sign-in and password reset therefore call `/api/auth/*` from the browser (`lib/auth-client.ts`). Tenant creation stays a server action that requires the new session. Rate limiting is enabled in every environment with `storage: "database"` (shared across serverless instances); defaults: sign-in/sign-up 3 per 10 s, password-reset requests 3 per 60 s, per client IP (`x-forwarded-for`). Sign-out remains a server action.
+
+## D-016 — Tenant context hides every other tenant (2026-12-21, Phase 1)
+
+Two read policies exist for the moment before a tenant is chosen: a user may see their own memberships and the tenants they belong to. They apply **only when no tenant context is set** (`app_tenant_id() IS NULL`). With a context, exactly one tenant's rows are visible, even to a user who belongs to several. Found in the Phase 1 browser check: without this, the owner of store B could open store A's page (no data beyond A's name was shown, but the membership check passed). Covered by regression tests in `tests/integration/rls.test.ts` and `tenancy.test.ts`.
+
+## D-017 — Local database and roles (2026-12-21, Phase 1)
+
+- Development and tests use a project-local PostgreSQL 18 cluster (`.local/pg`, port 5433) created by `npm run db:local -- init`; an existing PostgreSQL service on the machine is never touched. Generated credentials go only to `.env.local`.
+- Two roles: `nasiya_owner` owns the schema and runs migrations; `nasiya_app` (no `BYPASSRLS`, owns nothing) is the only role the app uses. A new table is invisible to the app until a migration grants it.
+- Tests reset the `nasiya_test` schema on every run (refused for any database not named `*_test`) and use a superuser connection only to assert what RLS hides.

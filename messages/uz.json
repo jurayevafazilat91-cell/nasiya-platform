@@ -1,0 +1,97 @@
+{
+  "meta": {
+    "title": "Nasiya Platform",
+    "description": "Elektronika doʻkonlari uchun muddatli toʻlov, savdo va ombor hisobi."
+  },
+  "nav": {
+    "signIn": "Kirish",
+    "signUp": "Roʻyxatdan oʻtish",
+    "signOut": "Chiqish",
+    "dashboard": "Kabinet",
+    "language": "Til"
+  },
+  "home": {
+    "title": "Nasiya savdosini daftarsiz yuriting",
+    "lead": "Shartnoma, toʻlov jadvali, kassa va ombor bir joyda. Har bir doʻkon maʼlumoti alohida va himoyalangan.",
+    "cta": "Doʻkon ochish",
+    "ctaSignedIn": "Kabinetga oʻtish",
+    "points": {
+      "schedule": "Toʻlov jadvali avtomatik tuziladi, qoldiq va kechikish aniq koʻrinadi.",
+      "roles": "Sotuvchi, kassir va omborchi faqat oʻz vazifasini koʻradi.",
+      "audit": "Har bir muhim amal jurnalga yoziladi va oʻchirib boʻlmaydi."
+    }
+  },
+  "signUp": {
+    "title": "Doʻkoningizni oching",
+    "lead": "Egasi hisobi va doʻkon bir vaqtda yaratiladi.",
+    "name": "Ismingiz",
+    "email": "Email",
+    "password": "Parol",
+    "passwordHint": "Kamida 10 ta belgi.",
+    "storeName": "Doʻkon nomi",
+    "slug": "Doʻkon manzili",
+    "slugHint": "Kichik lotin harflari, raqamlar va chiziqcha, 3–40 belgi.",
+    "submit": "Roʻyxatdan oʻtish",
+    "haveAccount": "Hisobingiz bormi?",
+    "defaultBranch": "Asosiy filial",
+    "checkEmail": "Emailingizga tasdiqlash havolasi yuborildi. Tasdiqlagach, tizimga kiring."
+  },
+  "signIn": {
+    "title": "Tizimga kirish",
+    "email": "Email",
+    "password": "Parol",
+    "submit": "Kirish",
+    "forgot": "Parolni unutdingizmi?",
+    "noAccount": "Hisobingiz yoʻqmi?",
+    "resetDone": "Parol yangilandi. Yangi parol bilan kiring."
+  },
+  "reset": {
+    "requestTitle": "Parolni tiklash",
+    "requestLead": "Emailingizni kiriting, tiklash havolasini yuboramiz.",
+    "email": "Email",
+    "requestSubmit": "Havola yuborish",
+    "sent": "Agar bu email roʻyxatdan oʻtgan boʻlsa, unga havola yuborildi. Havola 1 soat amal qiladi.",
+    "newTitle": "Yangi parol",
+    "password": "Yangi parol",
+    "submit": "Parolni saqlash",
+    "invalidLink": "Havola eskirgan yoki notoʻgʻri. Yangisini soʻrang."
+  },
+  "app": {
+    "chooseTitle": "Doʻkonni tanlang",
+    "newStore": "Yangi doʻkon",
+    "createTitle": "Doʻkon yaratish",
+    "createLead": "Doʻkon, asosiy filial va sizning egasi rolingiz yaratiladi.",
+    "createSubmit": "Doʻkon yaratish",
+    "signedInAs": "Hisob: {name}",
+    "yourRoles": "Rollaringiz",
+    "store": "Doʻkon",
+    "address": "Manzil",
+    "dashboardTitle": "Boshqaruv paneli",
+    "phaseNote": "Katalog, mijozlar, savdo va nasiya shartnomalari keyingi bosqichlarda qoʻshiladi.",
+    "roles": {
+      "owner": "Egasi",
+      "manager": "Menejer",
+      "seller": "Sotuvchi",
+      "cashier": "Kassir",
+      "warehouse": "Omborchi"
+    }
+  },
+  "notFound": {
+    "title": "Sahifa topilmadi",
+    "back": "Bosh sahifaga"
+  },
+  "errors": {
+    "name": "Ism 2–100 belgidan iborat boʻlsin.",
+    "storeName": "Doʻkon nomi 2–100 belgidan iborat boʻlsin.",
+    "email": "Toʻgʻri email kiriting.",
+    "password": "Parol 10–128 belgidan iborat boʻlsin.",
+    "slug": "Faqat kichik lotin harflari, raqamlar va chiziqcha, 3–40 belgi.",
+    "slugTaken": "Bu manzil band. Boshqasini tanlang.",
+    "invalidCredentials": "Email yoki parol notoʻgʻri.",
+    "emailNotVerified": "Avval emailingizni tasdiqlang.",
+    "signUpFailed": "Hisob yaratilmadi. Bu email bilan hisob boʻlsa, tizimga kiring yoki parolni tiklang.",
+    "resetFailed": "Havola eskirgan yoki notoʻgʻri. Yangisini soʻrang.",
+    "tooManyRequests": "Urinishlar juda koʻp. Birozdan soʻng qayta urining.",
+    "generic": "Xatolik yuz berdi. Qayta urining."
+  }
+}

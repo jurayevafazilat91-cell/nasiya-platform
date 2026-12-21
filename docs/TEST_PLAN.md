@@ -75,8 +75,7 @@ Filled from real runs only. `Not run` is never replaced with `Pass`.
 |---|---|---|---|
 | Type check | `npm run typecheck` | Not run | |
 | Lint | `npm run lint` | Not run | |
-| Unit tests | `npm test` | Not run | |
-| Integration tests | `npm run test:integration` | Not run | |
+| Unit + integration tests | `npm test` (Vitest runs `tests/unit` and `tests/integration` against `nasiya_test`) | Not run | |
 | E2E tests | `npm run test:e2e` | Not run | |
 | Build | `npm run build` | Not run | |
 | Security review | review skill + manual | Not run | |

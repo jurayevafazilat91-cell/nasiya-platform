@@ -1,0 +1,44 @@
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+import { expect } from "vitest";
+import { user } from "@/db/schema";
+import { db, pgError } from "@/server/db";
+import { createTenantForOwner } from "@/server/services/tenancy";
+
+// Synthetic users only (example.test is a reserved domain).
+export async function createUser() {
+  const id = randomUUID();
+  await db.insert(user).values({ id, name: "Test Owner", email: `owner-${id}@example.test`, emailVerified: true });
+  return id;
+}
+
+let counter = 0;
+export const uniqueSlug = () => `t-${Date.now().toString(36)}-${counter++}`;
+
+export async function createTenant() {
+  const userId = await createUser();
+  const slug = uniqueSlug();
+  const { tenantId } = await createTenantForOwner({ userId, storeName: `Store ${slug}`, slug, branchName: "Main" });
+  return { userId, tenantId, slug };
+}
+
+// Superuser connection that ignores RLS: only for checking what really is in the database.
+export async function adminQuery<T = Record<string, unknown>>(text: string, params: unknown[] = []) {
+  const client = new Client({ connectionString: process.env.TEST_ADMIN_DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query(text, params)).rows as T[];
+  } finally {
+    await client.end();
+  }
+}
+
+// 42501 insufficient privilege / RLS violation, 23503 foreign key, 23505 unique.
+export async function expectPgError(promise: Promise<unknown>, code: string) {
+  const error = await promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(error, `expected Postgres error ${code}`).toBeDefined();
+  expect(pgError(error)?.code).toBe(code);
+}

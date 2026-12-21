@@ -1,0 +1,63 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import { account, auditLogs, rateLimit, session, user, verification } from "@/db/schema";
+import { env } from "@/lib/env";
+import { sendEmail, type Email } from "@/server/adapters/email";
+import { db } from "@/server/db";
+
+// Not awaited, so response timing does not reveal whether an account exists.
+function sendInBackground(email: Email) {
+  sendEmail(email).catch(() => console.error("Email delivery failed"));
+}
+
+// Sign-in and account security events belong to no tenant (tenant_id null).
+async function auditAuthEvent(action: string, userId: string | null) {
+  await db.insert(auditLogs).values({ tenantId: null, actorUserId: userId, action, objectType: "user", objectId: userId });
+}
+
+// Identity and sessions only (DECISIONS D-004). Tenants, roles and permissions are our own tables.
+export const auth = betterAuth({
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { user, session, account, verification, rateLimit },
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 10,
+    maxPasswordLength: 128,
+    requireEmailVerification: env.NODE_ENV === "production",
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) =>
+      sendInBackground({
+        to: user.email,
+        subject: "Parolni tiklash / Восстановление пароля",
+        text: `Parolni tiklash uchun havola (1 soat amal qiladi):\nСсылка для восстановления пароля (действует 1 час):\n\n${url}`,
+      }),
+    onPasswordReset: async ({ user }) => auditAuthEvent("auth.password_reset", user.id),
+  },
+  emailVerification: {
+    sendOnSignUp: env.NODE_ENV === "production",
+    sendVerificationEmail: async ({ user, url }) =>
+      sendInBackground({
+        to: user.email,
+        subject: "Emailni tasdiqlang / Подтвердите email",
+        text: `Emailni tasdiqlash uchun havola:\nСсылка для подтверждения email:\n\n${url}`,
+      }),
+  },
+  // Applies to HTTP requests to /api/auth/* only, not to auth.api calls made on the server; so
+  // sign-in, sign-up and password reset go through the client (lib/auth-client.ts).
+  rateLimit: { enabled: true, storage: "database" },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const userId = ctx.context.newSession?.user.id ?? null;
+      await auditAuthEvent(userId ? "auth.sign_in" : "auth.sign_in_failed", userId);
+    }),
+  },
+  plugins: [nextCookies()], // must stay last
+});
