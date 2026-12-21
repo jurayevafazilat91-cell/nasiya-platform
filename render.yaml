@@ -1,0 +1,34 @@
+# Render demo deployment (docs/DECISIONS.md D-020). Synthetic data only until gate G1 closes.
+databases:
+  - name: nasiya-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    databaseName: nasiya
+    ipAllowList: [] # private network only
+
+services:
+  - type: web
+    name: nasiya-platform
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: platform/foundation
+    # `next build` loads lib/env.ts; the real URLs exist only at runtime (scripts/render-start.ts).
+    # The build never connects to them, and non-NEXT_PUBLIC values are not baked into the output.
+    buildCommand: npm ci && DATABASE_URL=postgres://build:build@localhost:5432/build BETTER_AUTH_URL=http://localhost:3000 npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /sign-in
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: nasiya-db
+          property: connectionString
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: AUTH_EMAIL_VERIFICATION
+        value: "off"

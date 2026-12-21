@@ -21,6 +21,10 @@ async function auditAuthEvent(action: string, userId: string | null) {
   await db.insert(auditLogs).values({ tenantId: null, actorUserId: userId, action, objectType: "user", objectId: userId });
 }
 
+// shortcut: the Render demo (D-020) has no email provider, so verification is off there;
+// turn it back on with a provider before any real data (gate G1).
+const verifyEmail = env.NODE_ENV === "production" && env.AUTH_EMAIL_VERIFICATION === "on";
+
 // Identity and sessions only (DECISIONS D-004). Tenants, roles and permissions are our own tables.
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -33,7 +37,7 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
-    requireEmailVerification: env.NODE_ENV === "production",
+    requireEmailVerification: verifyEmail,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) =>
       sendInBackground({
@@ -44,7 +48,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user }) => auditAuthEvent("auth.password_reset", user.id),
   },
   emailVerification: {
-    sendOnSignUp: env.NODE_ENV === "production",
+    sendOnSignUp: verifyEmail,
     sendVerificationEmail: async ({ user, url }) =>
       sendInBackground({
         to: user.email,

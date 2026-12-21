@@ -8,6 +8,8 @@ const schema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  // "off" only on the Render demo, which has no email provider (DECISIONS D-020).
+  AUTH_EMAIL_VERIFICATION: z.enum(["on", "off"]).default("on"),
 });
 
 export const env = schema.parse(process.env);
