@@ -24,7 +24,8 @@ export const PERMISSIONS = [
   "refund.issue",
   "cash_session.open",
   "cash_session.close",
-  "report.view",
+  "report.view", // cash reports (collections, cash sessions); the cashier's "cash only" in PRD §1
+  "report.full", // every report and the store dashboard
   "export.data",
   "audit.view",
 ] as const;

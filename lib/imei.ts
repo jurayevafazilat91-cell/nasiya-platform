@@ -1,0 +1,22 @@
+// IMEI: 15 digits whose last digit is the Luhn check digit (PRD C-3).
+
+function luhnSum(digits: string) {
+  let total = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    total += d;
+  }
+  return total;
+}
+
+export const isValidImei = (value: string) => /^\d{15}$/.test(value) && luhnSum(value) % 10 === 0;
+
+// Completes 14 digits with their check digit (synthetic IMEIs for tests and demo data).
+export function withCheckDigit(fourteen: string) {
+  const check = (10 - (luhnSum(`${fourteen}0`) % 10)) % 10;
+  return `${fourteen}${check}`;
+}

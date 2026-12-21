@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { branchInput, type FormState, parseForm, roleInput, staffAccessInput, staffInput, staffPasswordInput } from "@/lib/validation";
+import { branchInput, type FormState, parseForm, roleInput, staffAccessInput, staffInput, staffPasswordInput, storeSettingsInput } from "@/lib/validation";
 import { requirePermission } from "@/server/auth/session";
 import { createBranch, renameBranch, setBranchActive } from "@/server/services/branches";
 import { ServiceError } from "@/server/services/context";
 import { createRole, deleteRole, updateRole } from "@/server/services/roles";
+import { updateStoreSettings } from "@/server/services/settings";
 import { createStaff, resetStaffPassword, setStaffActive, updateStaffAccess } from "@/server/services/staff";
 
 // Every action re-checks access with requirePermission (slug and ids come from the client), then
@@ -88,4 +89,13 @@ export async function resetStaffPasswordAction(slug: string, id: string, _prev: 
 export async function setStaffActiveAction(slug: string, id: string, active: boolean): Promise<FormState> {
   const actor = await requirePermission(slug, "staff.manage");
   return attempt(slug, () => setStaffActive(actor, id, active), { notice: "common.saved" });
+}
+
+export async function updateStoreSettingsAction(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requirePermission(slug, "store.settings");
+  const parsed = parseForm(storeSettingsInput, formData);
+  if (!parsed.ok) return parsed.state;
+  const d = parsed.data;
+  const input = { name: d.storeName, phone: d.storePhone, address: d.storeAddress, telegram: d.telegram, roundingUnit: d.roundingUnit, discountLimitPercent: d.discountLimitPercent, pq294Mode: d.pq294Mode, storefront: d.storefront, reminders: d.reminders };
+  return attempt(slug, () => updateStoreSettings(actor, input), { notice: "common.saved" }, parsed.values);
 }

@@ -24,6 +24,8 @@ const as = {} as Record<Who, Membership>;
 
 beforeAll(async () => {
   t = await createTenant();
+  // This suite adds more staff than the default plan allows; plan limits have their own test.
+  await adminQuery("insert into tenant_subscriptions (tenant_id, plan_key, status) values ($1, 'business', 'active')", [t.tenantId]);
   as.owner = await actor(t.userId, t.slug);
   secondBranchId = (await createBranch(as.owner, "Second")).id;
   [{ id: mainBranchId }] = await adminQuery<{ id: string }>("select id from branches where tenant_id = $1 and name = 'Main'", [t.tenantId]);

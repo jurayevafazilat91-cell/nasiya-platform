@@ -67,6 +67,16 @@ Each invariant has at least one integration test that tries to break it.
 
 Phase 2 adds no new tenant table (it uses `branches`, `roles`, `role_permissions`, `memberships`, `membership_roles`, `membership_branches` from Phase 1, which `rls.test.ts` already isolates); the cross-tenant cases above exercise them through the services.
 
+## Phases 3–11: operations (implemented)
+
+| Test file | Covers |
+|---|---|
+| `tests/unit/finance.test.ts` | Money parsing and integer percentages; Tashkent business day and month-end clamping (31 Jan, 29 Feb); schedule sums to the financed amount, remainder on the last item, unit fallback, F < n refused; zero, partial and full down payment; PQ-294 warnings at 12/13 months, 250 BHM, 50 % annualized markup; oldest-first allocation, overpayment to credit, item status; IMEI Luhn |
+| `tests/integration/operations.test.ts` | IMEI check digit and duplicates; one sale per idempotency key; parallel sales never oversell; a serialized unit sells once; discount limit; whole-line returns; schedule with item 0; payments only after confirmation with warnings explained; allocation and credit; reversal with compensating rows; credit refund and overpay refusal; ledger tables reject UPDATE/DELETE; cancellation only while unpaid; payment idempotency; daily notifications and consented reminders once per day; cash close with difference; customer merge; reports equal the ledger, CSV export escapes formulas and needs `export.data`; plan limits; another tenant's and another branch's agreements are invisible; portal phone check, lockout and revoke; storefront only when enabled |
+| `tests/integration/permission-matrix.test.ts` | Its tenant is on the unlimited plan so it tests permissions, not plan limits |
+
+Manual browser run (2026-12-22, `npm run dev`, synthetic store): sign-up → products (IMEI and plain) → receive 3 IMEIs and 20 units → customer → open till → cash sale → installment sale found by IMEI with schedule preview and PQ-294 warning → confirmation refused without acknowledgement, then accepted → payment of 1 000 000 split 866 000 / 134 000 → reports, CSV, audit chain (intact), plan usage → storefront on → portal link, wrong digits refused, right digits show the schedule → till closed 10 000 short → owner notified. Russian locale and a 375 px viewport checked on the agreement, contract and POS pages.
+
 ## E2E journeys
 
 1. Owner sign-up → onboarding → add branch, seller, cashier.
@@ -90,4 +100,17 @@ Filled from real runs only. `Not run` is never replaced with `Pass`.
 | E2E tests | `npm run test:e2e` | Not run | |
 | Build | `npm run build` | Not run | |
 | Security review | review skill + manual | Not run | |
+| Data-residency review | Counsel | Unresolved | G1 |
+
+### Verification report — 2026-12-22, Phases 3–11 (uncommitted work on `platform/foundation`)
+
+| Check | Command/tool | Result | Evidence or limitation |
+|---|---|---|---|
+| Type check | `npx tsc --noEmit` (= `npm run typecheck`) | Pass | No errors after the last change |
+| Lint | `npm run lint` | Pass | 0 errors, 0 warnings |
+| Unit + integration tests | `npm test` | Pass | 149/149 in 12 files, against local PostgreSQL 18 (`nasiya_test`, migrations 0000–0005) |
+| E2E tests | — | Not run | No Playwright suite yet (D-012); the manual browser run above covers journeys 1–5 and 8 |
+| Build | `npm run build` | Pass | Next.js 16.5.3 (Turbopack) |
+| Migrations | `npm run db:migrate` | Pass | 0003–0005 applied to the local dev database; not applied to the Render demo |
+| Security review | Two review agents (security, money logic) + manual check of every finding | Pass with deferrals | 1 high, 1 medium and the confirmed lows fixed (D-026); deferred items and `npm audit` listed there |
 | Data-residency review | Counsel | Unresolved | G1 |

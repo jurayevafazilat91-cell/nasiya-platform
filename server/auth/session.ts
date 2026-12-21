@@ -24,6 +24,8 @@ export const requireMember = cache(async (slug: string) => {
   if (!membership) notFound();
   // A temporary password set by the owner/manager must be replaced before any store page opens.
   if (membership.mustChangePassword) redirect("/change-password");
+  // PRD P-2: a suspended store keeps its data but opens no pages until the platform restores it.
+  if (membership.tenant.status === "suspended") redirect("/suspended");
   return { user, ...membership };
 });
 
@@ -35,5 +37,13 @@ export type Member = Awaited<ReturnType<typeof requireMember>>;
 export async function requirePermission(slug: string, permission: Permission, branchId?: string) {
   const member = await requireMember(slug);
   if (!member.permissions.has(permission) || (branchId && !canAccessBranch(member, branchId))) notFound();
+  return member;
+}
+
+// Pages several roles open (lists, documents): any one of the permissions will do. The service
+// re-checks and narrows (branch scope, own rows) on its own.
+export async function requireAny(slug: string, ...permissions: Permission[]) {
+  const member = await requireMember(slug);
+  if (!permissions.some((p) => member.permissions.has(p))) notFound();
   return member;
 }

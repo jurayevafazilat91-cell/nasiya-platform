@@ -15,14 +15,15 @@ export async function TopBar({ nav }: { nav?: ReactNode }) {
   return (
     // The 1px shadow in the panel colour hides the sub-pixel seam where the hero joins.
     <header className="relative z-[1] rounded-t-3xl bg-ink-950 px-4 pt-4 text-white shadow-[0_1px_0_0_var(--color-ink-950)] sm:px-6 sm:pt-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-3 lg:flex-nowrap">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-full pr-2 font-bold tracking-tight">
           <span className="grid size-9 place-items-center rounded-full bg-brand-500 shadow-lg shadow-brand-500/30">
             <Box aria-hidden className="size-[18px]" />
           </span>
           Nasiya
         </Link>
-        {nav && <div className="order-last w-full min-w-0 lg:order-none lg:flex lg:w-auto lg:flex-1 lg:justify-center">{nav}</div>}
+        {/* The store has a dozen sections: they get a row of their own below the brand. */}
+        {nav && <div className="order-last w-full min-w-0">{nav}</div>}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <LocaleSwitch locale={locale} locales={LOCALES} label={t("language")} />
           {session ? (

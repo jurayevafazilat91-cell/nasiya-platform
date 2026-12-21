@@ -44,6 +44,77 @@ export function Form({ action, children, className = "space-y-4" }: { action: Ac
   );
 }
 
+const inputClass =
+  "block w-full rounded-xl border border-transparent bg-muted px-4 py-3 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/50";
+
+// Label, control and its error or hint, for the controls below.
+function useField(name: string, defaultValue?: string) {
+  const { state } = use(FormContext);
+  const error = state.fieldErrors?.[name];
+  const value = (state.values?.[name] as string | undefined) ?? defaultValue;
+  const id = `${useId()}-${name}`;
+  return { error, value, id };
+}
+
+function Shell({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
+  const t = useTranslations("errors");
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-semibold text-slate-700">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
+          {t(error)}
+        </p>
+      ) : (
+        hint && (
+          <p id={`${id}-hint`} className="text-xs text-slate-500">
+            {hint}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
+export function Select({ name, label, options, defaultValue, hint }: { name: string; label: string; options: { value: string; label: string }[]; defaultValue?: string; hint?: string }) {
+  const { error, value, id } = useField(name, defaultValue);
+  return (
+    <Shell id={id} label={label} error={error} hint={hint}>
+      <select key={value} id={id} name={name} defaultValue={value} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} className={inputClass}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </Shell>
+  );
+}
+
+export function TextArea({ name, label, defaultValue, hint, rows = 3 }: { name: string; label: string; defaultValue?: string; hint?: string; rows?: number }) {
+  const { error, value, id } = useField(name, defaultValue);
+  return (
+    <Shell id={id} label={label} error={error} hint={hint}>
+      <textarea key={value} id={id} name={name} rows={rows} defaultValue={value} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} className={inputClass} />
+    </Shell>
+  );
+}
+
+// A single checkbox (consent, flags). Unticked sends nothing, which the schemas read as false.
+export function Toggle({ name, label, defaultChecked = false }: { name: string; label: string; defaultChecked?: boolean }) {
+  const { state } = use(FormContext);
+  const checked = state.values ? state.values[name] === "on" : defaultChecked;
+  return (
+    <label key={String(checked)} className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-slate-700">
+      <input type="checkbox" name={name} defaultChecked={checked} className="checkbox" />
+      {label}
+    </label>
+  );
+}
+
 export function Field({
   name,
   label,
@@ -51,6 +122,7 @@ export function Field({
   autoComplete,
   hint,
   defaultValue,
+  inputMode,
 }: {
   name: string;
   label: string;
@@ -58,6 +130,7 @@ export function Field({
   autoComplete?: string;
   hint?: string;
   defaultValue?: string;
+  inputMode?: "numeric" | "tel" | "search";
 }) {
   const { state } = use(FormContext);
   const t = useTranslations("errors");
@@ -76,10 +149,11 @@ export function Field({
         name={name}
         type={type}
         autoComplete={autoComplete}
+        inputMode={inputMode}
         defaultValue={value}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="block w-full rounded-xl border border-transparent bg-muted px-4 py-3 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/50"
+        className={inputClass}
       />
       {error ? (
         <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">

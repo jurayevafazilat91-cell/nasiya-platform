@@ -22,6 +22,27 @@
       "when": 1797839812078,
       "tag": "0002_staff_username",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797878354376,
+      "tag": "0003_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797878363983,
+      "tag": "0004_operations_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797884188473,
+      "tag": "0005_refund_idempotency",
+      "breakpoints": true
     }
   ]
 }

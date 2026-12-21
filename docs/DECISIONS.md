@@ -151,3 +151,50 @@ Supersedes D-006's provider choice for the demo only; D-006's region reasoning a
 - shortcut: the owner's connection string is in the web service environment (removed from the Next process), so a compromise of the start process exposes it; move migrations to CI with a separate secret before real data.
 - shortcut: no email provider, so `AUTH_EMAIL_VERIFICATION=off` on Render: owners sign up without verifying their email, and email password reset does not deliver. Add a provider and remove the flag before real data (G1).
 - **Synthetic data only.** The site is public, so anyone with the link can sign up; nothing real may be entered until G1 closes.
+
+## D-021 — Reports: `report.full` next to `report.view` (2026-12-22, Phases 9–12)
+
+- The PRD matrix limits the cashier to "cash reports only" while owners and managers see everything. `report.view` (cashier) now opens only the collections report of the member's branches; the new permission `report.full` (owner, manager) opens every report tab, the store dashboard figures and gross margin. Cost and margin still also need `cost.view` where the PRD lists it.
+- CSV export (`/app/{slug}/reports/export`) needs `export.data`; every export writes an `export.csv` audit row with the kind, range and row count. Cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheets do not run them.
+- Reconciliation (marking payments as seen on the bank statement) uses `payment.reverse`: it is a finance control, held by the same people who may undo a payment.
+
+## D-022 — Which till a cash movement goes to (2026-12-22, Phase 5)
+
+- A cash sale, a cash payment, a cash refund or a cash return goes to the actor's own open session at that branch; if the actor has none, to the branch's most recently opened session. No open session at the branch → `noCashSession`: cash is never recorded outside a till. Card and transfer payments need no session.
+- Expected cash = opening float + movements; closing records the counted amount and the difference, audits it, and notifies `staff.manage` members of the branch when it is not zero. One open session per cashier and branch (unique index).
+
+## D-023 — Agreements, returns and cancellation (2026-12-22, Phases 5–7)
+
+- The down payment is schedule item 0, due on the sale date, and is paid at the till in the same transaction as the sale (`{idempotencyKey}-down`). The agreement stays `pending` until a member with `agreement.confirm` confirms it; with PQ-294 warnings the confirmation must state that they were explained to the customer (audited with the warning list). Confirmed terms never change: the contract prints from `terms_snapshot`, and `terms_hash` (SHA-256 of the snapshot serialized with keys sorted at every level, so it can be recomputed from the stored `jsonb`) is shown on the agreement.
+- Returns are whole sale lines of cash sales; the money comes from the till. An installment sale is not returned but cancelled, and only while nothing is paid: to cancel after a down payment, reverse that payment first (the cash goes back through the till), then cancel. Stock and serialized units go back to the branch.
+- Payments are allocated oldest item first (D-010); what is left becomes customer credit, which can pay later items (`credit` method) or be refunded (`refund.issue`). A reversal is a new negative record; it is refused when the credit it created has already been spent.
+
+## D-024 — Platform administration (2026-12-22, Phase 11)
+
+- Platform admins are the emails in `PLATFORM_ADMIN_EMAILS`; there is no admin role in the database, so a database compromise cannot grant it. `/platform` and its actions return 404 to everyone else.
+- Admins set a tenant's status (`suspended` sends its members to `/suspended`; data is kept), its subscription (plan, status, period end), the plan catalogue (limits, price, public flag) and the BHM value used by the PQ-294 price check. A tenant without a subscription is on `starter`. Plan limits (branches, staff, products) are checked inside the transaction that adds the row (`planLimit`). Billing is manual in the MVP; `/pricing` lists the public plans.
+
+## D-025 — Customer portal, storefront, reminders and the daily job (2026-12-22, Phases 8 and 10)
+
+- Portal: staff issue a link `/p/{slug}/{token}` (16 random bytes; only the SHA-256 is stored; issuing revokes older links; shown once). Opening it asks for the last four digits of the customer's phone; every fifth miss locks the link for 15 minutes and the twentieth revokes it (misses are not reset by a lock, so the 10 000 possible digits cannot be walked through). A suspended store's portal is closed. Merging customers revokes the merged profile's links. Success sets an HMAC-signed, httpOnly, `SameSite=Lax` cookie scoped to `/p/{slug}` for 30 days. Portal pages are `noindex` and send no referrer, so the token does not leak to other sites. The portal shows only that customer's agreements, schedule and payments.
+- Storefront `/s/{slug}`: off by default; when the owner turns it on it lists active products with price and in-stock / out-of-stock only (no quantities, no costs).
+- `POST /api/jobs/daily` with `Authorization: Bearer $CRON_SECRET` (compared as SHA-256 digests with `timingSafeEqual`; without the variable the route is 404) runs, per tenant: staff notifications (due today, overdue, low stock) with per-day dedupe keys, and customer reminders (1 day before, on the day, 1 and 7 days late) into the outbox, Uzbek only, only for customers with consent, not for disputed agreements, and only when the store turned reminders on.
+- shortcut: the outbox is delivered only in development (files in `.local/outbox`). A real channel needs a Telegram bot with customer chat linking or an SMS provider, plus counsel review of reminder texts (R4); until then production keeps messages queued.
+
+## D-026 — Review fixes for Phases 3–11 (2026-12-22, Phase 12)
+
+Two independent reviews (security, money logic) of the uncommitted Phases 3–11 work; every finding was checked in the code first.
+
+- Platform admin needs a **verified** email in `PLATFORM_ADMIN_EMAILS`: where verification is off (the Render demo), anyone could otherwise sign up with an admin's address first.
+- Sending a serialized unit on a transfer is a conditional update (`in_stock` at the sending branch), so a sale or a second transfer that committed first wins; the unit can no longer come back as stock after being sold.
+- Receiving units checks every code against `imei1`, `imei2` and `serial` of all units (the unique indexes are per column), under a per-tenant lock.
+- A fully discounted sale (total 0) completes without a till movement (the till refuses zero amounts).
+- Collections count a payment on the day it was received and its reversal on the day it was reversed, as the till does: past days' reports never change. Total = received − reversed (both without payments from credit). The dashboard's "collected today" follows the same rule.
+- Credit refunds take an idempotency key like payments (migration `0005`; FI-8).
+- Branch scope also on CSV exports and on the customer card (sales and agreements); a seller limited to their own sales cannot open another seller's sale by id.
+- Small: the "active" agreement filter no longer lists overdue ones; the payments list total leaves out payments from credit; report date ranges are clamped to one year.
+- Deferred, with reasons:
+  - Receiving non-serialized stock has no idempotency key: the submit button is disabled while pending, a double booking is visible in the movement history and is corrected with an audited count adjustment. Add a key if stores report it.
+  - `tenants.status` stays updatable by the app role: platform administration writes it through the same role. Server code keeps owners from changing it; a separate platform role would allow a column grant.
+  - Portal links have no fixed expiry; staff revoke them, issuing a new link revokes the old one, and 20 misses revoke it.
+  - `npm audit` reports 4 moderate findings, all one advisory: old esbuild (via `@esbuild-kit`, pulled in by `drizzle-kit`, which `better-auth` also depends on). It concerns esbuild's development server (`serve`), which neither the app nor the build runs; `npm audit fix --force` would downgrade `drizzle-kit`. Revisit when `drizzle-kit` drops `@esbuild-kit`.

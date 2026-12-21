@@ -7,6 +7,7 @@ import { canAssign, canManageMember, type Permission } from "@/server/authz/perm
 import { pgError, type Tx } from "@/server/db";
 import { audit, ensure, inTenant, requireId, ServiceError } from "@/server/services/context";
 import { loadRoles, type RoleInfo } from "@/server/services/roles";
+import { ensureWithinLimit } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
 // Staff accounts are per store (DECISIONS D-018); the rules for who may manage whom are
@@ -100,6 +101,7 @@ export async function createStaff(
   const hash = await hashPassword(input.password); // slow; outside the transaction
   return inTenant(actor, async (tx) => {
     const roles = await checkAccess(tx, actor, input);
+    await ensureWithinLimit(tx, "staff");
     const userId = randomUUID();
     try {
       await tx.insert(user).values({
@@ -172,6 +174,7 @@ export async function setStaffActive(actor: Membership, membershipId: string, ac
     const target = await manageable(tx, actor, membershipId);
     const status = active ? "active" : "suspended";
     if (target.status === status) return;
+    if (active) await ensureWithinLimit(tx, "staff");
     await tx.update(memberships).set({ status }).where(eq(memberships.id, membershipId));
     if (!active) await tx.delete(session).where(eq(session.userId, target.userId));
     await audit(tx, actor, {

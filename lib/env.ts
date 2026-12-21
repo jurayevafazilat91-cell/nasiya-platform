@@ -10,6 +10,10 @@ const schema = z.object({
   BETTER_AUTH_URL: z.url(),
   // "off" only on the Render demo, which has no email provider (DECISIONS D-020).
   AUTH_EMAIL_VERIFICATION: z.enum(["on", "off"]).default("on"),
+  // Bearer token of the daily job (/api/jobs/daily); without it the endpoint is off.
+  CRON_SECRET: z.string().min(32).optional(),
+  // Comma-separated emails of platform admins (/platform), DECISIONS D-024.
+  PLATFORM_ADMIN_EMAILS: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

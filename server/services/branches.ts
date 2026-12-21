@@ -3,6 +3,7 @@ import { branches } from "@/db/schema";
 import { canAccessBranch } from "@/server/authz/permissions";
 import { pgError } from "@/server/db";
 import { audit, ensure, inTenant, requireId, ServiceError } from "@/server/services/context";
+import { ensureWithinLimit } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
 // Branches are store settings (owner, D-019); staff managers read them to assign branch scopes,
@@ -27,6 +28,7 @@ async function uniqueName<T>(write: () => Promise<T>) {
 export async function createBranch(actor: Membership, name: string) {
   ensure(actor, "store.settings");
   return inTenant(actor, async (tx) => {
+    await ensureWithinLimit(tx, "branches");
     const [branch] = await uniqueName(() =>
       tx.insert(branches).values({ tenantId: actor.tenant.id, name }).returning({ id: branches.id }),
     );
@@ -61,6 +63,8 @@ export async function setBranchActive(actor: Membership, id: string, isActive: b
         .where(and(eq(branches.isActive, true), ne(branches.id, id)))
         .limit(1);
       if (others.length === 0) throw new ServiceError("lastBranch");
+    } else {
+      await ensureWithinLimit(tx, "branches");
     }
     await tx.update(branches).set({ isActive }).where(eq(branches.id, id));
     await audit(tx, actor, {

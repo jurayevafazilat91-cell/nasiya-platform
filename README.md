@@ -2,7 +2,7 @@
 
 Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements, payments, cash and stock, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
 
-**Status:** Phase 1 (foundation) — sign-up creates a store, sign-in, password reset, roles and permissions, tenant isolation with PostgreSQL row-level security, append-only audit log. No business modules yet.
+**Status:** Phases 0–11 of the roadmap ([docs/PRD.md](docs/PRD.md) §6): tenancy with PostgreSQL row-level security, staff and roles, catalogue and IMEI stock, customers, POS (cash and installment sales), PQ-294 checks and printable contract, payments with allocation, credit, reversal and reconciliation, cash sessions, reports and CSV export, notifications and reminders, customer portal, storefront, plans and platform administration. Synthetic data only (gate G1).
 
 ## Requirements
 
@@ -20,7 +20,21 @@ npm run dev                # http://localhost:3000
 
 `db:local -- init` never touches a PostgreSQL service already on the machine and writes generated credentials only to `.env.local` (gitignored). Later sessions: `npm run db:local -- start` / `stop` / `status`.
 
-In development, emails (password reset links) are written to `.local/mail/` instead of being sent.
+In development, emails (password reset links) are written to `.local/mail/` and customer reminders to `.local/outbox/` instead of being sent.
+
+### Daily job
+
+Notifications and payment reminders are produced by one endpoint, called once a day (e.g. 09:00 Tashkent) by any scheduler:
+
+```sh
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/daily
+```
+
+Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DECISIONS.md) D-025.
+
+### Platform admin
+
+Put your account's email in `PLATFORM_ADMIN_EMAILS` (comma-separated) and open `/platform` to manage stores, plans and the BHM value (D-024).
 
 ## Scripts
 
