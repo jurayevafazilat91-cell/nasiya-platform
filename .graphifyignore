@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build and tool output
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# lockfiles
+package-lock.json
+npm-shrinkwrap.json
+yarn.lock
+pnpm-lock.yaml
+bun.lock
+bun.lockb
+
+# local Postgres cluster, logs and dev e-mails
+.local/

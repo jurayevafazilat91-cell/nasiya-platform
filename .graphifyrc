@@ -1,0 +1,3 @@
+query_budget=4000
+query_depth=3
+demote_docs=false
