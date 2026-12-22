@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { branches, inventoryBalances, inventoryUnits, productVariants, scheduleItems } from "@/db/schema";
+import { branches, productVariants, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
 import { env } from "@/lib/env";
@@ -9,7 +9,7 @@ import { withContext } from "@/server/db";
 import { confirmAgreement, getAgreement, listAgreements } from "@/server/services/agreements";
 import { createBranch } from "@/server/services/branches";
 import { closeSession, openSession } from "@/server/services/cash";
-import { createProduct, receiveStock } from "@/server/services/catalog";
+import { createProduct, searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
 import { createCustomer, getCustomer, mergeCustomers } from "@/server/services/customers";
 import { listNotifications, runDailyJob } from "@/server/services/notifications";
@@ -50,25 +50,12 @@ async function variantOf(productId: string) {
   return v.id;
 }
 
-async function freeUnits() {
-  return withContext({ tenantId: t.tenantId }, (tx) =>
-    tx.select({ id: inventoryUnits.id }).from(inventoryUnits).where(and(eq(inventoryUnits.variantId, phoneVariant), eq(inventoryUnits.status, "in_stock"))),
-  );
-}
-
-async function onHand(variantId: string) {
-  const [b] = await withContext({ tenantId: t.tenantId }, (tx) =>
-    tx.select({ onHand: inventoryBalances.onHand }).from(inventoryBalances).where(and(eq(inventoryBalances.branchId, branchId), eq(inventoryBalances.variantId, variantId))),
-  );
-  return b?.onHand ?? 0;
-}
-
-const installment = (unitId: string, terms: Partial<{ markup: bigint; downPayment: bigint; count: number; firstDue: string }> = {}) =>
+const installment = (terms: Partial<{ markup: bigint; downPayment: bigint; count: number; firstDue: string }> = {}) =>
   completeSale(owner, {
     branchId,
     customerId,
     type: "installment",
-    lines: [{ variantId: phoneVariant, unitId, qty: 1, discount: 0n }],
+    lines: [{ variantId: phoneVariant, serial: imei(), qty: 1, discount: 0n }],
     idempotencyKey: key(),
     terms: { markup: 600_000n, downPayment: 600_000n, count: 3, firstDue: addMonthsClamped(today, 1), downMethod: "cash", ...terms },
   });
@@ -85,75 +72,64 @@ beforeAll(async () => {
   phoneVariant = await variantOf(phone.id);
   const cable = await createProduct(owner, { name: "Cable", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "CB-1", barcode: "4780000000017", price: 50_000n, cost: 20_000n });
   cableVariant = await variantOf(cable.id);
-  const units = Array.from({ length: 8 }, () => ({ imei1: imei(), imei2: null, serial: null }));
-  await receiveStock(owner, { branchId, variantId: phoneVariant, qty: units.length, unitCost: null, units, note: null });
-  await receiveStock(owner, { branchId, variantId: cableVariant, qty: 5, unitCost: null, units: [], note: null });
   await openSession(owner, { branchId, openingFloat: 100_000n });
   const c = await createCustomer(owner, { fullName: "Test Customer", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: true, sms: false } });
   customerId = (c as { id: string }).id;
 });
 
-describe("inventory and cash sales", () => {
-  it("refuses an IMEI that fails the check digit or is already in the store", async () => {
-    await rejects(receiveStock(owner, { branchId, variantId: phoneVariant, qty: 1, unitCost: null, units: [{ imei1: "490154203237519", imei2: null, serial: null }], note: null }), "imeiInvalid");
-    const [u] = await withContext({ tenantId: t.tenantId }, (tx) => tx.select({ imei1: inventoryUnits.imei1 }).from(inventoryUnits).limit(1));
-    await rejects(receiveStock(owner, { branchId, variantId: phoneVariant, qty: 1, unitCost: null, units: [{ imei1: u.imei1, imei2: null, serial: null }], note: null }), "imeiTaken");
-    // Also across columns: another unit's IMEI 1 cannot come back as an IMEI 2 or a serial number.
-    await rejects(receiveStock(owner, { branchId, variantId: phoneVariant, qty: 1, unitCost: null, units: [{ imei1: imei(), imei2: u.imei1, serial: null }], note: null }), "imeiTaken");
-    await rejects(receiveStock(owner, { branchId, variantId: phoneVariant, qty: 1, unitCost: null, units: [{ imei1: null, imei2: null, serial: u.imei1 }], note: null }), "imeiTaken");
+describe("cash sales", () => {
+  const sell = (line: { variantId: string; serial?: string; qty?: number; discount?: bigint }, method: "cash" | "card" = "card") =>
+    completeSale(owner, { branchId, type: "cash", method, lines: [{ qty: 1, discount: 0n, ...line }], idempotencyKey: key() });
+
+  it("finds products by name, SKU or barcode", async () => {
+    for (const q of ["phone", "px-128"]) expect(await searchForSale(owner, q)).toMatchObject([{ variantId: phoneVariant, isSerialized: true, price: "3000000" }]);
+    expect(await searchForSale(owner, "4780000000017")).toMatchObject([{ variantId: cableVariant, isSerialized: false }]);
+    expect(await searchForSale(owner, "c")).toEqual([]);
+  });
+
+  it("needs a valid IMEI or a serial number for a serialized product, and only there", async () => {
+    await rejects(sell({ variantId: phoneVariant }), "serialRequired");
+    await rejects(sell({ variantId: phoneVariant, serial: "  " }), "serialRequired");
+    await rejects(sell({ variantId: phoneVariant, serial: "490154203237519" }), "imeiInvalid"); // wrong check digit
+    const code = imei();
+    await rejects(
+      completeSale(owner, { branchId, type: "cash", method: "card", lines: [code, ` ${code}`].map((serial) => ({ variantId: phoneVariant, serial, qty: 1, discount: 0n })), idempotencyKey: key() }),
+      "serialRepeated",
+    );
+    const phone = await getSale(owner, (await sell({ variantId: phoneVariant, serial: ` ${code} ` })).id);
+    expect(phone.lines.map((l) => l.serial)).toEqual([code]);
+    const laptop = await getSale(owner, (await sell({ variantId: phoneVariant, serial: "C02XK-1" })).id);
+    expect(laptop.lines.map((l) => l.serial)).toEqual(["C02XK-1"]);
+    const cable = await getSale(owner, (await sell({ variantId: cableVariant, serial: code, qty: 2 })).id);
+    expect(cable.lines.map((l) => [l.serial, l.qty])).toEqual([[null, 2]]);
   });
 
   it("sells once per idempotency key (FI-8)", async () => {
-    const before = await onHand(cableVariant);
     const input = { branchId, type: "cash" as const, method: "cash" as const, lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() };
     const [a, b] = await Promise.all([completeSale(owner, input), completeSale(owner, input)]);
     expect(a.id).toBe(b.id);
     expect([a.replay, b.replay].sort()).toEqual([false, true]);
-    expect(await onHand(cableVariant)).toBe(before - 1);
+    expect(await adminQuery("select id from sales where tenant_id = $1 and idempotency_key = $2", [t.tenantId, input.idempotencyKey])).toHaveLength(1);
   });
 
-  it("never sells more than is on hand, even in parallel (FI-9)", async () => {
-    const left = await onHand(cableVariant); // 4
-    const sell = () => completeSale(owner, { branchId, type: "cash", method: "card", lines: [{ variantId: cableVariant, qty: 3, discount: 0n }], idempotencyKey: key() });
-    const results = await Promise.allSettled([sell(), sell(), sell()]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    for (const r of results.filter((r) => r.status === "rejected")) expect((r.reason as ServiceError).code).toBe("insufficientStock");
-    expect(await onHand(cableVariant)).toBe(left - 3);
-  });
-
-  it("sells a serialized unit only once", async () => {
-    const [unit] = await freeUnits();
-    const sell = () => completeSale(owner, { branchId, type: "cash", method: "card", lines: [{ variantId: phoneVariant, unitId: unit.id, qty: 1, discount: 0n }], idempotencyKey: key() });
-    const results = await Promise.allSettled([sell(), sell()]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason as ServiceError).code).toBe("unitUnavailable");
-  });
-
-  it("limits discounts without sale.discount", async () => {
-    const seller = await actor(await addMember(t.tenantId, ["seller"]), t.slug);
-    await rejects(
-      completeSale(seller, { branchId, type: "cash", method: "card", lines: [{ variantId: cableVariant, qty: 1, discount: 10_000n }], idempotencyKey: key() }),
-      "discountLimit",
-    );
-    // A seller sees only their own sales, also by id.
-    const [other] = await adminQuery<{ id: string }>("select id from sales where tenant_id = $1 limit 1", [t.tenantId]);
-    await rejects(getSale(seller, other.id), "notFound");
+  it("limits every discount to the store's setting", async () => {
+    await sell({ variantId: cableVariant, discount: 2_500n }); // 5%, the default limit
+    await rejects(sell({ variantId: cableVariant, discount: 2_501n }), "discountLimit");
+    // The rest of this suite gives bigger discounts, which the store allows from here on.
+    await updateStoreSettings(owner, { ...(await getStoreSettings(owner)), name: "Test Store", discountLimitPercent: 100 });
   });
 
   it("records a fully discounted sale without moving money", async () => {
-    await receiveStock(owner, { branchId, variantId: cableVariant, qty: 1, unitCost: null, units: [], note: null });
-    const sale = await completeSale(owner, { branchId, type: "cash", method: "cash", lines: [{ variantId: cableVariant, qty: 1, discount: 50_000n }], idempotencyKey: key() });
+    const sale = await sell({ variantId: cableVariant, discount: 50_000n }, "cash");
     const [row] = await adminQuery<{ total: string; moves: string }>("select s.total, (select count(*) from cash_movements m where m.ref_id = s.id) as moves from sales s where s.id = $1", [sale.id]);
     expect(row).toEqual({ total: "0", moves: "0" });
   });
 
-  it("returns whole lines of a cash sale and puts the unit back in stock", async () => {
-    const [unit] = await freeUnits();
-    const sale = await completeSale(owner, { branchId, type: "cash", method: "cash", lines: [{ variantId: phoneVariant, unitId: unit.id, qty: 1, discount: 100_000n }], idempotencyKey: key() });
+  it("returns whole lines of a cash sale once", async () => {
+    const sale = await sell({ variantId: phoneVariant, serial: imei(), discount: 100_000n }, "cash");
     const items = await adminQuery<{ id: string }>("select id from sale_items where sale_id = $1", [sale.id]);
     const ret = await returnSaleLines(owner, sale.id, items.map((i) => i.id), "Customer changed mind");
     expect(ret.amount).toBe(2_900_000n);
-    expect((await freeUnits()).map((u) => u.id)).toContain(unit.id);
     await rejects(returnSaleLines(owner, sale.id, items.map((i) => i.id), "again"), "saleClosed");
   });
 });
@@ -162,8 +138,7 @@ describe("installment agreements and payments", () => {
   let agreementId: string;
 
   it("builds the schedule with the down payment as item 0 (FI-1, FI-2)", async () => {
-    const [unit] = await freeUnits();
-    const sale = await installment(unit.id);
+    const sale = await installment();
     agreementId = sale.agreementId!;
     const a = await getAgreement(owner, agreementId);
     expect(a.agreement.status).toBe("pending");
@@ -233,19 +208,16 @@ describe("installment agreements and payments", () => {
   });
 
   it("cancels an installment sale only once nothing is paid on it", async () => {
-    const [unit] = await freeUnits();
-    const sale = await installment(unit.id, { markup: 0n, count: 2 });
+    const sale = await installment({ markup: 0n, count: 2 });
     await rejects(cancelInstallmentSale(owner, sale.id, "Refused"), "paymentsExist");
     const [down] = (await getAgreement(owner, sale.agreementId!)).payments;
     await reversePayment(owner, down.id, "Refused");
     await cancelInstallmentSale(owner, sale.id, "Refused");
-    expect((await freeUnits()).map((u) => u.id)).toContain(unit.id);
     expect((await getAgreement(owner, sale.agreementId!)).view).toBe("cancelled");
   });
 
   it("is idempotent per payment key", async () => {
-    const [unit] = await freeUnits();
-    const sale = await installment(unit.id, { markup: 0n, downPayment: 0n, count: 2 });
+    const sale = await installment({ markup: 0n, downPayment: 0n, count: 2 });
     await confirmAgreement(owner, sale.agreementId!, false);
     const k = key();
     const [a, b] = await Promise.all([
@@ -261,9 +233,8 @@ describe("notifications, cash close, customers", () => {
   it("notifies overdue once per day and sends consented reminders", async () => {
     const settings = await getStoreSettings(owner);
     await updateStoreSettings(owner, { ...settings, name: "Test Store", reminders: true });
-    const [unit] = await freeUnits();
     const firstDue = addMonthsClamped(today, 1);
-    const sale = await installment(unit.id, { markup: 0n, downPayment: 0n, count: 2, firstDue });
+    const sale = await installment({ markup: 0n, downPayment: 0n, count: 2, firstDue });
     await confirmAgreement(owner, sale.agreementId!, false);
     const day = addDays(firstDue, 1);
     await runDailyJob(day);
@@ -319,9 +290,9 @@ describe("notifications, cash close, customers", () => {
     expect(csv.csv.split("\r\n").length).toBeGreaterThan(2);
     expect(csv.csv).toContain(",'=Test Customer");
     expect(csv.csv).not.toMatch(/,=Test/);
-    const cashier = await actor(await addMember(t.tenantId, ["cashier"]), t.slug);
-    await rejects(exportCsv(cashier, "sales", today, today), "forbidden");
-    await rejects(dashboard(cashier), "forbidden");
+    const nobody = { ...owner, permissions: new Set<never>() };
+    await rejects(exportCsv(nobody, "sales", today, today), "forbidden");
+    await rejects(dashboard(nobody), "forbidden");
   });
 
   it("enforces the plan's branch limit", async () => {
@@ -343,9 +314,9 @@ describe("tenant isolation of the ledger (FI-10)", () => {
 
   it("keeps branch-scoped staff to their branches", async () => {
     const [other] = await adminQuery<{ id: string }>("select id from branches where tenant_id = $1 and id <> $2 limit 1", [t.tenantId, branchId]);
-    const cashier = await actor(await addMember(t.tenantId, ["cashier"], [other.id]), t.slug);
+    const seller = await actor(await addMember(t.tenantId, [other.id]), t.slug);
     const [a] = await listAgreements(owner);
-    await rejects(getAgreement(cashier, a.id), "notFound");
+    await rejects(getAgreement(seller, a.id), "notFound");
   });
 });
 

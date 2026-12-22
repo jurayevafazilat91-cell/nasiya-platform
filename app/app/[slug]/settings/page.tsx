@@ -1,4 +1,4 @@
-import { Building2, CreditCard, KeyRound, ScrollText, Store, Users } from "lucide-react";
+import { Building2, CreditCard, ScrollText, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PageHero } from "@/components/page-hero";
@@ -14,7 +14,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const sections: { key: string; perms: Permission[]; icon: typeof Store }[] = [
     { key: "store", perms: ["store.settings"], icon: Store },
     { key: "staff", perms: ["staff.manage"], icon: Users },
-    { key: "roles", perms: ["store.settings"], icon: KeyRound },
     { key: "branches", perms: ["store.settings"], icon: Building2 },
     { key: "plan", perms: ["store.settings", "billing.manage"], icon: CreditCard },
     { key: "audit", perms: ["audit.view"], icon: ScrollText },
@@ -24,16 +23,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageHero title={t("title")} lead={t("lead")} />
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map(({ key, icon: Icon }) => (
           <li key={key}>
-            <Link href={`${base}/${key}`} className="group pressable flex h-full items-start gap-4 rounded-2xl bg-white p-5 shadow-card transition-shadow hover:shadow-lift">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
+            <Link href={`${base}/${key}`} className="card group flex h-full items-start gap-4 p-5 transition-[filter] hover:brightness-125">
+              <span className="card-inner grid size-11 shrink-0 place-items-center text-soft">
                 <Icon aria-hidden className="size-5" />
               </span>
               <span>
-                <span className="block font-bold">{t(`${key}.title`)}</span>
-                <span className="mt-0.5 block text-sm text-slate-500">{t(`${key}.lead`)}</span>
+                <span className="block font-medium">{t(`${key}.title`)}</span>
+                <span className="mt-0.5 block text-sm text-dim">{t(`${key}.lead`)}</span>
               </span>
             </Link>
           </li>

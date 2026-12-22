@@ -11,7 +11,7 @@ export default async function ResetPasswordPage({
   if (token) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold">{t("newTitle")}</h1>
+        <h1 className="text-2xl font-medium">{t("newTitle")}</h1>
         <NewPasswordForm token={token} />
       </div>
     );
@@ -19,11 +19,11 @@ export default async function ResetPasswordPage({
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("requestTitle")}</h1>
-        <p className="text-stone-600">{t("requestLead")}</p>
+        <h1 className="text-2xl font-medium">{t("requestTitle")}</h1>
+        <p className="text-dim">{t("requestLead")}</p>
       </div>
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-md bg-down/10 px-3 py-2 text-sm text-down">
           {t("invalidLink")}
         </p>
       )}

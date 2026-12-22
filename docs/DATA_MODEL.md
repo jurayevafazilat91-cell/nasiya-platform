@@ -6,7 +6,7 @@ Status: proposed, 2026-12-21. PostgreSQL. Names are `snake_case`; IDs are UUID (
 
 - **Composite keys for isolation:** each tenant table has `unique (tenant_id, id)`; foreign keys between tenant tables are `(tenant_id, x_id) references x (tenant_id, id)`. A row can never point to another tenant's row.
 - **RLS:** `enable` + `force row level security`; policy `using (tenant_id = app_tenant_id()) with check (same)`, where `app_tenant_id()` reads the transaction-local `app.tenant_id` setting (null when unset → no rows). Policies that let a signed-in user see their own memberships and tenants apply only while no tenant context is set (DECISIONS D-016). Implemented in `db/migrations/0001_rls.sql`.
-- **Append-only tables** (`inventory_movements`, `payments`, `payment_allocations`, `payment_reversals`, `customer_credit_entries`, `audit_logs`): app role has `INSERT, SELECT` only.
+- **Append-only tables** (`payments`, `payment_allocations`, `payment_reversals`, `customer_credit_entries`, `audit_logs`): app role has `INSERT, SELECT` only.
 - Soft state changes use status columns plus audit; financial facts are never updated or deleted.
 
 ## Tenancy and access
@@ -18,9 +18,6 @@ Status: proposed, 2026-12-21. PostgreSQL. Names are `snake_case`; IDs are UUID (
 | `branches` | tenant_id, id, name, address, phone, is_active | `unique(tenant_id, name)` |
 | Better Auth tables | `user`, `session`, `account`, `verification`, `rate_limit` (tables `auth_*`) | Managed by the library; not tenant-scoped. `auth_user.username` (unique, null for owners) is the staff login `{slug}.{phone}` written only by our server; staff email is the placeholder `{user_id}@staff.invalid` (DECISIONS D-018) |
 | `memberships` | tenant_id, id, user_id, status (`active`,`suspended`,`removed`), must_change_password | `unique(tenant_id, user_id)`. Deactivation = `suspended`. `must_change_password` is set for created staff and on a reset, cleared only after a successful `/change-password` |
-| `roles` | tenant_id, id, key, name, is_system | `unique(tenant_id, key)`. System roles (`owner`,`manager`,`seller`,`cashier`,`warehouse`) take permissions from code and cannot be edited; custom roles get key `custom-{uuid}` |
-| `role_permissions` | tenant_id, role_id, permission text | PK(role_id, permission); custom roles only; permission ∈ code list (checked by the app; unknown codes are ignored when permissions are computed). A role still assigned to a member cannot be deleted |
-| `membership_roles` | tenant_id, membership_id, role_id | PK |
 | `membership_branches` | tenant_id, membership_id, branch_id | PK; none = all branches |
 | `counters` | tenant_id, kind (`sale`,`agreement`,`receipt`,`return`,`transfer`), next_value bigint | PK(tenant_id, kind); not created yet: added with the first numbered document, rows upserted on first use |
 
@@ -31,7 +28,7 @@ Status: proposed, 2026-12-21. PostgreSQL. Names are `snake_case`; IDs are UUID (
 | `customers` | tenant_id, id, full_name, phone_e164, phone2_e164, address, notes, merged_into_id, consent jsonb, created_by | index (tenant_id, phone_e164); trigram index on full_name (`pg_trgm`); `merged_into_id` same tenant |
 | `customer_merges` | tenant_id, id, from_customer_id, into_customer_id, actor_id, created_at | audit of merges |
 
-## Catalog and inventory
+## Catalog
 
 | Table | Key columns | Constraints / indexes |
 |---|---|---|
@@ -39,18 +36,14 @@ Status: proposed, 2026-12-21. PostgreSQL. Names are `snake_case`; IDs are UUID (
 | `products` | tenant_id, id, name, category_id, brand_id, is_serialized, warranty_months, attributes jsonb, is_active | trigram on name |
 | `product_variants` | tenant_id, id, product_id, sku, barcode, attributes jsonb (colour, storage), retail_price bigint, cost bigint, is_active | `unique(tenant_id, sku)`; index (tenant_id, barcode); `retail_price >= 0`, `cost >= 0` |
 | `product_images` | tenant_id, id, product_id, object_key, position | |
-| `inventory_units` | tenant_id, id, variant_id, branch_id, imei1, imei2, serial, status (`in_stock`,`reserved`,`sold`,`in_transit`,`returned`,`defective`,`written_off`), unit_cost bigint | `unique(tenant_id, imei1)` where imei1 not null; same for imei2, serial; Luhn validated in app |
-| `inventory_balances` | tenant_id, branch_id, variant_id, on_hand int, reserved int, low_stock_threshold int | PK(tenant_id, branch_id, variant_id); `on_hand >= 0`, `reserved >= 0`, `reserved <= on_hand` |
-| `inventory_movements` | tenant_id, id, branch_id, variant_id, unit_id, kind (`receive`,`adjust`,`reserve`,`release`,`sale`,`return`,`transfer_out`,`transfer_in`), qty int (signed), reason, ref_type, ref_id, actor_id | append-only; index (tenant_id, variant_id, created_at) |
-| `transfers` | tenant_id, id, number, from_branch_id, to_branch_id, status (`sent`,`received`,`partially_received`,`cancelled`) | |
 
 ## Sales
 
 | Table | Key columns | Constraints / indexes |
 |---|---|---|
 | `sales` | tenant_id, id, number, branch_id, seller_id, customer_id null, type (`cash`,`installment`), status (`draft`,`completed`,`cancelled`,`partially_returned`,`returned`), subtotal, discount_total, total, idempotency_key, completed_at | `unique(tenant_id, number)`; `unique(tenant_id, idempotency_key)`; `total = subtotal - discount_total`; `total >= 0` |
-| `sale_items` | tenant_id, id, sale_id, variant_id, unit_id null, qty, unit_price, discount, line_total | `qty > 0`; `line_total = qty*unit_price - discount`; serialized ⇒ qty = 1 and unit_id not null |
-| `returns`, `return_items` | tenant_id, id, sale_id, number, reason, refund_amount; items → sale_item, qty, unit_id | qty ≤ sold − already returned (service check under lock) |
+| `sale_items` | tenant_id, id, sale_id, variant_id, serial null, qty, unit_price, discount, line_total | `qty > 0`; `line_total = qty*unit_price - discount`; serialized ⇒ qty = 1 and unit_id not null |
+| `returns`, `return_items` | tenant_id, id, sale_id, number, reason, refund_amount; items → sale_item, qty | qty ≤ sold − already returned (service check under lock) |
 
 ## Installment agreements
 

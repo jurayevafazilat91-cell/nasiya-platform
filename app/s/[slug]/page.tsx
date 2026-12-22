@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PublicShell, Uzs } from "@/components/data";
-import { Badge, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { storefront } from "@/server/services/portal";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: data ? data.store.name : undefined };
 }
 
-// Public mini catalogue (PRD H-3): only when the store turned it on; prices and availability only.
+// Public mini catalogue (PRD H-3): only when the store turned it on; prices only.
 export default async function StorefrontPage({ params }: Params) {
   const { slug } = await params;
   const [t, data] = await Promise.all([getTranslations("storefront"), storefront(slug)]);
@@ -25,31 +25,30 @@ export default async function StorefrontPage({ params }: Params) {
       {items.length === 0 && <Card>{t("empty")}</Card>}
       {[...groups].map(([category, list]) => (
         <Card key={category}>
-          <h2 className="mb-3 text-[15px] font-bold">{category}</h2>
-          <ul className="divide-y divide-slate-100">
+          <h2 className="mb-3 text-[15px] font-medium">{category}</h2>
+          <ul className="divide-y divide-line">
             {list.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0">
-                  <span className="font-semibold">
+                  <span className="font-medium">
                     {i.name} {i.variant}
                   </span>
-                  {i.brand && <span className="block text-xs text-slate-500">{i.brand}</span>}
+                  {i.brand && <span className="block text-xs text-dim">{i.brand}</span>}
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="shrink-0">
                   <Uzs value={i.price} strong />
-                  <Badge tone={i.inStock ? "green" : "gray"}>{i.inStock ? t("inStock") : t("outOfStock")}</Badge>
                 </span>
               </li>
             ))}
           </ul>
         </Card>
       ))}
-      <Card className="bg-brand-50 text-sm text-brand-900">
+      <Card className="bg-brand-500/15 text-sm text-brand-300">
         {t("contact")}
         {store.telegram && (
           <>
             {" "}
-            <span className="font-bold">{store.telegram}</span>
+            <span className="font-medium">{store.telegram}</span>
           </>
         )}
       </Card>

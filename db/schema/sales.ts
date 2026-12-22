@@ -1,7 +1,7 @@
 // Customers, sales, returns and cash sessions (PRD D, E, G-8).
 import { sql } from "drizzle-orm";
 import { bigint, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { branchFk, createdAt, inventoryUnits, money, productVariants, tenantRef, userRef } from "./catalog";
+import { branchFk, createdAt, money, productVariants, tenantRef, userRef } from "./catalog";
 
 // Minimum necessary data only (PRD D-4): no passport, ID number or biometrics.
 export const customers = pgTable(
@@ -147,7 +147,7 @@ export const saleItems = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     saleId: uuid("sale_id").notNull(),
     variantId: uuid("variant_id").notNull(),
-    unitId: uuid("unit_id"),
+    serial: text("serial"), // IMEI or serial number of the item sold
     qty: integer("qty").notNull(),
     unitPrice: money("unit_price").notNull(),
     discount: money("discount").notNull(),
@@ -160,11 +160,10 @@ export const saleItems = pgTable(
     index("sale_items_sale_idx").on(t.tenantId, t.saleId),
     foreignKey({ columns: [t.tenantId, t.saleId], foreignColumns: [sales.tenantId, sales.id] }),
     foreignKey({ columns: [t.tenantId, t.variantId], foreignColumns: [productVariants.tenantId, productVariants.id] }),
-    foreignKey({ columns: [t.tenantId, t.unitId], foreignColumns: [inventoryUnits.tenantId, inventoryUnits.id] }),
     foreignKey({ columns: [t.tenantId, t.returnId], foreignColumns: [saleReturns.tenantId, saleReturns.id] }),
     check(
       "sale_items_amounts_check",
-      sql`${t.qty} > 0 and ${t.discount} >= 0 and ${t.lineTotal} = ${t.qty} * ${t.unitPrice} - ${t.discount} and ${t.lineTotal} >= 0 and (${t.unitId} is null or ${t.qty} = 1)`,
+      sql`${t.qty} > 0 and ${t.discount} >= 0 and ${t.lineTotal} = ${t.qty} * ${t.unitPrice} - ${t.discount} and ${t.lineTotal} >= 0 and (${t.serial} is null or ${t.qty} = 1)`,
     ),
   ],
 );

@@ -15,6 +15,9 @@ function luhnSum(digits: string) {
 
 export const isValidImei = (value: string) => /^\d{15}$/.test(value) && luhnSum(value) % 10 === 0;
 
+// How a sold item's code is printed: phones by IMEI, everything else by serial number.
+export const serialLabel = (value: string) => `${isValidImei(value) ? "IMEI" : "S/N"} ${value}`;
+
 // Completes 14 digits with their check digit (synthetic IMEIs for tests and demo data).
 export function withCheckDigit(fourteen: string) {
   const check = (10 - (luhnSum(`${fourteen}0`) % 10)) % 10;

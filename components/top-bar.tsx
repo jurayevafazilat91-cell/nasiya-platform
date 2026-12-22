@@ -1,64 +1,115 @@
-import { Box, LogOut } from "lucide-react";
+import { ArrowUpRight, LogOut } from "lucide-react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
+import { useId } from "react";
 import { signOut } from "@/app/actions";
 import { LocaleSwitch } from "@/components/locale-switch";
-import { Avatar } from "@/components/ui";
+import { Menu } from "@/components/menu";
 import { LOCALES } from "@/i18n/request";
 import { getSession } from "@/server/auth/session";
 
-// Upper half of the dark panel on every page; a PageHero (or the page's own dark section)
-// continues it below, rounded at the bottom.
-export async function TopBar({ nav }: { nav?: ReactNode }) {
-  const [t, locale, session] = await Promise.all([getTranslations("nav"), getLocale(), getSession()]);
+// The four-pointed star of the logo.
+export function Star({ className = "" }: { className?: string }) {
+  const id = useId(); // a gradient in a hidden copy (the desktop sidebar) would not paint this one
   return (
-    // The 1px shadow in the panel colour hides the sub-pixel seam where the hero joins.
-    <header className="relative z-[1] rounded-t-3xl bg-ink-950 px-4 pt-4 text-white shadow-[0_1px_0_0_var(--color-ink-950)] sm:px-6 sm:pt-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-full pr-2 font-bold tracking-tight">
-          <span className="grid size-9 place-items-center rounded-full bg-brand-500 shadow-lg shadow-brand-500/30">
-            <Box aria-hidden className="size-[18px]" />
-          </span>
-          Nasiya
-        </Link>
-        {/* The store has a dozen sections: they get a row of their own below the brand. */}
-        {nav && <div className="order-last w-full min-w-0">{nav}</div>}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <LocaleSwitch locale={locale} locales={LOCALES} label={t("language")} />
-          {session ? (
-            <>
-              {!nav && (
-                <Link href="/app" className="pressable hidden rounded-full px-3 py-2 text-sm font-semibold text-white/70 hover:bg-white/10 hover:text-white sm:block">
-                  {t("dashboard")}
-                </Link>
-              )}
-              <span className="flex items-center gap-2 pl-1" title={session.user.name}>
-                <Avatar name={session.user.name} size="sm" />
-                <span className="hidden max-w-36 truncate text-sm font-semibold md:block">{session.user.name}</span>
-              </span>
-              <form action={signOut}>
-                <button
-                  aria-label={t("signOut")}
-                  title={t("signOut")}
-                  className="pressable grid size-9 place-items-center rounded-full border border-white/15 text-white/75 hover:bg-white/10 hover:text-white"
-                >
-                  <LogOut aria-hidden className="size-4" />
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <Link href="/sign-in" className="pressable rounded-full px-3 py-2 text-sm font-semibold text-white/75 hover:bg-white/10 hover:text-white">
-                {t("signIn")}
+    <svg aria-hidden viewBox="0 0 24 24" className={className}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#8a63e8" />
+          <stop offset="1" stopColor="#3f278c" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0Z" />
+    </svg>
+  );
+}
+
+export function Logo() {
+  return (
+    <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded font-display text-[22px] font-medium">
+      <Star className="size-6" />
+      Nasiya
+    </Link>
+  );
+}
+
+export async function LocalePicker() {
+  const [t, locale] = await Promise.all([getTranslations("nav"), getLocale()]);
+  return <LocaleSwitch locale={locale} locales={LOCALES} label={t("language")} />;
+}
+
+export async function SignOut() {
+  const t = await getTranslations("nav");
+  return (
+    <form action={signOut}>
+      <button aria-label={t("signOut")} title={t("signOut")} className="btn size-9 p-0">
+        <LogOut aria-hidden className="size-4" />
+      </button>
+    </form>
+  );
+}
+
+// Top bar of every page outside a store: logo, the lit centre navigation, sign-in and sign-up.
+export async function TopBar() {
+  const [t, session] = await Promise.all([getTranslations("nav"), getSession()]);
+  const links = [
+    { href: "/#features", label: t("features") },
+    { href: "/#benefits", label: t("benefits") },
+    { href: "/pricing", label: t("pricing") },
+    { href: "/sign-in/staff", label: t("staff") },
+  ];
+  const account = session ? (
+    <>
+      <Link href="/app" className="btn-violet px-4.5 py-2.5 text-base">
+        {t("dashboard")}
+        <ArrowUpRight aria-hidden className="size-4" />
+      </Link>
+      <SignOut />
+    </>
+  ) : (
+    <>
+      <Link href="/sign-in" className="rounded px-1 text-lg font-light text-soft transition-colors hover:text-white">
+        {t("signIn")}
+      </Link>
+      <Link href="/sign-up" className="btn-violet px-4.5 py-2.5 text-base">
+        {t("signUp")}
+        <ArrowUpRight aria-hidden className="size-4" />
+      </Link>
+    </>
+  );
+  return (
+    <header className="relative z-20 mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:mt-[19px] xl:px-0">
+      <Logo />
+      <nav aria-label={t("sections")} className="lit-pill absolute left-1/2 hidden -translate-x-1/2 lg:block">
+        <ul className="flex items-center gap-8 px-6 py-[9px] text-lg font-light">
+          {links.map((l) => (
+            <li key={l.href}>
+              <Link href={l.href} className="rounded text-soft transition-colors hover:text-white">
+                {l.label}
               </Link>
-              <Link href="/sign-up" className="pressable hidden rounded-full bg-brand-600 px-4 py-2 text-sm font-bold hover:bg-brand-700 sm:block">
-                {t("signUp")}
-              </Link>
-            </>
-          )}
-        </div>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="hidden items-center gap-4 lg:flex">
+        <LocalePicker />
+        {account}
       </div>
+      <Menu label={t("menu")}>
+        <ul className="space-y-1 text-xl font-light">
+          {links.map((l) => (
+            <li key={l.href}>
+              <Link href={l.href} className="block py-2.5">
+                {l.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-4">{account}</div>
+        <div>
+          <LocalePicker />
+        </div>
+      </Menu>
     </header>
   );
 }

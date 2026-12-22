@@ -13,7 +13,7 @@ export default async function PosPage({ params }: { params: Promise<{ slug: stri
     <>
       <PageHero title={t("title")} lead={t("lead")} />
       {branches.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-card">{t("noBranch")}</p>
+        <p className="card mt-4 p-6 text-sm text-dim">{t("noBranch")}</p>
       ) : (
         <PosClient slug={slug} branches={branches} canInstallment={member.permissions.has("agreement.create")} defaultFirstDue={addMonthsClamped(businessDate(), 1)} />
       )}

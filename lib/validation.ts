@@ -2,7 +2,6 @@ import { z } from "zod";
 import { addMonthsClamped, isIsoDate } from "@/lib/dates";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { parseUzs } from "@/lib/money";
-import { PERMISSIONS } from "@/server/authz/permissions";
 
 // Form inputs. Each field has one error message, keyed by the field name (messages/*.json "errors").
 // The slug rule matches the tenant_slugs_slug_check constraint.
@@ -42,8 +41,7 @@ export const resetPasswordInput = z.object({ token: z.string().min(1), password 
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(128), password });
 
 export const branchInput = z.object({ branchName: name });
-export const roleInput = z.object({ roleName: name, permissions: list(z.enum(PERMISSIONS), 1) });
-export const staffAccessInput = z.object({ roleIds: list(id, 1), branchIds: list(id) });
+export const staffAccessInput = z.object({ branchIds: list(id) });
 export const staffInput = staffAccessInput.extend({ name, phone, password });
 export const staffPasswordInput = z.object({ password });
 
@@ -59,7 +57,6 @@ const uzs = z.string().transform((v, ctx) => {
 const positiveUzs = uzs.refine((n) => n > 0n);
 const text = (max: number, min = 0) => z.string().trim().min(min).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).transform((v) => v || null);
-const optionalId = z.string().transform((v) => v || null).pipe(z.uuid().nullable());
 const checkbox = z.preprocess((v) => v === "on" || v === "true", z.boolean());
 const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 const optionalInt = (min: number, max: number) => z.string().trim().transform((v) => (v === "" ? null : Number(v))).pipe(z.number().int().min(min).max(max).nullable());
@@ -78,21 +75,6 @@ export const productInput = z.object({
 });
 export const productEditInput = productInput.pick({ productName: true, brand: true, category: true, isSerialized: true, warrantyMonths: true }).extend({ isActive: checkbox });
 export const variantInput = z.object({ ...variantFields, isActive: checkbox });
-export const receiveInput = z.object({ branchId: z.uuid(), variantId: z.uuid(), qty: optionalInt(1, 10_000), unitCost: z.string().transform((v) => v.trim()).pipe(z.union([z.literal("").transform(() => null), uzs])), codes: z.string().max(20_000), note: optionalText(200) });
-export const adjustInput = z.object({ branchId: z.uuid(), variantId: z.uuid(), delta: z.coerce.number().int().refine((n) => n !== 0 && Math.abs(n) <= 10_000), reason });
-export const lowStockInput = z.object({ branchId: z.uuid(), lowStock: int(0, 100_000) });
-export const transferInput = z.object({ fromBranchId: z.uuid(), toBranchId: z.uuid(), variantId: optionalId, qty: optionalInt(1, 10_000), codes: z.string().max(20_000), note: optionalText(200) });
-export const writeOffInput = z.object({ reason });
-
-// One unit per line: "IMEI1", "IMEI1 IMEI2" or a serial number.
-export function parseUnitCodes(codes: string) {
-  return codes
-    .split(/\r?\n/)
-    .map((line) => line.trim().split(/[\s,;]+/).filter(Boolean))
-    .filter((parts) => parts.length > 0)
-    .map(([first, second]) => (/^\d{15}$/.test(first) ? { imei1: first, imei2: second && /^\d{15}$/.test(second) ? second : null, serial: null } : { imei1: null, imei2: null, serial: first }));
-}
-
 export const customerInput = z.object({
   fullName: name,
   phone,
@@ -136,7 +118,7 @@ export const saleInput = z.object({
   type: z.enum(["cash", "installment"]),
   method: z.enum(["cash", "card", "transfer"]),
   idempotencyKey: key,
-  lines: z.array(z.object({ variantId: z.uuid(), unitId: z.uuid().nullable(), qty: z.number().int().min(1).max(1000), discount: jsonUzs })).min(1).max(50),
+  lines: z.array(z.object({ variantId: z.uuid(), serial: z.string().max(100).nullable(), qty: z.number().int().min(1).max(1000), discount: jsonUzs })).min(1).max(50),
   terms: z.object({ markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate, downMethod: z.enum(["cash", "card", "transfer"]) }).nullable(),
 });
 export const quoteInput = z.object({ cashPrice: jsonUzs, markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate });

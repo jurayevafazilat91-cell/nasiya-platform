@@ -51,10 +51,10 @@ export default async function AgreementsPage({ params, searchParams }: { params:
               {list.map((a) => (
                 <tr key={a.id} className={table.row}>
                   <td className={table.td}>
-                    <Link href={`${base}/agreements/${a.id}`} className="font-bold hover:underline">
+                    <Link href={`${base}/agreements/${a.id}`} className="font-medium hover:underline">
                       №{a.number}
                     </Link>
-                    <span className="block text-xs text-slate-500">{formatDate(businessDate(a.createdAt))}</span>
+                    <span className="block text-xs text-dim">{formatDate(businessDate(a.createdAt))}</span>
                   </td>
                   <td className={table.td}>
                     <Link href={`${base}/customers/${a.customerId}`} className="hover:underline">
@@ -68,7 +68,7 @@ export default async function AgreementsPage({ params, searchParams }: { params:
                   <td className={`${table.td} text-right`}>
                     <Uzs value={a.total - a.paid} strong />
                   </td>
-                  <td className={`${table.td} text-right ${a.overdue > 0n ? "text-rose-600" : ""}`}>{a.overdue > 0n ? <Uzs value={a.overdue} /> : "—"}</td>
+                  <td className={`${table.td} text-right ${a.overdue > 0n ? "text-down" : ""}`}>{a.overdue > 0n ? <Uzs value={a.overdue} /> : "—"}</td>
                   <td className={`${table.td} whitespace-nowrap`}>{a.nextDue ? formatDate(a.nextDue) : "—"}</td>
                   <td className={table.td}>
                     <Badge tone={AGREEMENT_TONE[a.view]} dot>

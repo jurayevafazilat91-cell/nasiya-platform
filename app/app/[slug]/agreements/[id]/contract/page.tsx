@@ -19,7 +19,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const cell = "border border-slate-300 px-2 py-1";
 
   return (
-    <article className="mx-auto mt-4 max-w-3xl rounded-2xl bg-white p-8 text-[13px] leading-relaxed text-ink-950 shadow-card print:mt-0 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
+    <article className="paper mx-auto mt-4 max-w-3xl rounded-[14px] p-8 text-[13px] leading-relaxed print:mt-0 print:max-w-none print:rounded-none print:p-0">
       <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
         <Link href={`/app/${slug}/agreements/${id}`} className="text-sm font-bold hover:underline">
           ← {t("back")}

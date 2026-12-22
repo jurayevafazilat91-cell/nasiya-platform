@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { greetingKey, initials, roleShares } from "@/lib/dashboard";
+import { niceMax } from "@/components/charts";
+import { dayChange, greetingKey, initials } from "@/lib/dashboard";
 
 describe("greetingKey", () => {
   it("uses Tashkent time, not the server's", () => {
@@ -10,28 +11,25 @@ describe("greetingKey", () => {
   });
 });
 
-describe("roleShares", () => {
-  it("returns the top roles with their share of all members", () => {
-    expect(
-      roleShares([
-        { label: "A", members: 3 },
-        { label: "B", members: 1 },
-        { label: "C", members: 0 },
-      ]),
-    ).toEqual([
-      { label: "A", members: 3, percent: 75 },
-      { label: "B", members: 1, percent: 25 },
-    ]);
+describe("dayChange", () => {
+  it("compares with the day before to one decimal", () => {
+    expect(dayChange(1000n, 1028n)).toBe(2.8);
+    expect(dayChange(3n, 0n)).toBe(-100);
+    expect(dayChange(0n, 500n)).toBeNull();
   });
+});
 
-  it("keeps at most `top` roles but counts everyone in the percentages", () => {
-    const shares = roleShares(["A", "B", "C", "D"].map((label) => ({ label, members: 1 })), 3);
-    expect(shares.map((s) => s.percent)).toEqual([25, 25, 25]);
-  });
-
-  it("is empty when nobody holds a role", () => {
-    expect(roleShares([])).toEqual([]);
-    expect(roleShares([{ label: "A", members: 0 }])).toEqual([]);
+describe("niceMax", () => {
+  it.each([
+    [0, 5],
+    [5, 5],
+    [6, 10],
+    [38, 50],
+    [50, 50],
+    [3_000_000, 5_000_000],
+    [5_100_000, 10_000_000],
+  ])("rounds the axis for %i up to %i", (value, max) => {
+    expect(niceMax(value)).toBe(max);
   });
 });
 

@@ -1,212 +1,200 @@
-import { Building2, PackagePlus, ShoppingCart, UserPlus, UserRound, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, ChartNoAxesColumn, FileText, HandCoins, Settings, ShoppingCart, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { BarChart, BubbleChart } from "@/components/charts";
+import type { ReactNode } from "react";
+import { Bars } from "@/components/charts";
 import { MoneyBars, Uzs } from "@/components/data";
 import { Stagger, StaggerItem } from "@/components/motion";
-import { DateChip, HeroButton, PageHero } from "@/components/page-hero";
+import { HeroButton, PageHero } from "@/components/page-hero";
 import { StaffTable } from "@/components/staff-table";
-import { ActionTile, Card, CardHeader, InfoTile, KpiCard } from "@/components/ui";
-import { greetingKey, roleShares } from "@/lib/dashboard";
-import { formatDate } from "@/lib/dates";
-import type { Permission } from "@/server/authz/permissions";
-import { isSystemRole } from "@/server/authz/permissions";
+import { ActionTile, Card, CardHeader } from "@/components/ui";
+import { dayChange, greetingKey } from "@/lib/dashboard";
+import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatUzs } from "@/lib/money";
 import { requireMember } from "@/server/auth/session";
 import { listBranches } from "@/server/services/branches";
+import { listPayments } from "@/server/services/payments";
 import { dashboard } from "@/server/services/reports";
-import { listRoles } from "@/server/services/roles";
+import { listSales } from "@/server/services/sales";
 import { listStaff } from "@/server/services/staff";
-import type { Membership } from "@/server/services/tenancy";
 
-// Store overview in the reference's dashboard layout, filled with real data only (owner decision,
-// 2026-12-21): shortcuts by permission, the business figures with report.full (PRD B-1) and the
-// team with staff.manage.
+// Store overview laid out as the shot's dashboard, filled with real data only: three figures, the
+// debt card and shortcuts, a week of sales next to the latest operations, then the team.
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, app, staffT, format] = await Promise.all([getTranslations("overview"), getTranslations("app"), getTranslations("staff"), getFormatter()]);
+  const [t, staffT, format, d, staff, branchList] = await Promise.all([
+    getTranslations("overview"),
+    getTranslations("staff"),
+    getFormatter(),
+    dashboard(member),
+    listStaff(member),
+    listBranches(member),
+  ]);
+  const week = { from: d.week[0].day, to: d.today };
+  const [sales, payments] = await Promise.all([listSales(member, week), listPayments(member, week)]);
+
   const base = `/app/${slug}`;
   const now = new Date();
-  const can = (p: Permission) => member.permissions.has(p);
-  const canStaff = can("staff.manage");
-  const canSettings = can("store.settings");
+  const today = `from=${d.today}&to=${d.today}`;
+  const change = dayChange(d.week.at(-2)!.total, d.salesTotal);
+  const recent = [
+    ...sales.map((s) => ({ href: `${base}/sales/${s.id}`, title: s.customerName ?? t("walkIn"), kind: t("sale", { number: s.number }), at: s.createdAt, amount: s.total, icon: <ShoppingCart aria-hidden className="size-4" /> })),
+    ...payments.map((p) => ({ href: `${base}/payments/${p.id}`, title: p.customerName, kind: t("payment", { number: p.number }), at: p.receivedAt, amount: p.amount, icon: <Banknote aria-hidden className="size-4" /> })),
+  ]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, 5);
 
-  const quick = [
-    can("sale.create") && { href: `${base}/pos`, label: t("quick.sale"), icon: <ShoppingCart aria-hidden className="size-5" /> },
-    can("payment.record") && { href: `${base}/agreements?view=overdue`, label: t("quick.payment"), icon: <Wallet aria-hidden className="size-5" /> },
-    can("customer.create") && { href: `${base}/customers#add`, label: t("quick.customer"), icon: <UserRound aria-hidden className="size-5" /> },
-    can("inventory.receive") && { href: `${base}/inventory#receive`, label: t("quick.receive"), icon: <PackagePlus aria-hidden className="size-5" /> },
-  ].filter((x) => x !== false);
-
-  const hero = (
-    <PageHero
-      title={t(`greeting.${greetingKey(now)}`, { name: member.user.name.trim().split(/\s+/)[0] })}
-      actions={
-        <>
-          <DateChip>{format.dateTime(now, { dateStyle: "long", timeZone: "Asia/Tashkent" })}</DateChip>
-          {can("sale.create") ? <HeroButton href={`${base}/pos`}>{t("quick.sale")}</HeroButton> : canStaff && <HeroButton href={`${base}/settings/staff#add`}>{t("addStaff")}</HeroButton>}
-        </>
-      }
-    />
-  );
-
-  const tiles = quick.length > 0 && (
-    <Stagger className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {quick.map((q, i) => (
-        <StaggerItem key={q.href}>
-          <ActionTile href={q.href} label={q.label} tone={i === 0 ? "green" : "dark"} icon={q.icon} />
-        </StaggerItem>
-      ))}
-    </Stagger>
-  );
-
-  const business = can("report.full") ? <Business member={member} slug={slug} /> : null;
-
-  if (!canStaff) {
-    return (
-      <>
-        {hero}
-        {tiles}
-        {business ?? (
-          <Card className="mt-4">
-            <CardHeader title={t("storeInfo")} subtitle={t("storeInfoLead")} />
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <InfoTile label={app("store")}>{member.tenant.name}</InfoTile>
-              <InfoTile label={app("address")}>
-                <span className="font-mono">/app/{member.tenant.slug}</span>
-              </InfoTile>
-              <InfoTile label={app("yourRoles")}>{member.roles.map((role) => (isSystemRole(role) ? app(`roles.${role}`) : role)).join(", ")}</InfoTile>
-            </dl>
-          </Card>
-        )}
-      </>
-    );
-  }
-
-  const [staff, roles, branchList] = await Promise.all([listStaff(member), listRoles(member), listBranches(member)]);
   const active = staff.filter((m) => m.status === "active");
-  const activeBranches = branchList.filter((b) => b.isActive);
   // Members without a branch list may work in every branch; they get their own bar.
-  const bars = [
+  const branchBars = [
     { label: staffT("allBranches"), value: active.filter((m) => m.branchIds.length === 0).length },
-    ...activeBranches.map((b) => ({ label: b.name, value: active.filter((m) => m.branchIds.includes(b.id)).length })),
+    ...branchList.filter((b) => b.isActive).map((b) => ({ label: b.name, value: active.filter((m) => m.branchIds.includes(b.id)).length })),
   ].slice(0, 6);
-  const shares = roleShares(roles.map((r) => ({ label: r.isSystem ? app(`roles.${r.key}`) : r.name, members: r.members })));
 
   return (
     <>
-      {hero}
-      {tiles}
-      {business}
-      <Stagger className="mt-4 grid gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8 xl:col-span-9">
-          <div className="grid gap-4 xl:grid-cols-[2fr_3fr]">
-            <div className={`grid gap-4 ${canSettings ? "grid-cols-2" : ""}`}>
-              <StaggerItem>
-                <ActionTile href={`${base}/settings/staff#add`} label={t("newStaff")} tone="green" icon={<UserPlus aria-hidden className="size-5" />} />
-              </StaggerItem>
-              {canSettings && (
-                <StaggerItem>
-                  <ActionTile href={`${base}/settings/branches#add`} label={t("newBranch")} tone="dark" icon={<Building2 aria-hidden className="size-5" />} />
-                </StaggerItem>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <StaggerItem>
-                <KpiCard title={t("kpiStaff")} caption={t("kpiStaffCaption", { total: staff.length, inactive: staff.length - active.length })} value={active.length} />
-              </StaggerItem>
-              <StaggerItem>
-                <KpiCard title={t("kpiBranches")} caption={t("kpiBranchesCaption", { total: branchList.length })} value={activeBranches.length} />
-              </StaggerItem>
-              <StaggerItem>
-                <KpiCard title={t("kpiRoles")} caption={t("kpiRolesCaption", { custom: roles.filter((r) => !r.isSystem).length })} value={roles.length} />
-              </StaggerItem>
-            </div>
-          </div>
-          <StaggerItem>
-            <Card>
-              <CardHeader
-                title={t("staffTable")}
-                subtitle={t("staffTableLead")}
-                action={
-                  <Link href={`${base}/settings/staff`} className="pressable rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold hover:bg-muted">
-                    {t("viewAll")}
-                  </Link>
-                }
-              />
-              <StaffTable slug={slug} members={staff.slice(0, 5)} actorId={member.user.id} />
-            </Card>
-          </StaggerItem>
-        </div>
-        <div className="space-y-4 lg:col-span-4 xl:col-span-3">
-          <StaggerItem>
-            <Card>
-              <CardHeader title={t("byBranch")} subtitle={t("byBranchLead")} />
-              <BarChart bars={bars} summary={bars.map((b) => `${b.label}: ${b.value}`).join(", ")} />
-            </Card>
-          </StaggerItem>
-          <StaggerItem>
-            <Card>
-              <CardHeader title={t("rolesChart")} subtitle={t("rolesChartLead")} />
-              {shares.length ? <BubbleChart items={shares} summary={shares.map((s) => `${s.label}: ${s.percent}%`).join(", ")} /> : <p className="py-8 text-center text-sm text-slate-500">{t("noRoles")}</p>}
-            </Card>
-          </StaggerItem>
-        </div>
-      </Stagger>
-    </>
-  );
-}
-
-function MoneyTile({ title, caption, value, href, alert = false }: { title: string; caption: string; value: bigint; href: string; alert?: boolean }) {
-  return (
-    <Link href={href} className="group block h-full">
-      <Card className="flex h-full min-h-32 flex-col justify-between gap-4 transition-shadow duration-300 group-hover:shadow-lift">
-        <div>
-          <h2 className="text-[15px] font-bold leading-snug">{title}</h2>
-          <p className="mt-0.5 text-xs text-slate-500">{caption}</p>
-        </div>
-        <p className={`text-2xl font-extrabold tracking-tight ${alert && value > 0n ? "text-rose-600" : ""}`}>
-          <Uzs value={value} />
-        </p>
-      </Card>
-    </Link>
-  );
-}
-
-// PRD B-1: today, the last seven days, debt with its age, and what needs attention.
-async function Business({ member, slug }: { member: Membership; slug: string }) {
-  const [t, d] = await Promise.all([getTranslations("overview"), dashboard(member)]);
-  const base = `/app/${slug}`;
-  const today = `from=${d.today}&to=${d.today}`;
-  return (
-    <Stagger className="mt-4 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StaggerItem>
-          <MoneyTile title={t("salesToday")} caption={t("salesTodayCaption", { count: d.salesCount })} value={d.salesTotal} href={`${base}/sales?${today}`} />
-        </StaggerItem>
-        <StaggerItem>
-          <MoneyTile title={t("collectedToday")} caption={t("collectedTodayCaption")} value={d.collected} href={`${base}/payments?${today}`} />
-        </StaggerItem>
-        <StaggerItem>
-          <MoneyTile title={t("dueToday")} caption={t("dueTodayCaption")} value={d.dueToday} href={`${base}/agreements?view=active`} />
-        </StaggerItem>
-        <StaggerItem>
-          <MoneyTile title={t("overdue")} caption={t("overdueCaption", { count: d.overdueAgreements })} value={d.overdue} href={`${base}/agreements?view=overdue`} alert />
-        </StaggerItem>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-3">
+      <PageHero
+        title={t(`greeting.${greetingKey(now)}`, { name: member.user.name.trim().split(/\s+/)[0] })}
+        lead={format.dateTime(now, { dateStyle: "full", timeZone: "Asia/Tashkent" })}
+        actions={<HeroButton href={`${base}/pos`}>{t("quick.sale")}</HeroButton>}
+      />
+      <Stagger className="grid grid-cols-1 gap-3 xl:grid-cols-6">
         <StaggerItem className="xl:col-span-2">
-          <Card className="h-full">
-            <CardHeader title={t("week")} subtitle={t("weekLead")} />
-            <MoneyBars items={d.week.map((w) => ({ label: formatDate(w.day), value: w.total }))} />
-          </Card>
+          <Figure title={t("salesToday")} caption={t("salesTodayCaption", { count: d.salesCount })} value={d.salesTotal} href={`${base}/sales?${today}`}>
+            {change !== null && (
+              <Trend up={change >= 0} title={t("vsYesterday")}>
+                {Math.abs(change)}%
+              </Trend>
+            )}
+          </Figure>
         </StaggerItem>
-        <StaggerItem>
-          <Card className="h-full">
-            <CardHeader title={t("debt")} subtitle={t("debtLead", { count: d.activeAgreements })} />
-            <p className="mb-4 text-2xl font-extrabold">
+        <StaggerItem className="xl:col-span-2">
+          <Figure title={t("collectedToday")} caption={t("collectedTodayCaption")} value={d.collected} href={`${base}/payments?${today}`} />
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-2">
+          <Figure title={t("overdue")} caption={t("overdueLead")} value={d.overdue} href={`${base}/agreements?view=overdue`}>
+            {d.overdueAgreements > 0 && <Trend up={false}>{t("overdueCaption", { count: d.overdueAgreements })}</Trend>}
+          </Figure>
+        </StaggerItem>
+
+        <StaggerItem className="xl:col-span-2">
+          <Card className="relative flex h-full min-h-60 flex-col justify-between gap-6 overflow-hidden">
+            <span aria-hidden className="glow -right-24 -bottom-28 size-80" />
+            <div className="relative flex items-start justify-between gap-3">
+              <h2 className="text-[17px] font-normal text-dim">{t("debt")}</h2>
+              <span className="text-xs text-soft">{t("debtLead", { count: d.activeAgreements })}</span>
+            </div>
+            <p className="relative text-[32px] leading-none">
               <Uzs value={d.receivable} />
             </p>
+            <div className="relative flex flex-wrap gap-2">
+              <Link href={`${base}/agreements?view=active`} className="btn">
+                <HandCoins aria-hidden className="size-4" />
+                {t("quick.payment")}
+              </Link>
+              <Link href={`${base}/agreements`} className="btn">
+                <FileText aria-hidden className="size-4" />
+                {t("quick.agreements")}
+              </Link>
+            </div>
+          </Card>
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-4">
+          <Card className="grid grid-cols-1 h-full gap-6 p-3! md:grid-cols-2">
+            <Link href={`${base}/agreements?view=active`} className="card-inner relative flex min-h-48 flex-col justify-between overflow-hidden p-5 transition-[filter] hover:brightness-125">
+              <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="#fff" strokeOpacity=".12">
+                <path vectorEffect="non-scaling-stroke" d="M47 0C58 22 72 47 100 54" />
+              </svg>
+              <span className="relative text-[17px] text-dim">{t("dueToday")}</span>
+              <span className="relative">
+                <span className="block text-xs text-dim">{t("dueTodayCaption")}</span>
+                <span className="mt-1.5 block text-[26px] leading-none">
+                  <Uzs value={d.dueToday} />
+                </span>
+                {d.pendingAgreements > 0 && <span className="mt-3 block text-xs text-warn">{t("pendingAgreements", { count: d.pendingAgreements })}</span>}
+              </span>
+            </Link>
+            <div className="px-2 py-2">
+              <h2 className="mb-4 text-[17px] font-normal text-dim">{t("actions")}</h2>
+              <div className="grid grid-cols-4 gap-x-2 gap-y-4">
+                <ActionTile href={`${base}/pos`} label={t("quick.sale")} icon={<ShoppingCart aria-hidden />} />
+                <ActionTile href={`${base}/agreements?view=overdue`} label={t("quick.overdue")} icon={<HandCoins aria-hidden />} />
+                <ActionTile href={`${base}/customers#add`} label={t("quick.customer")} icon={<Users aria-hidden />} />
+                <ActionTile href={`${base}/products#add`} label={t("quick.product")} icon={<Smartphone aria-hidden />} />
+                <ActionTile href={`${base}/cash`} label={t("quick.cash")} icon={<Wallet aria-hidden />} />
+                <ActionTile href={`${base}/reports`} label={t("quick.reports")} icon={<ChartNoAxesColumn aria-hidden />} />
+                <ActionTile href={`${base}/settings/staff#add`} label={t("addStaff")} icon={<UserPlus aria-hidden />} />
+                <ActionTile href={`${base}/settings`} label={t("quick.settings")} icon={<Settings aria-hidden />} />
+              </div>
+            </div>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem className="xl:col-span-4">
+          <Card className="relative h-full overflow-hidden">
+            <span aria-hidden className="absolute inset-0 bg-[radial-gradient(40%_70%_at_45%_0,#2a2340,transparent)]" />
+            <div className="relative">
+            <CardHeader title={t("week")} subtitle={t("weekLead")} />
+            <Bars
+              tag={t("best")}
+              bars={d.week.map((w) => ({
+                label: formatDate(w.day).slice(0, 5),
+                value: Number(w.total),
+                tip: (
+                  <>
+                    <span className="block text-dim">{formatDate(w.day)}</span>
+                    <span className="mt-1 block text-white tabular-nums">{formatUzs(w.total)} UZS</span>
+                  </>
+                ),
+              }))}
+              summary={d.week.map((w) => `${formatDate(w.day)}: ${formatUzs(w.total)} UZS`).join(", ")}
+            />
+            </div>
+          </Card>
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-2">
+          <Card className="h-full">
+            <CardHeader title={t("recent")} subtitle={t("recentLead")} />
+            {recent.length === 0 && <p className="py-8 text-center text-sm text-dim">{t("recentEmpty")}</p>}
+            <ul className="space-y-1">
+              {recent.map((r) => (
+                <li key={r.href}>
+                  <Link href={r.href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-inset">
+                    <span className="card-inner grid size-9 shrink-0 place-items-center rounded-full!">{r.icon}</span>
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate text-sm">{r.title}</span>
+                      <span className="block truncate text-[11px] text-dim">
+                        {r.kind} · {formatDateTime(r.at)}
+                      </span>
+                    </span>
+                    <span className="text-sm">
+                      <Uzs value={r.amount} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem className="xl:col-span-4">
+          <Card className="h-full">
+            <CardHeader
+              title={t("staffTable")}
+              subtitle={t("kpiStaffCaption", { total: staff.length, inactive: staff.length - active.length })}
+              action={
+                <Link href={`${base}/settings/staff`} className="btn py-1.5 text-xs">
+                  {t("viewAll")}
+                </Link>
+              }
+            />
+            <StaffTable slug={slug} members={staff.slice(0, 5)} actorId={member.user.id} />
+          </Card>
+        </StaggerItem>
+        <StaggerItem className="space-y-3 xl:col-span-2">
+          <Card>
+            <CardHeader title={t("agingTitle")} subtitle={t("agingLead")} />
             <MoneyBars
               items={[
                 { label: t("aging.d1_7"), value: d.aging.d1_7 },
@@ -214,25 +202,44 @@ async function Business({ member, slug }: { member: Membership; slug: string }) 
                 { label: t("aging.d31"), value: d.aging.d31 },
               ]}
             />
-            <ul className="mt-4 space-y-1 text-sm">
-              {d.pendingAgreements > 0 && (
-                <li>
-                  <Link href={`${base}/agreements?view=pending`} className="font-semibold text-amber-700 hover:underline">
-                    {t("pendingAgreements", { count: d.pendingAgreements })}
-                  </Link>
-                </li>
-              )}
-              {d.lowStock > 0 && (
-                <li>
-                  <Link href={`${base}/reports?tab=inventory`} className="font-semibold text-rose-700 hover:underline">
-                    {t("lowStock", { count: d.lowStock })}
-                  </Link>
-                </li>
-              )}
-            </ul>
+          </Card>
+          <Card>
+            <CardHeader title={t("byBranch")} subtitle={t("byBranchLead")} />
+            <Bars className="h-40" bars={branchBars} summary={branchBars.map((b) => `${b.label}: ${b.value}`).join(", ")} />
           </Card>
         </StaggerItem>
-      </div>
-    </Stagger>
+      </Stagger>
+    </>
+  );
+}
+
+// One of the three figures on top; the whole card opens the list behind the number.
+function Figure({ title, caption, value, href, children }: { title: string; caption: string; value: bigint; href: string; children?: ReactNode }) {
+  return (
+    <Link href={href} className="card flex h-full min-h-31 flex-col justify-between gap-4 p-5 transition-[filter] hover:brightness-125">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-[17px] text-dim">{title}</span>
+        <span className="text-right text-xs text-faint">{caption}</span>
+      </span>
+      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span className="text-[28px] leading-none">
+          <Uzs value={value} />
+        </span>
+        {children}
+      </span>
+    </Link>
+  );
+}
+
+function Trend({ up, title, children }: { up: boolean; title?: string; children: ReactNode }) {
+  const Icon = up ? ArrowUpRight : ArrowDownLeft;
+  return (
+    <span title={title} className={`flex items-center gap-2 text-sm ${up ? "text-up" : "text-down"}`}>
+      <span className={`grid size-6 place-items-center rounded-full ${up ? "bg-[#10301f]" : "bg-[#38190f]"}`}>
+        <Icon aria-hidden className="size-3.5" />
+      </span>
+      {title && <span className="sr-only">{title}:</span>}
+      {children}
+    </span>
   );
 }

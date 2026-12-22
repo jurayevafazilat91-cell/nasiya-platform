@@ -24,10 +24,10 @@ const json = (raw: string): unknown => {
   }
 };
 
-export async function searchProductsAction(slug: string, branchId: string, q: string) {
+export async function searchProductsAction(slug: string, q: string) {
   const actor = await requirePermission(slug, "sale.create");
   try {
-    return { items: await searchForSale(actor, branchId, String(q).slice(0, 100)) };
+    return { items: await searchForSale(actor, String(q).slice(0, 100)) };
   } catch (e) {
     return refuse(e);
   }

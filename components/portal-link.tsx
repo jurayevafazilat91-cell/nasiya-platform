@@ -15,28 +15,28 @@ export function PortalLink({ action }: { action: () => Promise<{ path?: string; 
   return (
     <div className="space-y-3">
       <form action={run}>
-        <button disabled={pending} className="pressable inline-flex items-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-60">
+        <button disabled={pending} className="btn-violet">
           <Link2 aria-hidden className="size-4" />
           {t("portalIssue")}
         </button>
       </form>
       {state.error && (
-        <p role="alert" className="text-sm font-semibold text-rose-600">
+        <p role="alert" className="text-sm font-medium text-down">
           {errors(state.error)}
         </p>
       )}
       {url && (
         <div className="space-y-1.5">
-          <p className="text-xs text-slate-500">{t("portalOnce")}</p>
+          <p className="text-xs text-dim">{t("portalOnce")}</p>
           <div className="flex gap-2">
-            <input readOnly value={url} aria-label={t("portalLink")} className="min-w-0 flex-1 rounded-xl bg-muted px-3 py-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <input readOnly value={url} aria-label={t("portalLink")} className="min-w-0 flex-1 rounded-xl bg-inset px-3 py-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}
-              className="pressable grid size-9 place-items-center rounded-xl border border-slate-200 hover:bg-muted"
+              className="btn size-9 p-0"
               aria-label={t("copy")}
             >
-              {copied ? <Check aria-hidden className="size-4 text-emerald-600" /> : <Copy aria-hidden className="size-4" />}
+              {copied ? <Check aria-hidden className="size-4 text-up" /> : <Copy aria-hidden className="size-4" />}
             </button>
           </div>
         </div>

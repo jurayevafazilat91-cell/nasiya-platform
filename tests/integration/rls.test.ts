@@ -4,9 +4,7 @@ import {
   auditLogs,
   branches,
   membershipBranches,
-  membershipRoles,
   memberships,
-  roles,
   tenantSlugs,
   tenants,
 } from "@/db/schema";
@@ -29,15 +27,13 @@ describe("tenant isolation (RLS)", () => {
     const seen = await withContext({ tenantId: a.tenantId }, async (tx) => ({
       tenants: await tx.select({ id: tenants.id }).from(tenants),
       branches: await tx.select({ tenantId: branches.tenantId }).from(branches),
-      roles: await tx.select({ tenantId: roles.tenantId }).from(roles),
     }));
     expect(seen.tenants).toEqual([{ id: a.tenantId }]);
     expect(seen.branches).toEqual([{ tenantId: a.tenantId }]);
-    expect(seen.roles.every((r) => r.tenantId === a.tenantId)).toBe(true);
   });
 
   it("returns no tenant rows without a context", async () => {
-    for (const table of [tenants, branches, memberships, roles, membershipRoles, membershipBranches, auditLogs]) {
+    for (const table of [tenants, branches, memberships, membershipBranches, auditLogs]) {
       expect(await db.select().from(table)).toEqual([]);
     }
   });

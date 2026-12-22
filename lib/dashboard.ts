@@ -11,15 +11,9 @@ export function greetingKey(date: Date, timeZone = "Asia/Tashkent"): Greeting {
   return "night";
 }
 
-// The `top` roles by member count, each with its rounded share of all role holders.
-export function roleShares(roles: { label: string; members: number }[], top = 3) {
-  const total = roles.reduce((sum, r) => sum + r.members, 0);
-  if (total === 0) return [];
-  return roles
-    .filter((r) => r.members > 0)
-    .sort((a, b) => b.members - a.members)
-    .slice(0, top)
-    .map((r) => ({ label: r.label, members: r.members, percent: Math.round((r.members / total) * 100) }));
+// Percent change against the day before, to one decimal; null when there is nothing to compare with.
+export function dayChange(before: bigint, now: bigint): number | null {
+  return before > 0n ? Number(((now - before) * 1000n) / before) / 10 : null;
 }
 
 export function initials(name: string): string {

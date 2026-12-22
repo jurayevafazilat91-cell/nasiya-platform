@@ -16,8 +16,7 @@ export async function StaffTable({
   actorId: string;
   branchName?: (id: string) => string;
 }) {
-  const [t, app, common] = await Promise.all([getTranslations("staff"), getTranslations("app"), getTranslations("common")]);
-  const roleLabel = (r: { isSystem: boolean; key: string; name: string }) => (r.isSystem ? app(`roles.${r.key}`) : r.name);
+  const [t, common] = await Promise.all([getTranslations("staff"), getTranslations("common")]);
   return (
     <div className={table.wrap}>
       <table className={table.table}>
@@ -25,7 +24,6 @@ export async function StaffTable({
           <tr>
             <th scope="col" className={table.th}>{t("colName")}</th>
             <th scope="col" className={table.th}>{t("colPhone")}</th>
-            <th scope="col" className={table.th}>{t("roles")}</th>
             {branchName && <th scope="col" className={table.th}>{t("branches")}</th>}
             <th scope="col" className={table.th}>{t("colStatus")}</th>
             <th scope="col" className={table.th}>
@@ -40,15 +38,17 @@ export async function StaffTable({
                 <div className="flex items-center gap-3">
                   <Avatar name={m.name} />
                   <div className="min-w-0">
-                    <p className="truncate font-bold">{m.name}</p>
-                    {m.userId === actorId && <p className="text-xs text-slate-500">{t("you")}</p>}
+                    <p className="truncate font-medium">{m.name}</p>
+                    <p className="text-xs text-dim">
+                      {t("seller")}
+                      {m.userId === actorId && ` (${t("you")})`}
+                    </p>
                   </div>
                 </div>
               </td>
-              <td className={`${table.td} whitespace-nowrap text-slate-600`}>{m.phone ? formatPhone(m.phone) : t("ownerLogin")}</td>
-              <td className={`${table.td} text-slate-600`}>{m.roles.map(roleLabel).join(", ") || "—"}</td>
+              <td className={`${table.td} whitespace-nowrap text-dim`}>{m.phone ? formatPhone(m.phone) : t("ownerLogin")}</td>
               {branchName && (
-                <td className={`${table.td} text-slate-600`}>{m.branchIds.length ? m.branchIds.map(branchName).join(", ") : t("allBranches")}</td>
+                <td className={`${table.td} text-dim`}>{m.branchIds.length ? m.branchIds.map(branchName).join(", ") : t("allBranches")}</td>
               )}
               <td className={table.td}>
                 <div className="flex flex-wrap gap-1.5">

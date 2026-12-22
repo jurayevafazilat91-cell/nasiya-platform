@@ -43,6 +43,13 @@
       "when": 1797884188473,
       "tag": "0005_refund_idempotency",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797965862084,
+      "tag": "0006_seller_only_no_stock",
+      "breakpoints": true
     }
   ]
 }

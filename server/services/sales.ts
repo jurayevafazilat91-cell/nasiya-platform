@@ -1,26 +1,26 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
-import { agreements, branches, customers, inventoryMovements, inventoryUnits, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants, user } from "@/db/schema";
+import { agreements, branches, customers, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants, user } from "@/db/schema";
 import { addMonthsClamped, businessDate, dayRange, isIsoDate } from "@/lib/dates";
+import { isValidImei, serialLabel } from "@/lib/imei";
 import { computeAgreement, MAX_INSTALLMENTS, pq294Warnings, type Terms, TermsError } from "@/lib/installments";
 import { sum } from "@/lib/money";
 import type { Permission } from "@/server/authz/permissions";
 import type { Tx } from "@/server/db";
 import { agreementPaid } from "@/server/services/agreements";
 import { addCash, tillFor } from "@/server/services/cash";
-import { audit, ensure, ensureBranchAccess, inScope, inTenant, lockKey, mapPgError, nextNumber, requireId, ServiceError, usableBranch } from "@/server/services/context";
+import { audit, ensure, ensureBranchAccess, inScope, inTenant, lockKey, nextNumber, requireId, ServiceError, usableBranch } from "@/server/services/context";
 import { insertPayment } from "@/server/services/payments";
 import { loadSettings, pq294Rules } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
-// Sales at the till (PRD D, USER_FLOWS 4–5). Prices come from the catalogue, never from the form;
-// stock leaves through inventory movements, whose trigger refuses to go below zero (FI-9).
+// Sales at the till (PRD D, USER_FLOWS 4–5). Prices come from the catalogue, never from the form.
 
 export const SALE_READERS: Permission[] = ["sale.create", "sale.cancel", "sale.return", "report.full"];
 export const TEMPLATE_VERSION = "builtin-2026-12-v1";
 const MAX_LINES = 50;
 
-export type SaleLine = { variantId: string; unitId?: string | null; qty: number; discount: bigint };
+export type SaleLine = { variantId: string; serial?: string | null; qty: number; discount: bigint };
 export type InstallmentInput = { markup: bigint; downPayment: bigint; count: number; firstDue: string; downMethod: "cash" | "card" | "transfer" };
 export type SaleInput = {
   branchId: string;
@@ -32,10 +32,9 @@ export type SaleInput = {
   terms?: InstallmentInput;
 };
 
-const STOCK_ERRORS = { inventory_balances_check: "insufficientStock" };
-
-// Lines priced from the catalogue, serialized units locked and checked (in stock, here, this model).
-async function priceLines(tx: Tx, branchId: string, lines: SaleLine[]) {
+// Lines priced from the catalogue. A product sold by IMEI or serial number needs that code: it is
+// printed on the receipt and in the contract.
+async function priceLines(tx: Tx, lines: SaleLine[]) {
   if (!lines.length || lines.length > MAX_LINES) throw new ServiceError("emptySale");
   lines.forEach((l) => requireId(l.variantId));
   const variantIds = [...new Set(lines.map((l) => l.variantId))];
@@ -44,27 +43,20 @@ async function priceLines(tx: Tx, branchId: string, lines: SaleLine[]) {
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(inArray(productVariants.id, variantIds));
-  const unitIds = lines.flatMap((l) => (l.unitId ? [l.unitId] : []));
-  unitIds.forEach(requireId);
-  if (new Set(unitIds).size !== unitIds.length) throw new ServiceError("unitUnavailable");
-  const units = unitIds.length ? await tx.select().from(inventoryUnits).where(inArray(inventoryUnits.id, unitIds)).for("update") : [];
+  const serials = lines.flatMap((l) => (l.serial?.trim() ? [l.serial.trim()] : []));
+  if (new Set(serials).size !== serials.length) throw new ServiceError("serialRepeated");
   return lines.map((l) => {
     const v = variants.find((x) => x.id === l.variantId);
     if (!v || !v.active || !v.productActive) throw new ServiceError("inactiveProduct");
-    let unitCost = v.cost;
-    if (v.serialized) {
-      const unit = units.find((u) => u.id === l.unitId);
-      if (!l.unitId) throw new ServiceError("unitIdRequired");
-      if (!unit || unit.status !== "in_stock" || unit.branchId !== branchId || unit.variantId !== v.id) throw new ServiceError("unitUnavailable");
-      unitCost = unit.unitCost;
-    } else if (l.unitId) {
-      throw new ServiceError("notSerialized");
-    }
+    const serial = v.serialized ? (l.serial?.trim() ?? "") : null;
+    if (serial === "") throw new ServiceError("serialRequired");
+    // Fifteen digits are an IMEI, so a typing mistake shows in the check digit.
+    if (serial && (serial.length > 40 || (/^\d{15}$/.test(serial) && !isValidImei(serial)))) throw new ServiceError("imeiInvalid");
     const qty = v.serialized ? 1 : l.qty;
     if (!Number.isInteger(qty) || qty < 1 || qty > 1000) throw new ServiceError("qtyInvalid");
     const gross = BigInt(qty) * v.price;
     if (l.discount < 0n || l.discount > gross) throw new ServiceError("discountInvalid");
-    return { variantId: v.id, unitId: l.unitId ?? null, qty, unitPrice: v.price, discount: l.discount, lineTotal: gross - l.discount, unitCost };
+    return { variantId: v.id, serial, qty, unitPrice: v.price, discount: l.discount, lineTotal: gross - l.discount, unitCost: v.cost };
   });
 }
 
@@ -156,12 +148,12 @@ export async function completeSale(actor: Membership, input: SaleInput) {
     }
     const branch = await usableBranch(tx, actor, input.branchId);
     const settings = await loadSettings(tx);
-    const lines = await priceLines(tx, input.branchId, input.lines);
+    const lines = await priceLines(tx, input.lines);
     const subtotal = sum(lines.map((l) => BigInt(l.qty) * l.unitPrice));
     const discount = sum(lines.map((l) => l.discount));
     const total = subtotal - discount;
-    // Without sale.discount a seller may discount up to the store's limit (PRD D-3).
-    if (discount > 0n && !actor.permissions.has("sale.discount") && discount * 100n > BigInt(settings.discountLimitPercent) * subtotal) {
+    // Discounts go up to the store's limit (PRD D-3).
+    if (discount * 100n > BigInt(settings.discountLimitPercent) * subtotal) {
       throw new ServiceError("discountLimit");
     }
 
@@ -182,11 +174,6 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       .values({ tenantId: actor.tenant.id, number, branchId: input.branchId, sellerId: actor.userId, customerId: customer?.id ?? null, type: input.type, subtotal, discount, total, method, cashSessionId, idempotencyKey: input.idempotencyKey })
       .returning({ id: sales.id });
     await tx.insert(saleItems).values(lines.map((l) => ({ tenantId: actor.tenant.id, saleId: sale.id, ...l })));
-    await tx.insert(inventoryMovements).values(
-      lines.map((l) => ({ tenantId: actor.tenant.id, branchId: input.branchId, variantId: l.variantId, unitId: l.unitId, kind: "sale" as const, qty: -l.qty, unitCost: l.unitCost, refType: "sale", refId: sale.id, actorId: actor.userId })),
-    );
-    const unitIds = lines.flatMap((l) => (l.unitId ? [l.unitId] : []));
-    if (unitIds.length) await tx.update(inventoryUnits).set({ status: "sold" }).where(inArray(inventoryUnits.id, unitIds));
     // A fully discounted sale moves no money (the till refuses zero-amount movements).
     if (cashSessionId && total > 0n) await addCash(tx, actor, cashSessionId, { kind: "sale", amount: total, refType: "sale", refId: sale.id });
 
@@ -205,7 +192,6 @@ export async function completeSale(actor: Membership, input: SaleInput) {
         .from(productVariants)
         .innerJoin(products, eq(products.id, productVariants.productId))
         .where(inArray(productVariants.id, lines.map((l) => l.variantId)));
-      const units = unitIds.length ? await tx.select({ id: inventoryUnits.id, imei1: inventoryUnits.imei1, serial: inventoryUnits.serial }).from(inventoryUnits).where(inArray(inventoryUnits.id, unitIds)) : [];
       const snapshot = snapshotOf({
         number: agreementNumber,
         date: today,
@@ -214,8 +200,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
         customer: { fullName: customer.fullName, phone: customer.phone, address: customer.address },
         lines: lines.map((l) => {
           const n = names.find((x) => x.id === l.variantId)!;
-          const unit = units.find((u) => u.id === l.unitId);
-          const code = unit ? ` (${unit.imei1 ? `IMEI ${unit.imei1}` : `S/N ${unit.serial}`})` : "";
+          const code = l.serial ? ` (${serialLabel(l.serial)})` : "";
           return { name: `${n.product}${n.variant ? ` ${n.variant}` : ""}${code}`, qty: l.qty, lineTotal: l.lineTotal };
         }),
         terms,
@@ -254,7 +239,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
     }
     await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, branchId: input.branchId, diff: { number, type: input.type, total: total.toString(), discount: discount.toString() } });
     return { id: sale.id, agreementId, replay: false };
-  }).catch((e) => mapPgError(e, STOCK_ERRORS));
+  });
 }
 
 async function lockSale(tx: Tx, actor: Membership, id: string) {
@@ -263,15 +248,6 @@ async function lockSale(tx: Tx, actor: Membership, id: string) {
   if (!sale) throw new ServiceError("notFound");
   ensureBranchAccess(actor, sale.branchId);
   return sale;
-}
-
-// Stock (and serialized units) back to the sale's branch.
-async function restock(tx: Tx, actor: Membership, sale: { id: string; branchId: string }, lines: (typeof saleItems.$inferSelect)[], refType: string, refId: string) {
-  await tx.insert(inventoryMovements).values(
-    lines.map((l) => ({ tenantId: actor.tenant.id, branchId: sale.branchId, variantId: l.variantId, unitId: l.unitId, kind: "return" as const, qty: l.qty, unitCost: l.unitCost, refType, refId, actorId: actor.userId })),
-  );
-  const unitIds = lines.flatMap((l) => (l.unitId ? [l.unitId] : []));
-  if (unitIds.length) await tx.update(inventoryUnits).set({ status: "in_stock", branchId: sale.branchId }).where(inArray(inventoryUnits.id, unitIds));
 }
 
 // PRD D-5: whole lines of a cash sale come back; the money goes back the way it was paid.
@@ -294,7 +270,6 @@ export async function returnSaleLines(actor: Membership, saleId: string, itemIds
       .values({ tenantId: actor.tenant.id, number, saleId, amount, method: sale.method!, cashSessionId, reason, actorId: actor.userId })
       .returning({ id: saleReturns.id });
     await tx.update(saleItems).set({ returnId: ret.id }).where(inArray(saleItems.id, lines.map((l) => l.id)));
-    await restock(tx, actor, sale, lines, "sale_return", ret.id);
     if (cashSessionId && amount > 0n) await addCash(tx, actor, cashSessionId, { kind: "return", amount: -amount, refType: "sale_return", refId: ret.id });
     const allBack = all.every((l) => l.returnId || itemIds.includes(l.id));
     await tx.update(sales).set({ status: allBack ? "returned" : "partially_returned" }).where(eq(sales.id, saleId));
@@ -317,19 +292,13 @@ export async function cancelInstallmentSale(actor: Membership, saleId: string, r
     const now = new Date();
     await tx.update(agreements).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(agreements.id, a.id));
     await tx.update(sales).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(sales.id, saleId));
-    const lines = await tx.select().from(saleItems).where(eq(saleItems.saleId, saleId));
-    await restock(tx, actor, sale, lines, "sale_cancel", saleId);
     await audit(tx, actor, { action: "sale.cancel", objectType: "sale", objectId: saleId, branchId: sale.branchId, diff: { number: sale.number, reason } });
   });
 }
 
-// Sellers without report, cancel or return rights see only their own sales.
-const ownSalesOnly = (actor: Membership) => !actor.permissions.has("report.full") && !actor.permissions.has("sale.cancel") && !actor.permissions.has("sale.return");
-
 export async function listSales(actor: Membership, filter: { from: string; to: string; type?: "cash" | "installment" }) {
   ensure(actor, ...SALE_READERS);
   const { start, end } = dayRange(filter.from, filter.to);
-  const onlyMine = ownSalesOnly(actor);
   return inTenant(actor, (tx) =>
     tx
       .select({ id: sales.id, number: sales.number, type: sales.type, status: sales.status, total: sales.total, method: sales.method, createdAt: sales.createdAt, customerName: customers.fullName, sellerName: user.name, branchName: branches.name })
@@ -337,7 +306,7 @@ export async function listSales(actor: Membership, filter: { from: string; to: s
       .leftJoin(customers, eq(customers.id, sales.customerId))
       .leftJoin(user, eq(user.id, sales.sellerId))
       .innerJoin(branches, eq(branches.id, sales.branchId))
-      .where(and(inScope(actor, sales.branchId), gte(sales.createdAt, start), lt(sales.createdAt, end), filter.type ? eq(sales.type, filter.type) : undefined, onlyMine ? eq(sales.sellerId, actor.userId) : undefined))
+      .where(and(inScope(actor, sales.branchId), gte(sales.createdAt, start), lt(sales.createdAt, end), filter.type ? eq(sales.type, filter.type) : undefined))
       .orderBy(desc(sales.createdAt))
       .limit(500),
   );
@@ -354,14 +323,13 @@ export async function getSale(actor: Membership, id: string) {
       .leftJoin(user, eq(user.id, sales.sellerId))
       .innerJoin(branches, eq(branches.id, sales.branchId))
       .where(eq(sales.id, id));
-    if (!s || (ownSalesOnly(actor) && s.sale.sellerId !== actor.userId)) throw new ServiceError("notFound");
+    if (!s) throw new ServiceError("notFound");
     ensureBranchAccess(actor, s.sale.branchId);
     const lines = await tx
-      .select({ id: saleItems.id, name: products.name, variant: productVariants.name, sku: productVariants.sku, imei: inventoryUnits.imei1, serial: inventoryUnits.serial, qty: saleItems.qty, unitPrice: saleItems.unitPrice, discount: saleItems.discount, lineTotal: saleItems.lineTotal, returnId: saleItems.returnId, warrantyMonths: products.warrantyMonths })
+      .select({ id: saleItems.id, name: products.name, variant: productVariants.name, sku: productVariants.sku, serial: saleItems.serial, qty: saleItems.qty, unitPrice: saleItems.unitPrice, discount: saleItems.discount, lineTotal: saleItems.lineTotal, returnId: saleItems.returnId, warrantyMonths: products.warrantyMonths })
       .from(saleItems)
       .innerJoin(productVariants, eq(productVariants.id, saleItems.variantId))
       .innerJoin(products, eq(products.id, productVariants.productId))
-      .leftJoin(inventoryUnits, eq(inventoryUnits.id, saleItems.unitId))
       .where(eq(saleItems.saleId, id));
     const returns = await tx.select().from(saleReturns).where(eq(saleReturns.saleId, id)).orderBy(desc(saleReturns.createdAt));
     const [agreement] = await tx.select({ id: agreements.id, number: agreements.number, status: agreements.status }).from(agreements).where(eq(agreements.saleId, id));

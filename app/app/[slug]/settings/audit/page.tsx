@@ -22,7 +22,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
           <label className="sr-only" htmlFor="audit-action">
             {t("action")}
           </label>
-          <select id="audit-action" name="action" defaultValue={action ?? ""} className="rounded-xl border border-white/10 bg-ink-800 px-3 py-2 text-sm text-white">
+          <select id="audit-action" name="action" defaultValue={action ?? ""} className="field w-auto text-sm">
             <option value="">{c("all")}</option>
             {data.actions.map((a) => (
               <option key={a} value={a}>
@@ -30,10 +30,10 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
               </option>
             ))}
           </select>
-          <button className="pressable rounded-xl bg-white px-4 py-2 text-sm font-bold text-ink-950 hover:bg-white/90">{c("apply")}</button>
+          <button className="btn">{c("apply")}</button>
         </form>
       </PageHero>
-      <div role="status" className={`mt-4 flex items-center gap-3 rounded-2xl px-5 py-4 text-sm font-semibold ${intact ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>
+      <div role="status" className={`mt-4 flex items-center gap-3 rounded-2xl px-5 py-4 text-sm font-medium ${intact ? "bg-up/10 text-up" : "bg-down/10 text-down"}`}>
         {intact ? <ShieldCheck aria-hidden className="size-5" /> : <ShieldAlert aria-hidden className="size-5" />}
         {intact ? t("chainOk", { count: data.chain.checked }) : t("chainBroken", { count: data.chain.broken })}
       </div>
@@ -54,16 +54,16 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
               {data.rows.length === 0 && <EmptyRow colSpan={6}>{t("empty")}</EmptyRow>}
               {data.rows.map((r) => (
                 <tr key={r.id} className={table.row}>
-                  <td className={`${table.td} tabular-nums text-slate-500`}>{r.seq}</td>
+                  <td className={`${table.td} tabular-nums text-dim`}>{r.seq}</td>
                   <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(r.createdAt)}</td>
                   <td className={table.td}>{r.actorName ?? t(`actorKinds.${r.actorKind}`)}</td>
                   <td className={`${table.td} font-mono text-xs`}>{r.action}</td>
                   <td className={`${table.td} text-xs`}>
                     {r.objectType}
-                    {r.objectId && <span className="block truncate font-mono text-slate-500">{r.objectId.slice(0, 8)}</span>}
+                    {r.objectId && <span className="block truncate font-mono text-dim">{r.objectId.slice(0, 8)}</span>}
                   </td>
                   <td className={`${table.td} max-w-md`}>
-                    {r.diff ? <code className="line-clamp-2 break-all text-xs text-slate-600">{JSON.stringify(r.diff)}</code> : "—"}
+                    {r.diff ? <code className="line-clamp-2 break-all text-xs text-dim">{JSON.stringify(r.diff)}</code> : "—"}
                   </td>
                 </tr>
               ))}

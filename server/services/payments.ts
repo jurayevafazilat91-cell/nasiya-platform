@@ -165,8 +165,6 @@ const reconciledSql = sql<boolean>`exists (select 1 from reconciliation_marks m 
 export async function listPayments(actor: Membership, filter: { from: string; to: string; method?: PaymentMethod; unreconciled?: boolean }) {
   ensure(actor, ...PAYMENT_READERS);
   const { start, end } = dayRange(filter.from, filter.to);
-  // Cashiers without report access see the payments they took.
-  const onlyMine = !actor.permissions.has("report.view") && !actor.permissions.has("report.full") && !actor.permissions.has("payment.reverse");
   return inTenant(actor, (tx) =>
     tx
       .select({
@@ -197,7 +195,6 @@ export async function listPayments(actor: Membership, filter: { from: string; to
           lt(payments.receivedAt, end),
           filter.method ? eq(payments.method, filter.method) : undefined,
           filter.unreconciled ? sql`not ${reconciledSql} and not ${reversedSql} and ${payments.method} in ('card', 'transfer')` : undefined,
-          onlyMine ? eq(payments.cashierId, actor.userId) : undefined,
         ),
       )
       .orderBy(desc(payments.receivedAt))

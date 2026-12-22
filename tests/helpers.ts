@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { expect } from "vitest";
-import { inArray } from "drizzle-orm";
-import { membershipBranches, membershipRoles, memberships, roles, user } from "@/db/schema";
+import { membershipBranches, memberships, user } from "@/db/schema";
 import { db, pgError, withContext } from "@/server/db";
 import { createTenantForOwner, getMembership } from "@/server/services/tenancy";
 
@@ -23,14 +22,11 @@ export async function createTenant() {
   return { userId, tenantId, slug };
 }
 
-// A member with the given roles (by key) and branch scope (none = all branches), added directly.
-export async function addMember(tenantId: string, roleKeys: string[], branchIds: string[] = []) {
+// A member with an email account and the given branch scope (none = all branches), added directly.
+export async function addMember(tenantId: string, branchIds: string[] = []) {
   const userId = await createUser();
   await withContext({ tenantId }, async (tx) => {
     const [membership] = await tx.insert(memberships).values({ tenantId, userId }).returning({ id: memberships.id });
-    const roleRows = await tx.select({ id: roles.id }).from(roles).where(inArray(roles.key, roleKeys));
-    expect(roleRows).toHaveLength(roleKeys.length);
-    await tx.insert(membershipRoles).values(roleRows.map((r) => ({ tenantId, membershipId: membership.id, roleId: r.id })));
     if (branchIds.length) {
       await tx.insert(membershipBranches).values(branchIds.map((branchId) => ({ tenantId, membershipId: membership.id, branchId })));
     }

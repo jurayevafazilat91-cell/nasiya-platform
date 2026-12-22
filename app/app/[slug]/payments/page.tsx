@@ -62,7 +62,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
                 </td>
               )}
               <td className={table.td}>
-                <Link href={`${base}/payments/${p.id}`} className="mr-2 font-bold hover:underline">
+                <Link href={`${base}/payments/${p.id}`} className="mr-2 font-medium hover:underline">
                   №{p.number}
                 </Link>
                 {p.reversed && <Badge tone="gray">{t("reversed")}</Badge>}
@@ -77,10 +77,10 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
               </td>
               <td className={table.td}>
                 {c(`methods.${p.method}`)}
-                {p.reference && <span className="block font-mono text-xs text-slate-500">{p.reference}</span>}
+                {p.reference && <span className="block font-mono text-xs text-dim">{p.reference}</span>}
               </td>
               <td className={table.td}>{p.cashierName ?? "—"}</td>
-              <td className={`${table.td} text-right ${p.reversed ? "text-slate-400 line-through" : ""}`}>
+              <td className={`${table.td} text-right ${p.reversed ? "text-faint line-through" : ""}`}>
                 <Uzs value={p.amount} strong />
               </td>
             </tr>
@@ -98,7 +98,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
             <DateRangeForm from={from} to={to} labels={{ from: c("from"), to: c("to"), apply: c("apply") }}>
               <input type="hidden" name="f" value={filter} />
             </DateRangeForm>
-            <p className="text-2xl font-bold text-white">
+            <p className="text-2xl font-medium text-white">
               {/* Paying from credit moves no new money: it was counted when the overpayment came in. */}
               <Uzs value={sum(live.filter((p) => p.method !== "credit").map((p) => p.amount))} />
             </p>
@@ -112,7 +112,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
       <Card className="mt-4">
         {reconciling && list.length > 0 ? (
           <Form action={reconcileAction.bind(null, slug)}>
-            <p className="text-sm text-slate-500">{t("reconcileLead")}</p>
+            <p className="text-sm text-dim">{t("reconcileLead")}</p>
             {rows}
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-64">

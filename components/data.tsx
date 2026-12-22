@@ -11,14 +11,11 @@ export const SALE_TONE = { completed: "green", partially_returned: "amber", retu
 // Whole UZS, grouped the same on server and client (lib/money).
 export function Uzs({ value, strong = false }: { value: bigint | string | number; strong?: boolean }) {
   return (
-    <span className={`whitespace-nowrap tabular-nums ${strong ? "font-bold" : ""}`}>
-      {formatUzs(value)} <span className="text-[0.8em] font-semibold text-slate-400">UZS</span>
+    <span className={`whitespace-nowrap tabular-nums ${strong ? "font-medium" : ""}`}>
+      {formatUzs(value)} <span className="text-[0.6em] text-faint">UZS</span>
     </span>
   );
 }
-
-const darkInput = "rounded-xl border border-white/10 bg-ink-800 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/40";
-const darkButton = "pressable rounded-xl bg-white px-4 py-2 text-sm font-bold text-ink-950 hover:bg-white/90";
 
 // GET search inside a PageHero: works without JavaScript, the query stays in the URL.
 export function SearchForm({ label, placeholder, q, submit, children }: { label: string; placeholder: string; q?: string; submit: string; children?: ReactNode }) {
@@ -26,11 +23,11 @@ export function SearchForm({ label, placeholder, q, submit, children }: { label:
     <form role="search" className="flex flex-wrap items-center gap-2">
       <label className="relative min-w-0 flex-1 sm:max-w-sm">
         <span className="sr-only">{label}</span>
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/40" />
-        <input name="q" type="search" defaultValue={q} placeholder={placeholder} className={`${darkInput} w-full pl-9`} />
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+        <input name="q" type="search" defaultValue={q} placeholder={placeholder} className="field py-2 pl-9 text-sm" />
       </label>
       {children}
-      <button className={darkButton}>{submit}</button>
+      <button className="btn">{submit}</button>
     </form>
   );
 }
@@ -38,16 +35,16 @@ export function SearchForm({ label, placeholder, q, submit, children }: { label:
 export function DateRangeForm({ from, to, labels, children }: { from: string; to: string; labels: { from: string; to: string; apply: string }; children?: ReactNode }) {
   return (
     <form className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs text-white/60">
+      <label className="flex flex-col gap-1 text-xs text-dim">
         {labels.from}
-        <input type="date" name="from" defaultValue={from} className={darkInput} />
+        <input type="date" name="from" defaultValue={from} className="field w-auto py-2 text-sm" />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-white/60">
+      <label className="flex flex-col gap-1 text-xs text-dim">
         {labels.to}
-        <input type="date" name="to" defaultValue={to} className={darkInput} />
+        <input type="date" name="to" defaultValue={to} className="field w-auto py-2 text-sm" />
       </label>
       {children}
-      <button className={darkButton}>{labels.apply}</button>
+      <button className="btn">{labels.apply}</button>
     </form>
   );
 }
@@ -55,7 +52,7 @@ export function DateRangeForm({ from, to, labels, children }: { from: string; to
 export function EmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-3 py-8 text-center text-sm text-slate-500">
+      <td colSpan={colSpan} className="px-3 py-8 text-center text-sm text-dim">
         {children}
       </td>
     </tr>
@@ -67,9 +64,9 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
       {items.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-4 border-b border-dashed border-slate-200 py-1.5">
-          <dt className="text-slate-500">{label}</dt>
-          <dd className="text-right font-semibold">{value}</dd>
+        <div key={label} className="flex justify-between gap-4 border-b border-dashed border-line py-1.5">
+          <dt className="text-dim">{label}</dt>
+          <dd className="text-right font-medium">{value}</dd>
         </div>
       ))}
     </dl>
@@ -84,9 +81,9 @@ export function MoneyBars({ items }: { items: { label: string; value: bigint }[]
     <ul className="space-y-2">
       {items.map((i) => (
         <li key={i.label} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3 text-sm">
-          <span className="truncate text-slate-500">{i.label}</span>
-          <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Number((i.value * 1000n) / max) / 10}%` }} />
+          <span className="truncate text-dim">{i.label}</span>
+          <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-inset">
+            <span className="block h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400" style={{ width: `${Number((i.value * 1000n) / max) / 10}%` }} />
           </span>
           <Uzs value={i.value} />
         </li>
@@ -95,19 +92,21 @@ export function MoneyBars({ items }: { items: { label: string; value: bigint }[]
   );
 }
 
-// Pages outside the staff app (customer portal, storefront, public notices): a dark band with the
-// title and the content in a centred column.
-export function PublicShell({ kicker, title, lead, children }: { kicker?: string; title: string; lead?: ReactNode; children: ReactNode }) {
+// Pages outside the staff app (portal, storefront, plans, notices): a centred title in the landing
+// page's top light. `header` is the site's TopBar, left out on pages a store's customer opens.
+export function PublicShell({ header, kicker, title, lead, actions, children }: { header?: ReactNode; kicker?: string; title: string; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <>
-      <header className="rounded-b-3xl bg-ink-950 px-4 pt-10 pb-24 text-white">
-        <div className="mx-auto max-w-3xl">
-          {kicker && <p className="text-xs font-bold tracking-wide text-brand-300 uppercase">{kicker}</p>}
-          <h1 className="mt-1 text-[28px] leading-tight font-bold tracking-tight text-balance">{title}</h1>
-          {lead && <div className="mt-2 text-sm text-white/60">{lead}</div>}
+    <div className="flow-root min-h-dvh bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#141318_600px)]">
+      {header}
+      <main className="mx-auto max-w-[1000px] px-4 pt-10 pb-16 lg:pt-14">
+        <div className="mb-10 text-center">
+          {kicker && <p className="lit-pill mx-auto mb-4 w-fit px-4 py-1.5 text-xs text-soft">{kicker}</p>}
+          <h1 className="text-[32px] leading-[1.05] font-light text-balance lg:text-[52px]">{title}</h1>
+          {lead && <div className="mx-auto mt-4 max-w-2xl text-base font-light text-soft text-pretty lg:text-lg">{lead}</div>}
+          {actions && <div className="mt-6 flex justify-center">{actions}</div>}
         </div>
-      </header>
-      <main className="mx-auto -mt-16 max-w-3xl space-y-4 px-3 pb-12">{children}</main>
-    </>
+        <div className="space-y-4">{children}</div>
+      </main>
+    </div>
   );
 }

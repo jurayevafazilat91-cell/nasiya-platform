@@ -13,7 +13,7 @@ Browser (staff / customer / public)
 Next.js App Router (Vercel functions, fra1)
   ├─ route groups: (marketing) (storefront) (portal) (app) (platform)
   ├─ server actions / route handlers  ── thin: parse → authorize → call service
-  ├─ server/ services (sales, agreements, payments, inventory, …)
+  ├─ server/ services (sales, agreements, payments, cash, …)
   │     └─ db.transaction(tenantCtx, fn)  ── sets app.tenant_id, app.user_id
   └─ adapters: storage (R2), email, notifications (in-app, telegram*), clock
         │
@@ -47,13 +47,13 @@ tests/               unit / integration / e2e
 docs/
 ```
 
-Modules: `tenancy`, `staff`, `catalog`, `inventory`, `customers`, `sales`, `agreements`, `payments`, `cash`, `portal`, `notifications`, `reports`, `audit`, `billing`, `platform`.
+Modules: `tenancy`, `staff`, `catalog`, `customers`, `sales`, `agreements`, `payments`, `cash`, `portal`, `notifications`, `reports`, `audit`, `billing`, `platform`.
 Rule: a module calls another module only through its service functions, never its tables.
 
 ## 3. Request lifecycle (write)
 
 1. Server action receives input → `zod` parse.
-2. `requireMember(slug)` reads session, loads membership and permissions from the database (no trust in client-sent tenant, user, role or branch).
+2. `requireMember(slug)` reads session, loads membership and permissions from the database (no trust in client-sent tenant, user or branch).
 3. `authorize(permission, { branchId })`.
 4. `withContext(ctx, async tx => service(tx, input))` (`server/db.ts`): `BEGIN`; `set_config('app.tenant_id', …, true)`; `set_config('app.user_id', …, true)`; service work; audit insert; `COMMIT`.
 5. Return a typed result; UI shows success/error state.
@@ -91,7 +91,7 @@ Neon pooled vs direct connections and the chosen driver are validated in Phase 1
 1. Indexes and query tuning; read replica for reports.
 2. Move heavy reports to pre-aggregated tables refreshed by schedule.
 3. Dedicated queue for notifications if outbox volume needs it.
-4. Partition `audit_logs` and `inventory_movements` by month.
+4. Partition `audit_logs` by month.
 
 ## 7. AI (later phase)
 

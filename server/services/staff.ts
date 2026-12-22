@@ -1,21 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { account, branches, membershipBranches, membershipRoles, memberships, session, user } from "@/db/schema";
+import { account, branches, membershipBranches, memberships, session, user } from "@/db/schema";
 import { phoneOfUsername, staffUsername } from "@/lib/validation";
 import { auth } from "@/server/auth/auth";
-import { canAssign, canManageMember, type Permission } from "@/server/authz/permissions";
+import { canAssign, canManageMember } from "@/server/authz/permissions";
 import { pgError, type Tx } from "@/server/db";
 import { audit, ensure, inTenant, requireId, ServiceError } from "@/server/services/context";
-import { loadRoles, type RoleInfo } from "@/server/services/roles";
 import { ensureWithinLimit } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
 // Staff accounts are per store (DECISIONS D-018); the rules for who may manage whom are
-// canManageMember / canAssign (D-019).
+// canManageMember / canAssign (D-019, D-027).
 
-export type StaffAccess = { roleIds: string[]; branchIds: string[] };
-
-const union = (roles: RoleInfo[]) => new Set<Permission>(roles.flatMap((r) => r.permissions));
+export type StaffAccess = { branchIds: string[] };
 
 async function loadMembers(tx: Tx, ids?: string[]) {
   const rows = await tx
@@ -33,20 +30,12 @@ async function loadMembers(tx: Tx, ids?: string[]) {
     .orderBy(asc(memberships.createdAt));
   if (rows.length === 0) return [];
   const membershipIds = rows.map((r) => r.membershipId);
-  // One connection per transaction: queries run one after another.
-  const roleLinks = await tx.select().from(membershipRoles).where(inArray(membershipRoles.membershipId, membershipIds));
   const branchLinks = await tx.select().from(membershipBranches).where(inArray(membershipBranches.membershipId, membershipIds));
-  const roleList = await loadRoles(tx);
-  return rows.map((r) => {
-    const roles = roleList.filter((role) => roleLinks.some((l) => l.membershipId === r.membershipId && l.roleId === role.id));
-    return {
-      ...r,
-      phone: r.username ? phoneOfUsername(r.username) : null,
-      roles,
-      permissions: union(roles),
-      branchIds: branchLinks.filter((l) => l.membershipId === r.membershipId).map((l) => l.branchId),
-    };
-  });
+  return rows.map((r) => ({
+    ...r,
+    phone: r.username ? phoneOfUsername(r.username) : null,
+    branchIds: branchLinks.filter((l) => l.membershipId === r.membershipId).map((l) => l.branchId),
+  }));
 }
 
 export type StaffMember = Awaited<ReturnType<typeof loadMembers>>[number] & { canManage: boolean };
@@ -67,22 +56,16 @@ async function manageable(tx: Tx, actor: Membership, membershipId: string) {
   return target;
 }
 
-// Roles and branches must exist in this tenant (RLS hides others) and be grantable by the actor.
+// Branches must exist in this tenant (RLS hides others) and be grantable by the actor.
 async function checkAccess(tx: Tx, actor: Membership, access: StaffAccess) {
-  [...access.roleIds, ...access.branchIds].forEach(requireId);
-  const roles = await loadRoles(tx, access.roleIds);
+  access.branchIds.forEach(requireId);
   const found = await tx.select({ id: branches.id }).from(branches).where(inArray(branches.id, access.branchIds));
-  if (roles.length !== new Set(access.roleIds).size || found.length !== new Set(access.branchIds).size) {
-    throw new ServiceError("notFound");
-  }
-  if (!canAssign(actor, union(roles), access.branchIds)) throw new ServiceError("forbidden");
-  return roles;
+  if (found.length !== new Set(access.branchIds).size) throw new ServiceError("notFound");
+  if (!canAssign(actor, access.branchIds)) throw new ServiceError("forbidden");
 }
 
 async function writeAccess(tx: Tx, tenantId: string, membershipId: string, access: StaffAccess) {
-  await tx.delete(membershipRoles).where(eq(membershipRoles.membershipId, membershipId));
   await tx.delete(membershipBranches).where(eq(membershipBranches.membershipId, membershipId));
-  await tx.insert(membershipRoles).values([...new Set(access.roleIds)].map((roleId) => ({ tenantId, membershipId, roleId })));
   const branchIds = [...new Set(access.branchIds)];
   if (branchIds.length) {
     await tx.insert(membershipBranches).values(branchIds.map((branchId) => ({ tenantId, membershipId, branchId })));
@@ -91,7 +74,7 @@ async function writeAccess(tx: Tx, tenantId: string, membershipId: string, acces
 
 const hashPassword = async (password: string) => (await auth.$context).password.hash(password);
 
-// USER_FLOWS 2: the owner/manager creates the account with a temporary password, which the
+// USER_FLOWS 2: a seller creates the account with a temporary password, which the
 // staff member must change at first sign-in.
 export async function createStaff(
   actor: Membership,
@@ -100,7 +83,7 @@ export async function createStaff(
   ensure(actor, "staff.manage");
   const hash = await hashPassword(input.password); // slow; outside the transaction
   return inTenant(actor, async (tx) => {
-    const roles = await checkAccess(tx, actor, input);
+    await checkAccess(tx, actor, input);
     await ensureWithinLimit(tx, "staff");
     const userId = randomUUID();
     try {
@@ -125,7 +108,7 @@ export async function createStaff(
       action: "staff.create",
       objectType: "membership",
       objectId: membership.id,
-      diff: { name: input.name, phone: input.phone, roles: roles.map((r) => r.key), branchIds: input.branchIds },
+      diff: { name: input.name, phone: input.phone, branchIds: input.branchIds },
     });
     return { membershipId: membership.id, userId };
   });
@@ -136,21 +119,18 @@ export async function updateStaffAccess(actor: Membership, membershipId: string,
   ensure(actor, "staff.manage");
   return inTenant(actor, async (tx) => {
     const target = await manageable(tx, actor, membershipId);
-    const roles = await checkAccess(tx, actor, access);
+    await checkAccess(tx, actor, access);
     await writeAccess(tx, actor.tenant.id, membershipId, access);
     await audit(tx, actor, {
       action: "staff.update_access",
       objectType: "membership",
       objectId: membershipId,
-      diff: {
-        from: { roles: target.roles.map((r) => r.key), branchIds: target.branchIds },
-        to: { roles: roles.map((r) => r.key), branchIds: access.branchIds },
-      },
+      diff: { from: { branchIds: target.branchIds }, to: { branchIds: access.branchIds } },
     });
   });
 }
 
-// Only this store's staff accounts: an owner's email account may belong to other stores.
+// Only this store's staff accounts: an email account may belong to other stores.
 export async function resetStaffPassword(actor: Membership, membershipId: string, password: string) {
   ensure(actor, "staff.manage");
   const hash = await hashPassword(password);

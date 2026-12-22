@@ -1,77 +1,308 @@
-import { ArrowUpRight, CalendarClock, ScrollText, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  Banknote,
+  Camera,
+  ChartNoAxesColumn,
+  CircuitBoard,
+  FileText,
+  Headphones,
+  Laptop,
+  ShieldCheck,
+  ShoppingCart,
+  Smartphone,
+  Tv,
+  Users,
+  Wallet,
+  Watch,
+} from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Reveal, Stagger, StaggerItem } from "@/components/motion";
+import type { ReactNode } from "react";
+import { AgreementCard, DashboardMock, DebtCard, Disc, DottedMap, Flare, TilesCard, WeekChart } from "@/components/landing";
+import { Reveal } from "@/components/motion";
 import { TopBar } from "@/components/top-bar";
-import { Card } from "@/components/ui";
 import { getSession } from "@/server/auth/session";
 
-const FEATURES = [
-  { key: "schedule", Icon: CalendarClock, tone: "bg-brand-500", place: "left-0 top-0 rotate-[-4deg]", delay: "0s" },
-  { key: "roles", Icon: ShieldCheck, tone: "bg-green-600", place: "right-0 top-28 z-10 rotate-[3deg]", delay: "-2s" },
-  { key: "audit", Icon: ScrollText, tone: "bg-ink-950", place: "bottom-0 left-8 rotate-[-2deg]", delay: "-4s" },
+// Public landing page after dribbble.com/shots/26991020 (DECISIONS D-027): the same sections and
+// proportions, with this product's own words, modules and sample figures.
+
+const MODULES = [
+  { key: "pos", Icon: ShoppingCart },
+  { key: "credit", Icon: FileText },
+  { key: "payments", Icon: Banknote },
+  { key: "customers", Icon: Users },
+  { key: "cash", Icon: Wallet },
+  { key: "reports", Icon: ChartNoAxesColumn },
 ] as const;
+
+const sectionLight = "bg-[#16151a] lg:bg-[radial-gradient(70%_190px_at_50%_0,#33313f,transparent),linear-gradient(#201f26,#1a191e_45%,#141318_75%,#111015)]";
 
 export default async function Home() {
   const [t, session] = await Promise.all([getTranslations("home"), getSession()]);
   return (
     <>
-      <TopBar />
-      <main>
-        <section className="relative overflow-hidden rounded-b-3xl bg-ink-950 px-5 pb-14 pt-10 text-white sm:px-10 sm:pb-20 sm:pt-16">
-          <div aria-hidden className="pointer-events-none absolute -right-32 top-1/4 size-[520px] rounded-full bg-brand-500/20 blur-3xl" />
-          <div className="relative grid items-center gap-12 lg:grid-cols-[1.15fr_1fr]">
-            <Reveal blur className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-white/80 ring-1 ring-white/10">
-                <span aria-hidden className="size-1.5 rounded-full bg-brand-400" />
-                {t("kicker")}
-              </span>
-              <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-6xl">{t("title")}</h1>
-              <p className="mt-5 max-w-xl text-lg text-white/65 text-pretty">{t("lead")}</p>
-              <Link
-                href={session ? "/app" : "/sign-up"}
-                className="group pressable mt-8 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 font-bold shadow-lg shadow-brand-600/30 hover:bg-brand-700"
-              >
+      <div className="relative overflow-hidden bg-[radial-gradient(80%_230px_at_50%_0,#554f6d,#3a364c_38%,transparent),linear-gradient(#25232e,#17161b_230px,#151419_60%)] lg:bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#16151a_300px,#141318_900px,#030304_1175px)]">
+        <DottedMap />
+        <TopBar />
+        <main>
+          <section className="relative px-4 text-center">
+            <Reveal blur className="relative z-10 pt-3 lg:pt-[49px]">
+              <p className="lit-pill mx-auto flex w-fit items-center gap-2.5 px-4 py-1.5 text-xs text-soft">
+                {t("kicker.a")}
+                <span aria-hidden className="h-3 w-px bg-white/50" />
+                {t("kicker.b")}
+              </p>
+              <h1 className="mx-auto mt-3 max-w-[10.5em] text-[32px] leading-[1] font-medium text-balance [letter-spacing:-0.04em] sm:text-5xl lg:mt-[5px] lg:text-[72px] lg:leading-[70px]">
+                {t("title")}
+              </h1>
+              <p className="mx-auto mt-4 max-w-[720px] text-[15px] leading-[1.45] font-light text-soft text-pretty lg:mt-[15px] lg:text-lg lg:leading-[27px]">{t("lead")}</p>
+              <Link href={session ? "/app" : "/sign-up"} className="btn-violet mt-6 h-11 px-5 text-base lg:mt-[31px] lg:text-lg">
                 {session ? t("ctaSignedIn") : t("cta")}
-                <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:rotate-45" />
+                <ArrowUpRight aria-hidden className="size-4.5" />
               </Link>
             </Reveal>
-            {/* Decorative: the same three features, floating; the real ones are below. */}
-            <div aria-hidden className="relative hidden h-[380px] lg:block">
-              {FEATURES.map(({ key, Icon, tone, place, delay }, i) => (
-                <Reveal key={key} delay={0.2 + i * 0.12} className={`absolute w-72 ${place}`}>
-                  <div className="animate-float rounded-2xl bg-white p-5 text-ink-950 shadow-2xl shadow-black/40" style={{ animationDelay: delay }}>
-                    <span className={`grid size-10 place-items-center rounded-full text-white ${tone}`}>
-                      <Icon className="size-5" />
-                    </span>
-                    <p className="mt-4 font-bold">{t(`features.${key}`)}</p>
-                    <p className="mt-1 line-clamp-2 text-sm text-slate-500">{t(`points.${key}`)}</p>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        <section aria-labelledby="features" className="mt-10 px-1">
-          <h2 id="features" className="text-2xl font-bold tracking-tight">
-            {t("featuresTitle")}
+            <div aria-hidden className="absolute inset-x-0 top-[160px] bottom-[250px] overflow-hidden sm:bottom-[462px] lg:top-[233px] lg:bottom-[560px]">
+              <span className="arc -bottom-[214px] size-[370px] bg-[radial-gradient(circle_at_50%_0,#201a32,#1b1628_35%,#17131f_60%)] lg:top-0 lg:bottom-auto lg:size-[876px]" />
+              <span className="arc -bottom-[114px] size-[220px] bg-[radial-gradient(circle_at_50%_0,#251d3c,#1e182e_55%,#191524)] lg:top-[76px] lg:bottom-auto lg:size-[520px]" />
+            </div>
+
+            <div aria-hidden className="relative mx-auto mt-[42px] max-w-[1280px] lg:mt-[21px] lg:px-10 lg:pt-10 lg:[mask-image:linear-gradient(#000_74%,transparent)]">
+              <div className="frame-light relative">
+                <div className="relative h-[286px] w-[calc(100%+4rem)] overflow-hidden rounded-[14px] border border-[#3a373f] bg-panel sm:h-[498px] lg:h-[660px] lg:w-full">
+                  <div className="w-[1200px] origin-top-left scale-[.345] sm:scale-60 lg:w-full lg:min-w-[1080px] lg:scale-100">
+                    <DashboardMock />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <Flare className="bottom-[243px] origin-[50%_61%] scale-66 sm:bottom-[455px] lg:bottom-[617px] lg:scale-100" />
+          </section>
+
+          <section aria-labelledby="modules" className="px-4 pt-12 pb-14 text-center lg:pt-[140px] lg:pb-[120px]">
+            <h2 id="modules" className="text-[17px] font-light text-soft lg:text-[32px]">
+              {t("modules.title")}
+            </h2>
+            <ul className="mx-auto mt-8 grid max-w-[1346px] grid-cols-2 gap-y-6 sm:grid-cols-3 lg:mt-[84px] lg:flex lg:justify-between">
+              {MODULES.map(({ key, Icon }, i) => (
+                <li
+                  key={key}
+                  className="relative flex flex-1 items-center justify-center gap-2 text-lg font-medium text-[#b4b3b8] before:absolute before:left-0 before:h-7 before:w-px before:bg-[linear-gradient(transparent,#77757d,transparent)] odd:before:hidden sm:odd:before:block sm:[&:nth-child(3n+1)]:before:hidden lg:text-xl lg:first:before:hidden! lg:[&:nth-child(4)]:before:block! lg:[&:is(:first-child,:last-child)]:text-[#75737b]"
+                >
+                  <Icon aria-hidden className="size-5" strokeWidth={2.5} />
+                  {t(`modules.${key}`)}
+                  {i === 0 && <span className="sr-only">,</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </main>
+      </div>
+
+      <section id="features" aria-labelledby="features-title" className={`px-4 py-14 lg:py-24 ${sectionLight}`}>
+        <div className="mx-auto max-w-[1200px]">
+          <h2 id="features-title" className="mx-auto max-w-[14em] text-center text-2xl leading-[1.05] font-light text-balance lg:text-[56px]">
+            {t("features.title")}
           </h2>
-          <Stagger className="mt-5 grid gap-4 md:grid-cols-3" delay={0.3}>
-            {FEATURES.map(({ key, Icon, tone }) => (
-              <StaggerItem key={key}>
-                <Card className="h-full transition-[box-shadow,translate] duration-300 ease-(--ease-out) hover:-translate-y-1 hover:shadow-lift">
-                  <span className={`grid size-11 place-items-center rounded-full text-white ${tone}`}>
-                    <Icon aria-hidden className="size-5" />
+          <p className="mx-auto mt-4 max-w-xl text-center text-[15px] font-light text-soft text-balance lg:mt-6 lg:text-xl">{t("features.lead")}</p>
+          <div className="mt-8 grid gap-4 lg:mt-16 lg:grid-cols-[479fr_210fr_479fr]">
+            <Bento title={t("features.dashboard.title")} text={t("features.dashboard.text")} wide className="lg:col-span-2 lg:h-[400px]" glow="-top-8 -right-34 h-[370px] w-[340px] opacity-75">
+              <div className="mt-14 -mb-5 lg:mx-auto lg:mt-auto lg:-mb-6 lg:w-[86%]">
+                <WeekChart bare className="h-[216px]" />
+              </div>
+            </Bento>
+            <Bento title={t("features.interface.title")} text={t("features.interface.text")} className="h-[400px]" glow="top-32 -right-4 size-[350px] opacity-80">
+              <div className="relative mx-auto mt-6 h-[230px] w-full max-w-[420px]">
+                <div className="card absolute top-0 left-0 h-[214px] w-[266px] p-4">
+                  <TilesCard />
+                </div>
+                <AgreementCard className="absolute! top-[80px] right-0 h-[150px] w-[274px] shadow-2xl shadow-black/60" />
+              </div>
+            </Bento>
+            <Bento title={t("features.schedule.title")} text={t("features.schedule.text")} below titleClass="bg-[linear-gradient(#77757d_15%,#fff_85%)] bg-clip-text text-transparent" className="lg:h-[400px]">
+              <DebtCard className="mx-auto mb-7 h-[214px] w-full max-w-[416px] [mask-image:linear-gradient(#000_70%,transparent)]" />
+            </Bento>
+            <Bento title={t("features.audit.title")} text={t("features.audit.text")} below wide className="lg:col-span-2 lg:h-[400px]" glow="-top-9 left-1/2 size-[370px] -translate-x-1/2">
+              <AuditPicture />
+            </Bento>
+          </div>
+        </div>
+      </section>
+
+      <section id="benefits" aria-labelledby="benefits-title" className={`px-4 py-14 lg:py-24 ${sectionLight}`}>
+        <div className="mx-auto max-w-[1200px]">
+          <h2 id="benefits-title" className="mx-auto max-w-[16em] text-center text-2xl leading-[1.05] font-light text-balance lg:text-[56px]">
+            {t("benefits.title")}
+          </h2>
+          <div className="mt-8 grid gap-4 lg:mt-16 lg:grid-cols-6">
+            <Bento title={t("benefits.isolation.title")} text={t("benefits.isolation.text")} below className="lg:col-span-3 lg:h-[458px]" glow="-top-3 left-1/2 size-[390px] -translate-x-1/2 opacity-70">
+              <span className="relative mx-auto my-6 grid size-[230px] place-items-center rounded-full bg-[#2c2645]/40">
+                <span className="grid size-[176px] place-items-center rounded-full border border-white/[0.06] bg-[#2f2949]/60">
+                  <span className="relative grid size-[116px] place-items-center rounded-full border border-white/10 bg-[linear-gradient(#2a2733,#1a1920)] text-[#a9a7b1]">
+                    <CircuitBoard className="size-16" strokeWidth={1.25} />
+                    <ShieldCheck className="absolute right-5 bottom-6 size-10 fill-[#a9a7b1] text-[#23212a]" strokeWidth={1.75} />
                   </span>
-                  <h3 className="mt-5 text-lg font-bold">{t(`features.${key}`)}</h3>
-                  <p className="mt-1.5 text-slate-600 text-pretty">{t(`points.${key}`)}</p>
-                </Card>
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </section>
-      </main>
+                </span>
+              </span>
+            </Bento>
+            <Bento title={t("benefits.goods.title")} text={t("benefits.goods.text")} className="h-[458px] lg:col-span-3" glow="top-[108px] left-1/2 size-[380px] -translate-x-1/2 opacity-65">
+              <OrbitPicture />
+            </Bento>
+            <Bento title={t("benefits.portal.title")} text={t("benefits.portal.text")} below className="h-[520px] lg:col-span-2 lg:h-[562px]" glow="-inset-x-28 -top-10 bottom-0 opacity-40">
+              <div className="relative mt-14 mb-auto flex flex-col items-center">
+                <AgreementCard className="z-10 h-[148px] w-full max-w-[276px] shadow-[0_18px_0_-12px_#15131c,0_32px_0_-20px_#17142180]" />
+                <span className="absolute top-[108px] size-[302px] overflow-hidden rounded-full bg-[linear-gradient(#2b2250,#1c1928_60%)] shadow-[inset_9px_-2px_12px_-4px_rgb(255_255_255/0.4),inset_-9px_-2px_12px_-4px_rgb(255_255_255/0.4)] [mask-image:linear-gradient(#000_45%,transparent_82%)]">
+                  <span className="absolute inset-x-14 top-8 h-36 bg-[radial-gradient(circle,rgb(255_255_255/0.13)_1.3px,transparent_1.6px)] bg-size-[5.6px_5.6px] [mask-image:radial-gradient(closest-side,#000_40%,transparent)]" />
+                </span>
+              </div>
+            </Bento>
+            <Bento title={t("benefits.terms.title")} text={t("benefits.terms.text")} className="h-[520px] lg:col-span-2 lg:h-[562px]" glow="-inset-x-20 top-10 bottom-0 opacity-45">
+              <TermsPicture />
+            </Bento>
+            <Bento title={t("benefits.reports.title")} text={t("benefits.reports.text")} below className="h-[520px] lg:col-span-2 lg:h-[562px]" glow="-inset-x-10 -top-40 h-80 opacity-25">
+              <LinePicture />
+            </Bento>
+          </div>
+        </div>
+      </section>
     </>
+  );
+}
+
+// A picture card: the title above the picture or below it. The picture is decorative.
+function Bento({
+  title,
+  text,
+  below = false,
+  wide = false,
+  glow,
+  titleClass = "",
+  className = "",
+  children,
+}: {
+  title: string;
+  text: string;
+  below?: boolean;
+  wide?: boolean;
+  glow?: string;
+  titleClass?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <article className={`card relative flex flex-col overflow-hidden p-5 lg:p-6 ${below ? "justify-end" : ""} ${className}`}>
+      {glow && <span aria-hidden className={`glow ${glow}`} />}
+      <div className={`relative ${below ? "order-last" : ""}`}>
+        <h3 className={`pb-1 text-[22px] leading-tight font-light lg:text-[29px] ${titleClass}`}>{title}</h3>
+        <p className={`mt-2 max-w-[410px] text-[15px] leading-snug font-light text-[#c6c5cb] text-pretty lg:text-lg lg:leading-[27px] ${wide ? "lg:max-w-none" : ""}`}>{text}</p>
+      </div>
+      <div aria-hidden className="relative flex flex-1 flex-col">
+        {children}
+      </div>
+    </article>
+  );
+}
+
+function AuditPicture() {
+  const nodes = [
+    { Icon: Banknote, place: "top-[18px] left-[12%]" },
+    { Icon: FileText, place: "top-[18px] right-[12%]" },
+    { Icon: ShoppingCart, place: "bottom-[18px] left-[12%]" },
+    { Icon: Wallet, place: "right-[12%] bottom-[18px]" },
+  ];
+  return (
+    <div className="relative mb-4 h-[250px]">
+      <svg viewBox="0 0 660 250" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="url(#wire)">
+        <defs>
+          <linearGradient id="wire" gradientUnits="userSpaceOnUse" x1="130" x2="530">
+            <stop stopColor="#fff" stopOpacity="0" />
+            <stop offset=".3" stopColor="#fff" stopOpacity=".35" />
+            <stop offset=".5" stopColor="#fff" stopOpacity=".15" />
+            <stop offset=".7" stopColor="#fff" stopOpacity=".35" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path vectorEffect="non-scaling-stroke" d="M130 42H240Q254 42 262 53L300 100M530 42H420Q406 42 398 53L360 100M130 208H240Q254 208 262 197L300 150M530 208H420Q406 208 398 197L360 150" />
+      </svg>
+      {nodes.map(({ Icon, place }) => (
+        <Disc key={place} className={`absolute size-12 ${place}`}>
+          <Icon className="size-5" />
+        </Disc>
+      ))}
+      <span className="absolute top-1/2 left-1/2 grid size-[92px] -translate-1/2 place-items-center rounded-full border border-white/[0.06] bg-white/[0.03]">
+        <Disc className="size-[70px]">
+          <ShieldCheck className="size-8 fill-[#c9c7d1] text-[#2b2833]" />
+        </Disc>
+      </span>
+    </div>
+  );
+}
+
+function OrbitPicture() {
+  const items = [
+    { Icon: Smartphone, at: "top-0 left-[70%]" },
+    { Icon: Laptop, at: "top-[9%] left-[26%]" },
+    { Icon: Headphones, at: "top-[39%] left-[79%]" },
+    { Icon: Watch, at: "top-[40%] -left-[8%]" },
+    { Icon: Tv, at: "top-[71%] left-[20%]" },
+    { Icon: Camera, at: "top-[82%] left-[72%]" },
+  ];
+  return (
+    <div className="relative mx-auto mt-5 size-[290px] shrink-0">
+      <span className="absolute inset-0 rounded-full bg-[#2c2645]/35" />
+      <span className="absolute inset-[42px] rounded-full border border-white/[0.06] bg-[#2f2949]/50" />
+      <span className="absolute inset-[76px] grid place-items-center rounded-full border border-white/10 bg-[linear-gradient(#2a2733,#1a1920)]">
+        <svg viewBox="0 0 24 24" className="size-14 fill-[#a9a7b1]">
+          <path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0Z" />
+        </svg>
+      </span>
+      {items.map(({ Icon, at }) => (
+        <Disc key={at} className={`absolute size-[42px] ${at}`}>
+          <Icon className="size-4.5" />
+        </Disc>
+      ))}
+    </div>
+  );
+}
+
+async function TermsPicture() {
+  const t = await getTranslations("home.mock");
+  const plate = (label: string, value: string, className: string) => (
+    <span className={`absolute flex items-center gap-3 rounded-lg border border-white/[0.06] bg-[linear-gradient(#121116,#1b1a20)] py-2.5 pr-3 pl-4 shadow-[0_12px_0_-7px_#16151b,0_22px_0_-14px_#13111a] -rotate-9 -skew-x-1 ${className}`}>
+      <span className="text-[13px] text-[#77757d]">{label}</span>
+      <span className="rounded-md border border-white/[0.06] bg-[linear-gradient(#26252b,#1f1e24)] px-3 py-3 text-[21px] leading-none font-light">{value}</span>
+    </span>
+  );
+  return (
+    <div className="relative mx-auto mt-10 h-[330px] w-full max-w-[292px]">
+      {plate(t("cash"), "4 250 000", "top-14 left-0")}
+      <span className="absolute top-[110px] right-0 h-28 w-36 bg-[radial-gradient(circle,rgb(255_255_255/0.11)_1.4px,transparent_1.7px)] bg-size-[5.6px_5.6px] [mask-image:radial-gradient(closest-side,#000_30%,transparent)]" />
+      <svg viewBox="0 0 24 24" className="absolute top-[136px] left-[46%] size-13 -translate-x-1/2 -rotate-9" fill="none" stroke="#474256" strokeWidth="3" strokeLinejoin="round">
+        <path d="M4.5 18V8a3.75 3.75 0 0 1 7.5 0v8a3.75 3.75 0 0 0 7.5 0V6" />
+        <path fill="#474256" strokeWidth="1" d="M1 17.5h7L4.500 22.500zM16 6.500h7L19.500 1.500z" />
+      </svg>
+      {plate(t("credit"), "4 890 000", "top-[206px] right-0")}
+    </div>
+  );
+}
+
+function LinePicture() {
+  const line = "M4 107.6Q16.1 106.8 22.1 104.1Q28.1 101.5 34.2 97Q40.2 92.6 45.2 87.7Q50.2 82.8 52.9 82.4Q55.5 82 61.9 76.5Q68.3 71 71.1 70.8Q74 70.6 76 69.4Q78 68.2 81.8 68.8Q85.6 69.4 87.4 68.4Q89.2 67.4 92.9 67.4Q96.5 67.4 103.7 65.3Q110.9 63.3 113.8 63.9Q116.6 64.5 121.6 62.3Q126.6 60.1 131.7 56.6Q136.7 53.2 143.7 47.5Q150.8 41.8 154.8 41.4Q158.8 41 163.8 40.8Q168.8 40.6 173.9 38.1Q178.9 35.7 183.9 30.8Q188.9 25.9 195 23.9Q201 21.9 205 22.7Q209.1 23.5 215.7 27.6Q222.3 31.6 224.7 31.8Q227.1 32 229.8 33.2Q232.4 34.5 234.8 33.5Q237.2 32.4 245.2 27.4Q253.3 22.3 258.3 22.3Q263.3 22.3 267.4 22.5Q271.4 22.7 275.4 21.3Q279.4 19.8 283 17.4Q286.6 15 288.9 15.4Q291.1 15.8 293.1 14Q295.1 12.1 298.3 11.9Q301.5 11.7 305.5 9.9Q309.6 8.1 312.8 6L316 4";
+  return (
+    <div className="relative -mx-1 mb-6 flex-1 lg:mt-12">
+      <svg viewBox="-2 -8 332 320" preserveAspectRatio="none" className="absolute inset-0 size-full">
+        <defs>
+          <radialGradient id="area" cx=".78" cy=".62" r=".62">
+            <stop stopColor="#42335f" />
+            <stop offset=".55" stopColor="#332c4a" stopOpacity=".9" />
+            <stop offset="1" stopColor="#28252f" stopOpacity=".15" />
+          </radialGradient>
+        </defs>
+        <path d={`${line}V308H4Z`} fill="url(#area)" />
+        <path d="M58 72V308M112 52V308M166 24V308M220 34V308M274 12V308" stroke="#fff" strokeOpacity=".06" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="#6a45cf" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="absolute top-[1.8%] right-[2.4%] size-3.5 rounded-full border-2 border-[#6d40d2] bg-[#40297b]" />
+    </div>
   );
 }

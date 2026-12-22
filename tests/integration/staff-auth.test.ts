@@ -36,8 +36,7 @@ let membershipId: string;
 beforeAll(async () => {
   const t = await createTenant();
   const owner = await actor(t.userId, t.slug);
-  const [{ id: seller }] = await adminQuery<{ id: string }>("select id from roles where tenant_id = $1 and key = 'seller'", [t.tenantId]);
-  ({ userId, membershipId } = await createStaff(owner, { name: "Synthetic Seller", phone: "998901112233", password: PASSWORD, roleIds: [seller], branchIds: [] }));
+  ({ userId, membershipId } = await createStaff(owner, { name: "Synthetic Seller", phone: "998901112233", password: PASSWORD, branchIds: [] }));
   username = `${t.slug}.998901112233`;
 });
 

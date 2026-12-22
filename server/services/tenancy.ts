@@ -1,18 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import {
-  auditLogs,
-  branches,
-  membershipBranches,
-  membershipRoles,
-  memberships,
-  rolePermissions,
-  roles,
-  tenantSlugs,
-  tenants,
-  user,
-} from "@/db/schema";
-import { permissionsFor, SYSTEM_ROLE_KEYS } from "@/server/authz/permissions";
+import { auditLogs, branches, membershipBranches, memberships, tenantSlugs, tenants, user } from "@/db/schema";
+import { SELLER } from "@/server/authz/permissions";
 import { db, pgError, withContext } from "@/server/db";
 
 export class SlugTakenError extends Error {
@@ -33,7 +22,7 @@ export async function isSlugTaken(slug: string) {
   return rows.length > 0;
 }
 
-// PRD A-2: tenant, slug, first branch, system roles and the owner membership, all or nothing.
+// PRD A-2: tenant, slug, first branch and the creator's membership, all or nothing.
 export async function createTenantForOwner(input: {
   userId: string;
   storeName: string;
@@ -48,16 +37,7 @@ export async function createTenantForOwner(input: {
       await tx.insert(tenants).values({ id: tenantId, name: input.storeName });
       await tx.insert(tenantSlugs).values({ slug: input.slug, tenantId });
       await tx.insert(branches).values({ tenantId, name: input.branchName });
-      const roleRows = await tx
-        .insert(roles)
-        .values(SYSTEM_ROLE_KEYS.map((key) => ({ tenantId, key, name: key, isSystem: true })))
-        .returning({ id: roles.id, key: roles.key });
-      const [membership] = await tx
-        .insert(memberships)
-        .values({ tenantId, userId: input.userId })
-        .returning({ id: memberships.id });
-      const ownerRole = roleRows.find((r) => r.key === "owner")!;
-      await tx.insert(membershipRoles).values({ tenantId, membershipId: membership.id, roleId: ownerRole.id });
+      await tx.insert(memberships).values({ tenantId, userId: input.userId });
       await tx.insert(auditLogs).values({
         tenantId,
         actorUserId: input.userId,
@@ -116,28 +96,16 @@ export async function getMembership(userId: string, slug: string) {
       .select({ id: tenants.id, name: tenants.name, status: tenants.status })
       .from(tenants)
       .where(eq(tenants.id, entry.tenantId));
-    const roleRows = await tx
-      .select({ key: roles.key })
-      .from(membershipRoles)
-      .innerJoin(roles, eq(roles.id, membershipRoles.roleId))
-      .where(eq(membershipRoles.membershipId, membership.id));
-    const customRows = await tx
-      .select({ permission: rolePermissions.permission })
-      .from(membershipRoles)
-      .innerJoin(rolePermissions, eq(rolePermissions.roleId, membershipRoles.roleId))
-      .where(eq(membershipRoles.membershipId, membership.id));
     const branchRows = await tx
       .select({ branchId: membershipBranches.branchId })
       .from(membershipBranches)
       .where(eq(membershipBranches.membershipId, membership.id));
-    const roleKeys = roleRows.map((r) => r.key);
     return {
       tenant: { ...tenant, slug },
       userId,
       membershipId: membership.id,
       mustChangePassword: membership.mustChangePassword,
-      roles: roleKeys,
-      permissions: permissionsFor(roleKeys, customRows.map((r) => r.permission)),
+      permissions: SELLER,
       branchIds: branchRows.map((r) => r.branchId),
     };
   });

@@ -50,28 +50,28 @@ export default async function PortalPage({ params }: { params: Promise<{ slug: s
               </Badge>
             }
           />
-          <dl className="mb-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-muted px-4 py-3">
-              <dt className="text-xs text-slate-500">{a("total")}</dt>
-              <dd className="font-bold">
+          <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-inset px-4 py-3">
+              <dt className="text-xs text-dim">{a("total")}</dt>
+              <dd className="font-medium">
                 <Uzs value={x.total} />
               </dd>
             </div>
-            <div className="rounded-xl bg-muted px-4 py-3">
-              <dt className="text-xs text-slate-500">{a("paid")}</dt>
-              <dd className="font-bold">
+            <div className="rounded-xl bg-inset px-4 py-3">
+              <dt className="text-xs text-dim">{a("paid")}</dt>
+              <dd className="font-medium">
                 <Uzs value={x.paid} />
               </dd>
             </div>
-            <div className="rounded-xl bg-muted px-4 py-3">
-              <dt className="text-xs text-slate-500">{a("remaining")}</dt>
-              <dd className={`font-bold ${x.overdue > 0n ? "text-rose-600" : ""}`}>
+            <div className="rounded-xl bg-inset px-4 py-3">
+              <dt className="text-xs text-dim">{a("remaining")}</dt>
+              <dd className={`font-medium ${x.overdue > 0n ? "text-down" : ""}`}>
                 <Uzs value={x.total - x.paid} />
               </dd>
             </div>
           </dl>
-          <h3 className="mb-2 text-sm font-bold">{a("schedule")}</h3>
-          <ul className="divide-y divide-slate-100 text-sm">
+          <h3 className="mb-2 text-sm font-medium">{a("schedule")}</h3>
+          <ul className="divide-y divide-line text-sm">
             {x.schedule.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="tabular-nums">
@@ -86,10 +86,10 @@ export default async function PortalPage({ params }: { params: Promise<{ slug: s
           </ul>
           {x.payments.length > 0 && (
             <>
-              <h3 className="mt-4 mb-2 text-sm font-bold">{a("payments")}</h3>
-              <ul className="divide-y divide-slate-100 text-sm">
+              <h3 className="mt-4 mb-2 text-sm font-medium">{a("payments")}</h3>
+              <ul className="divide-y divide-line text-sm">
                 {x.payments.map((p) => (
-                  <li key={p.number} className={`flex justify-between gap-3 py-2 ${p.reversed ? "text-slate-400 line-through" : ""}`}>
+                  <li key={p.number} className={`flex justify-between gap-3 py-2 ${p.reversed ? "text-faint line-through" : ""}`}>
                     <span>
                       №{p.number} · {formatDateTime(p.receivedAt)}
                     </span>
@@ -101,7 +101,7 @@ export default async function PortalPage({ params }: { params: Promise<{ slug: s
           )}
         </Card>
       ))}
-      <p className="text-center text-xs text-slate-500">{t("footer")}</p>
+      <p className="text-center text-xs text-dim">{t("footer")}</p>
     </PublicShell>
   );
 }

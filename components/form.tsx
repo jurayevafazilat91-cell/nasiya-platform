@@ -28,12 +28,12 @@ export function Form({ action, children, className = "space-y-4" }: { action: Ac
       <FormContext value={{ state, pending }}>
         <AnimatePresence initial={false}>
           {state.error && (
-            <motion.p key={`e-${state.error}`} role="alert" {...message} className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+            <motion.p key={`e-${state.error}`} role="alert" {...message} className="rounded-xl bg-down/10 px-4 py-3 text-sm font-medium text-down">
               {t(`errors.${state.error}`)}
             </motion.p>
           )}
           {state.notice && (
-            <motion.p key={`n-${state.notice}`} role="status" {...message} className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+            <motion.p key={`n-${state.notice}`} role="status" {...message} className="rounded-xl bg-up/10 px-4 py-3 text-sm font-medium text-up">
               {t(state.notice)}
             </motion.p>
           )}
@@ -44,8 +44,7 @@ export function Form({ action, children, className = "space-y-4" }: { action: Ac
   );
 }
 
-const inputClass =
-  "block w-full rounded-xl border border-transparent bg-muted px-4 py-3 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-100 aria-invalid:border-rose-400 aria-invalid:bg-rose-50/50";
+const inputClass = "field text-base";
 
 // Label, control and its error or hint, for the controls below.
 function useField(name: string, defaultValue?: string) {
@@ -60,17 +59,17 @@ function Shell({ id, label, error, hint, children }: { id: string; label: string
   const t = useTranslations("errors");
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-slate-700">
+      <label htmlFor={id} className="block text-sm font-medium text-soft">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
+        <p id={`${id}-error`} className="text-sm font-medium text-down">
           {t(error)}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-xs text-slate-500">
+          <p id={`${id}-hint`} className="text-xs text-dim">
             {hint}
           </p>
         )
@@ -108,7 +107,7 @@ export function Toggle({ name, label, defaultChecked = false }: { name: string; 
   const { state } = use(FormContext);
   const checked = state.values ? state.values[name] === "on" : defaultChecked;
   return (
-    <label key={String(checked)} className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-slate-700">
+    <label key={String(checked)} className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-soft">
       <input type="checkbox" name={name} defaultChecked={checked} className="checkbox" />
       {label}
     </label>
@@ -140,7 +139,7 @@ export function Field({
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-slate-700">
+      <label htmlFor={id} className="block text-sm font-medium text-soft">
         {label}
       </label>
       <input
@@ -156,12 +155,12 @@ export function Field({
         className={inputClass}
       />
       {error ? (
-        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
+        <p id={`${id}-error`} className="text-sm font-medium text-down">
           {t(error)}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-xs text-slate-500">
+          <p id={`${id}-hint`} className="text-xs text-dim">
             {hint}
           </p>
         )
@@ -170,7 +169,7 @@ export function Field({
   );
 }
 
-// A group of checkboxes sharing one name (roles, branches, permissions). After a failed submit
+// A group of checkboxes sharing one name (branches, lines to return). After a failed submit
 // the ticked boxes come back from the action's values; otherwise `defaults` apply.
 export function Checkboxes({
   name,
@@ -192,22 +191,22 @@ export function Checkboxes({
   const id = `${useId()}-${name}`;
   return (
     <fieldset key={selected.join()} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} className="space-y-2">
-      <legend className="mb-1 text-sm font-semibold text-slate-700">{legend}</legend>
+      <legend className="mb-1 text-sm font-medium text-soft">{legend}</legend>
       <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
         {options.map((o) => (
-          <label key={o.value} className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 text-sm transition-colors hover:text-ink-950">
+          <label key={o.value} className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 text-sm transition-colors hover:text-white">
             <input type="checkbox" name={name} value={o.value} defaultChecked={selected.includes(o.value)} className="checkbox" />
             {o.label}
           </label>
         ))}
       </div>
       {error ? (
-        <p id={`${id}-error`} className="text-sm font-semibold text-rose-600">
+        <p id={`${id}-error`} className="text-sm font-medium text-down">
           {t(error)}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-xs text-slate-500">
+          <p id={`${id}-hint`} className="text-xs text-dim">
             {hint}
           </p>
         )
@@ -223,11 +222,7 @@ export function Submit({ children, compact = false }: { children: ReactNode; com
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className={`group pressable inline-flex items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:cursor-wait disabled:opacity-60 ${
-        compact
-          ? "border border-slate-200 bg-white px-4 py-2 text-ink-950 hover:border-slate-300 hover:bg-muted"
-          : "w-full bg-ink-950 px-5 py-3.5 text-white hover:bg-ink-800"
-      }`}
+      className={`group disabled:cursor-wait ${compact ? "btn" : "btn-violet w-full py-3"}`}
     >
       {children}
       {pending ? (

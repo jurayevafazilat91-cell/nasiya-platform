@@ -36,21 +36,21 @@ export default async function PlanPage({ params }: { params: Promise<{ slug: str
             return (
               <li key={k}>
                 <div className="flex justify-between text-sm">
-                  <span className="font-semibold">{t(`kinds.${k}`)}</span>
+                  <span className="font-medium">{t(`kinds.${k}`)}</span>
                   <span className="tabular-nums">{limit === null ? t("unlimited", { used }) : t("usage", { used, limit })}</span>
                 </div>
                 {limit !== null && (
-                  <div role="progressbar" aria-label={t(`kinds.${k}`)} aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit} className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-                    <div className={`h-full rounded-full ${share >= 100 ? "bg-rose-500" : share >= 80 ? "bg-amber-500" : "bg-brand-500"}`} style={{ width: `${share}%` }} />
+                  <div role="progressbar" aria-label={t(`kinds.${k}`)} aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit} className="mt-1.5 h-2 overflow-hidden rounded-full bg-inset">
+                    <div className={`h-full rounded-full ${share >= 100 ? "bg-down" : share >= 80 ? "bg-warn" : "bg-brand-500"}`} style={{ width: `${share}%` }} />
                   </div>
                 )}
               </li>
             );
           })}
         </ul>
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-dim">
           {t("change")}{" "}
-          <Link href="/pricing" className="font-semibold text-brand-700 hover:underline">
+          <Link href="/pricing" className="font-medium text-brand-300 hover:underline">
             {t("pricing")}
           </Link>
         </p>

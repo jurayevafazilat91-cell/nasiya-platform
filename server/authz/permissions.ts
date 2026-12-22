@@ -1,19 +1,15 @@
-// Permission codes and the system roles from docs/PRD.md section 1. System roles take their
-// permissions from this file; custom roles store theirs in role_permissions.
+// Permission codes from docs/PRD.md section 1. There is one role, the seller, and it holds every
+// permission (D-027); the codes stay so each action still names what it needs.
 export const PERMISSIONS = [
   "store.settings",
   "billing.manage",
   "staff.manage",
   "product.manage",
   "cost.view",
-  "inventory.receive",
-  "inventory.adjust",
-  "inventory.transfer",
   "customer.create",
   "customer.edit",
   "customer.merge",
   "sale.create",
-  "sale.discount",
   "sale.cancel",
   "sale.return",
   "agreement.create",
@@ -24,7 +20,7 @@ export const PERMISSIONS = [
   "refund.issue",
   "cash_session.open",
   "cash_session.close",
-  "report.view", // cash reports (collections, cash sessions); the cashier's "cash only" in PRD §1
+  "report.view", // cash reports (collections, cash sessions)
   "report.full", // every report and the store dashboard
   "export.data",
   "audit.view",
@@ -32,36 +28,7 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const OWNER_ONLY: readonly Permission[] = ["store.settings", "billing.manage", "export.data", "audit.view"];
-
-// Row conditions in the matrix (manager: own branches, not owners; cashier: cash reports only)
-// are enforced where those features are built, not here.
-export const SYSTEM_ROLES = {
-  owner: PERMISSIONS,
-  manager: PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)),
-  seller: ["customer.create", "customer.edit", "sale.create", "agreement.create", "agreement.confirm"],
-  cashier: ["customer.create", "customer.edit", "payment.record", "cash_session.open", "cash_session.close", "report.view"],
-  warehouse: ["inventory.receive", "inventory.adjust", "inventory.transfer"],
-} as const satisfies Record<string, readonly Permission[]>;
-
-export type SystemRole = keyof typeof SYSTEM_ROLES;
-export const SYSTEM_ROLE_KEYS = Object.keys(SYSTEM_ROLES) as SystemRole[];
-
-export function isSystemRole(key: string): key is SystemRole {
-  return Object.hasOwn(SYSTEM_ROLES, key);
-}
-
-export function isPermission(value: string): value is Permission {
-  return (PERMISSIONS as readonly string[]).includes(value);
-}
-
-// System roles by key, plus the role_permissions rows of the member's custom roles.
-export function permissionsFor(roleKeys: readonly string[], customPermissions: readonly string[] = []): ReadonlySet<Permission> {
-  return new Set([
-    ...roleKeys.filter(isSystemRole).flatMap((key) => SYSTEM_ROLES[key]),
-    ...customPermissions.filter(isPermission),
-  ]);
-}
+export const SELLER: ReadonlySet<Permission> = new Set(PERMISSIONS);
 
 // What the caller may do: their permissions and branch scope (empty = every branch).
 export type Actor = {
@@ -71,9 +38,6 @@ export type Actor = {
   branchIds: readonly string[];
 };
 
-export const hasAll = (granted: ReadonlySet<Permission>, wanted: Iterable<Permission>) =>
-  [...wanted].every((p) => granted.has(p));
-
 export const canAccessBranch = (actor: Pick<Actor, "branchIds">, branchId: string) =>
   actor.branchIds.length === 0 || actor.branchIds.includes(branchId);
 
@@ -82,22 +46,10 @@ export const canAccessBranch = (actor: Pick<Actor, "branchIds">, branchId: strin
 export const coversScope = (actor: Pick<Actor, "branchIds">, branchIds: readonly string[]) =>
   actor.branchIds.length === 0 || (branchIds.length > 0 && branchIds.every((id) => actor.branchIds.includes(id)));
 
-// PRD section 1, staff.manage: a manager acts only within their own branches and never on owners.
-// Generalised so no custom role can escalate either: the actor may manage a member only if the
-// member's permissions are a subset of the actor's (owners have store.settings, managers do not),
-// and never themself, so a tenant always keeps an owner.
-export function canManageMember(
-  actor: Actor,
-  target: { userId: string; permissions: ReadonlySet<Permission>; branchIds: readonly string[] },
-) {
-  return (
-    actor.permissions.has("staff.manage") &&
-    target.userId !== actor.userId &&
-    hasAll(actor.permissions, target.permissions) &&
-    coversScope(actor, target.branchIds)
-  );
-}
+// Sellers manage each other within their own branches, never themself. The account that opened the
+// store signs in by email and has no staff username: nobody can lock it out of its own store.
+export const canManageMember = (actor: Actor, target: { userId: string; username: string | null; branchIds: readonly string[] }) =>
+  actor.permissions.has("staff.manage") && target.userId !== actor.userId && target.username !== null && coversScope(actor, target.branchIds);
 
-// The same rules for what a member is given: roles and branches the actor could manage afterwards.
-export const canAssign = (actor: Actor, permissions: ReadonlySet<Permission>, branchIds: readonly string[]) =>
-  actor.permissions.has("staff.manage") && hasAll(actor.permissions, permissions) && coversScope(actor, branchIds);
+// The branches a member is given must be ones the actor could manage afterwards.
+export const canAssign = (actor: Actor, branchIds: readonly string[]) => actor.permissions.has("staff.manage") && coversScope(actor, branchIds);

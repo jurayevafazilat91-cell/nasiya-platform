@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
-import { agreements, branches, customers, inventoryUnits, payments, productVariants, products, saleItems, scheduleItems, user } from "@/db/schema";
+import { agreements, branches, customers, payments, productVariants, products, saleItems, scheduleItems, user } from "@/db/schema";
 import { businessDate } from "@/lib/dates";
 import { itemStatus } from "@/lib/installments";
 import { sum } from "@/lib/money";
@@ -102,11 +102,10 @@ export async function getAgreement(actor: Membership, id: string) {
     const today = businessDate();
     const schedule = await scheduleOf(tx, id, today);
     const lines = await tx
-      .select({ name: products.name, variant: productVariants.name, imei: inventoryUnits.imei1, serial: inventoryUnits.serial, qty: saleItems.qty, lineTotal: saleItems.lineTotal })
+      .select({ name: products.name, variant: productVariants.name, serial: saleItems.serial, qty: saleItems.qty, lineTotal: saleItems.lineTotal })
       .from(saleItems)
       .innerJoin(productVariants, eq(productVariants.id, saleItems.variantId))
       .innerJoin(products, eq(products.id, productVariants.productId))
-      .leftJoin(inventoryUnits, eq(inventoryUnits.id, saleItems.unitId))
       .where(eq(saleItems.saleId, a.agreement.saleId));
     const paymentRows = await tx
       .select({

@@ -10,13 +10,13 @@ export default async function SignUpPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-stone-600">{t("lead")}</p>
+        <h1 className="text-2xl font-medium">{t("title")}</h1>
+        <p className="text-dim">{t("lead")}</p>
       </div>
       <SignUpForm />
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-dim">
         {t("haveAccount")}{" "}
-        <Link href="/sign-in" className="text-brand-700 underline">
+        <Link href="/sign-in" className="text-brand-300 underline">
           {nav("signIn")}
         </Link>
       </p>

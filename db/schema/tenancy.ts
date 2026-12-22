@@ -94,56 +94,6 @@ export const memberships = pgTable(
   ],
 );
 
-// System roles (is_system) take their permissions from code (server/authz/permissions.ts);
-// role_permissions holds permissions of custom roles only.
-export const roles = pgTable(
-  "roles",
-  {
-    tenantId: uuid("tenant_id")
-      .notNull()
-      .references(() => tenants.id),
-    id: uuid("id").primaryKey().defaultRandom(),
-    key: text("key").notNull(),
-    name: text("name").notNull(),
-    isSystem: boolean("is_system").notNull().default(false),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    unique("roles_tenant_id_id_key").on(t.tenantId, t.id),
-    unique("roles_tenant_id_key_key").on(t.tenantId, t.key),
-  ],
-);
-
-export const rolePermissions = pgTable(
-  "role_permissions",
-  {
-    tenantId: uuid("tenant_id").notNull(),
-    roleId: uuid("role_id").notNull(),
-    permission: text("permission").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.roleId, t.permission] }),
-    foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [roles.tenantId, roles.id] }).onDelete("cascade"),
-  ],
-);
-
-export const membershipRoles = pgTable(
-  "membership_roles",
-  {
-    tenantId: uuid("tenant_id").notNull(),
-    membershipId: uuid("membership_id").notNull(),
-    roleId: uuid("role_id").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.membershipId, t.roleId] }),
-    foreignKey({
-      columns: [t.tenantId, t.membershipId],
-      foreignColumns: [memberships.tenantId, memberships.id],
-    }).onDelete("cascade"),
-    foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [roles.tenantId, roles.id] }),
-  ],
-);
-
 // No rows for a membership = access to all branches of the tenant.
 export const membershipBranches = pgTable(
   "membership_branches",

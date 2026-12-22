@@ -1,118 +1,226 @@
 @import "tailwindcss";
 
-/* "Integrate" look: navy-black panel, light grey canvas, white cards, one violet accent
-   (docs/superpowers/specs/2026-12-21-integrate-redesign-design.md). */
+/* Dark violet look after dribbble.com/shots/26991020 (DECISIONS D-027). Colours were measured on
+   the shot; text greys are lighter than there where the original fails WCAG AA. */
 @theme {
-  --font-sans: var(--font-mulish), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-red-hat), var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-host), var(--font-red-hat), var(--font-onest), ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink-950: #0b0d17;
-  --color-ink-900: #141827;
-  --color-ink-800: #1e2234;
-  --color-ink-700: #2b3047;
-  --color-canvas: #eef0f3;
-  --color-muted: #f5f6f8;
+  --color-night: #030304;
+  --color-canvas: #111116;
+  --color-panel: #131016;
+  --color-raised: #1f1e25;
+  --color-inset: rgb(255 255 255 / 0.04);
+  --color-line: #2a2930;
 
-  --color-brand-50: #f4f1ff;
-  --color-brand-100: #e9e3ff;
-  --color-brand-200: #d3c8ff;
-  --color-brand-300: #b5a3ff;
-  --color-brand-400: #9a82ff;
-  --color-brand-500: #7c5cfc;
-  --color-brand-600: #6a48f0;
-  --color-brand-700: #5936d6;
-  --color-brand-800: #482bae;
+  --color-soft: #dcdae4;
+  --color-dim: #a5a3ad;
+  --color-faint: #8a8891;
+
+  --color-brand-200: #cfc2f7;
+  --color-brand-300: #b09bf0;
+  --color-brand-400: #846ecc;
+  --color-brand-500: #6d40d2;
+  --color-brand-600: #5633a8;
+  --color-brand-700: #472c89;
+  --color-brand-800: #322653;
+
+  --color-up: #35b88b;
+  --color-warn: #f0a35e;
+  --color-down: #f2696b;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 1px rgb(16 24 40 / 0.02);
-  --shadow-lift: 0 12px 32px -12px rgb(16 24 40 / 0.18);
-
   --animate-shimmer: shimmer 1.4s linear infinite;
-  --animate-stripes: stripes 1.6s linear infinite;
-  --animate-float: float 6s ease-in-out infinite;
 
   @keyframes shimmer {
     to {
       background-position: -200% 0;
     }
   }
-  @keyframes stripes {
-    to {
-      background-position: 28px 0;
-    }
-  }
-  @keyframes float {
-    50% {
-      translate: 0 -10px;
-    }
-  }
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply min-h-dvh bg-canvas font-sans text-ink-950 antialiased;
+  @apply min-h-dvh bg-canvas font-sans text-white antialiased;
 }
 
-/* One visible keyboard focus everywhere (violet reads on both the dark panel and white cards). */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    word-spacing: -0.04em;
+  }
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-brand-400);
+  outline: 2px solid var(--color-brand-300);
   outline-offset: 2px;
 }
 
-/* Black checkbox from the reference's filter card; still a native input. */
+/* ---- Surfaces: every one is a vertical gradient with a border lit from above. */
+
+@utility card {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, #1f1e25, #1b1a21 30%, #141318 72%, #101015) padding-box,
+    linear-gradient(180deg, #3f3e45, #2a292f 35%, #1e1e23) border-box;
+}
+
+@utility card-inner {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, #242328, #1a191f 55%, #131217) padding-box,
+    linear-gradient(180deg, #45444b, #2a292f 45%, #1e1e23) border-box;
+}
+
+@layer components {
+  /* The violet light behind a card's content. Place and size it with utilities. */
+  .glow {
+    position: absolute;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, #3a2d60, #322653 40%, transparent);
+    pointer-events: none;
+  }
+
+  .btn,
+  .btn-violet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #fff;
+    transition:
+      transform 160ms var(--ease-out),
+      filter 150ms ease;
+  }
+  .btn {
+    border-radius: 9px;
+    padding: 0.5rem 0.875rem;
+    background:
+      linear-gradient(180deg, #25242a, #1e1d22 50%, #16151a) padding-box,
+      linear-gradient(180deg, #45444b, #2d2d32 40%, #232228) border-box;
+  }
+  .btn-violet {
+    border-radius: 9999px;
+    padding: 0.625rem 1.125rem;
+    background:
+      radial-gradient(60% 120% at 50% 45%, #6d40d2, #5a37b2 55%, #472c89) padding-box,
+      linear-gradient(180deg, #9d83e6, #5b3bab 45%, #472c89) border-box;
+  }
+  .btn:hover,
+  .btn-violet:hover {
+    filter: brightness(1.2);
+  }
+  .btn:active,
+  .btn-violet:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled,
+  .btn-violet:disabled {
+    opacity: 0.55;
+    filter: none;
+  }
+
+  /* A pill whose top edge catches the light (centre navigation, the hero's kicker). */
+  .lit-pill {
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background:
+      linear-gradient(#35324390, #312e3e90), linear-gradient(#353244, #322f40) padding-box,
+      radial-gradient(42% 55% at 50% 0, #cfcdd6, #3a3745) border-box;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: #17161b;
+    padding: 0.625rem 0.875rem;
+    color: #fff;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .field::placeholder {
+    color: var(--color-faint);
+  }
+  .field:hover {
+    border-color: #3f3e45;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-brand-400);
+    box-shadow: 0 0 0 3px rgb(109 64 210 / 0.3);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-down);
+  }
+}
+
 .checkbox {
   appearance: none;
   flex-shrink: 0;
   width: 18px;
   height: 18px;
-  border: 2px solid #cbd5e1;
+  border: 1px solid #55535d;
   border-radius: 5px;
-  background: #fff center / 12px no-repeat;
+  background: #17161b center / 12px no-repeat;
   transition:
     background-color 150ms ease,
-    border-color 150ms ease,
-    transform 160ms var(--ease-out);
+    border-color 150ms ease;
 }
 .checkbox:hover {
-  border-color: #94a3b8;
+  border-color: var(--color-brand-300);
 }
 .checkbox:checked {
-  border-color: var(--color-ink-950);
-  background-color: var(--color-ink-950);
+  border-color: var(--color-brand-400);
+  background-color: var(--color-brand-500);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-}
-.checkbox:active {
-  transform: scale(0.9);
-}
-
-/* Diagonal stripes for the striped bar style (decoration only). */
-.stripes {
-  background-image: repeating-linear-gradient(-45deg, var(--color-brand-200) 0 7px, var(--color-brand-100) 7px 14px);
-  background-size: 28px 28px;
 }
 
 .skeleton {
-  background: linear-gradient(90deg, var(--color-muted) 25%, #e6e8ec 50%, var(--color-muted) 75%);
+  background: linear-gradient(90deg, #17161b 25%, #232229 50%, #17161b 75%);
   background-size: 200% 100%;
 }
 
-/* Press feedback for anything clickable that opts in. */
-.pressable {
-  transition:
-    transform 160ms var(--ease-out),
-    background-color 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease;
-}
-.pressable:active {
-  transform: scale(0.97);
+/* ---- Landing hero light */
+
+/* White light around the dashboard frame, brightest at its top edge. */
+.frame-light::before {
+  content: "";
+  position: absolute;
+  inset: -8px -9px 0;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.6) 12%, rgb(255 255 255 / 0.42) 60%, rgb(255 255 255 / 0.3));
+  filter: blur(6px);
 }
 
-/* Entrances are CSS, not JS: server-rendered content must never wait for hydration to show. */
+.arc {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 9999px;
+  filter: blur(2px);
+}
+
+/* ---- Motion. Entrances are CSS, not JS: server-rendered content must never wait for hydration. */
+
 @keyframes enter {
   from {
     opacity: 0;
@@ -132,16 +240,6 @@ body {
 }
 .bar-grow {
   animation: bar-grow 0.7s var(--ease-out) backwards;
-}
-@keyframes bubble-pop {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-.bubble-pop {
-  /* Slight overshoot stands in for the spring. */
-  animation: bubble-pop 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
 }
 /* Stagger containers are usually grids: let columns shrink so wide tables scroll instead of
    stretching the page on phones. */
@@ -165,15 +263,51 @@ body {
 .stagger > :nth-child(n + 8) { --n: 7; }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
   }
-  .pressable:active {
+  .btn:active,
+  .btn-violet:active {
     transform: none;
+  }
+}
+
+/* The contract is a sheet of paper on screen too. */
+.paper {
+  --color-dim: #444;
+  --color-faint: #666;
+  background: #fff;
+  color: #000;
+}
+
+/* Receipts and contracts print dark on white, without the navigation. */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-soft: #222;
+    --color-dim: #444;
+    --color-faint: #555;
+    --color-line: #ccc;
+    --color-inset: transparent;
+  }
+  .store {
+    background: none;
+  }
+  body,
+  .card,
+  .card-inner {
+    background: #fff;
+    color: #000;
+  }
+  .card,
+  .card-inner {
+    border-color: #ccc;
   }
 }

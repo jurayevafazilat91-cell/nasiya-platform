@@ -8,14 +8,14 @@ import { Card, CardHeader, InfoTile, table } from "@/components/ui";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { dateRange } from "@/lib/validation";
 import { requireAny } from "@/server/auth/session";
-import { collectionsReport, EXPORTS, inventoryReport, pq294Report, receivablesReport, salesReport } from "@/server/services/reports";
+import { collectionsReport, EXPORTS, pq294Report, receivablesReport, salesReport } from "@/server/services/reports";
 import type { Membership } from "@/server/services/tenancy";
 
-const TABS = ["sales", "collections", "receivables", "inventory", "pq294"] as const;
+const TABS = ["sales", "collections", "receivables", "pq294"] as const;
 type Tab = (typeof TABS)[number];
 type Props = { member: Membership; slug: string; from: string; to: string };
 
-// Reports (PRD J-1…J-5). A cashier with report.view sees collections only.
+// Reports (PRD J-1…J-5).
 export default async function ReportsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const member = await requireAny(slug, "report.view", "report.full");
@@ -46,14 +46,13 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
         {tab === "sales" && <Sales {...props} />}
         {tab === "collections" && <Collections {...props} />}
         {tab === "receivables" && <Receivables {...props} />}
-        {tab === "inventory" && <Inventory {...props} />}
         {tab === "pq294" && <Pq294 {...props} />}
         {member.permissions.has("export.data") && (
           <Card>
             <CardHeader title={t("export")} subtitle={t("exportLead", { from: formatDate(from), to: formatDate(to) })} />
             <div className="flex flex-wrap gap-2">
               {EXPORTS.map((kind) => (
-                <a key={kind} href={`${base}/export?${new URLSearchParams({ kind, from, to })}`} className="pressable inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold hover:bg-muted" download>
+                <a key={kind} href={`${base}/export?${new URLSearchParams({ kind, from, to })}`} className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium hover:bg-inset" download>
                   <Download aria-hidden className="size-4" />
                   {t(`exports.${kind}`)}
                 </a>
@@ -71,7 +70,7 @@ async function Sales({ member, from, to }: Props) {
   return (
     <>
       <Card>
-        <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <InfoTile label={t("count")}>{r.count}</InfoTile>
           <InfoTile label={t("gross")}>
             <Uzs value={r.subtotal} />
@@ -88,7 +87,7 @@ async function Sales({ member, from, to }: Props) {
           <InfoTile label={t("margin")}>{r.margin === null ? "—" : <Uzs value={r.margin} />}</InfoTile>
         </dl>
       </Card>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader title={t("byDay")} subtitle={t("byDayLead")} />
           <MoneyBars items={r.byDay.slice(-14).map((d) => ({ label: formatDate(d.day), value: d.total }))} />
@@ -98,7 +97,7 @@ async function Sales({ member, from, to }: Props) {
           <MoneyBars items={r.bySeller.map((x) => ({ label: x.name, value: x.total }))} />
           <ul className="mt-4 flex flex-wrap gap-3 text-sm">
             {r.byType.map((x) => (
-              <li key={x.type} className="rounded-xl bg-muted px-3 py-2">
+              <li key={x.type} className="rounded-xl bg-inset px-3 py-2">
                 {s(`types.${x.type}`)}: <b>{x.count}</b> · <Uzs value={x.total} />
               </li>
             ))}
@@ -142,14 +141,14 @@ async function Sales({ member, from, to }: Props) {
 async function Collections({ member, from, to }: Props) {
   const [t, c, r] = await Promise.all([getTranslations("reports"), getTranslations("common"), collectionsReport(member, from, to)]);
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card>
         <CardHeader title={t("collected")} subtitle={t("collectedLead")} />
-        <p className="mb-4 text-3xl font-bold">
+        <p className="mb-4 text-3xl font-medium">
           <Uzs value={r.total} />
         </p>
         <MoneyBars items={r.byMethod.map((m) => ({ label: c(`methods.${m.method}`), value: m.total }))} />
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2">
           <InfoTile label={t("reversedPayments", { count: r.reversed.count })}>
             <Uzs value={r.reversed.total} />
           </InfoTile>
@@ -161,7 +160,7 @@ async function Collections({ member, from, to }: Props) {
       <Card>
         <CardHeader title={t("byCashier")} />
         <MoneyBars items={r.byCashier.map((x) => ({ label: x.name, value: x.total }))} />
-        <h3 className="mt-6 mb-2 text-sm font-bold">{t("cashSales")}</h3>
+        <h3 className="mt-6 mb-2 text-sm font-medium">{t("cashSales")}</h3>
         <MoneyBars items={r.cashSales.map((x) => ({ label: x.method ? c(`methods.${x.method}`) : "—", value: x.total }))} />
       </Card>
     </div>
@@ -173,7 +172,7 @@ async function Receivables({ member, slug }: Props) {
   return (
     <>
       <Card>
-        <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <InfoTile label={t("receivable")}>
             <Uzs value={r.receivable} />
           </InfoTile>
@@ -211,13 +210,13 @@ async function Receivables({ member, slug }: Props) {
               {r.worst.map((w) => (
                 <tr key={w.id} className={table.row}>
                   <td className={table.td}>
-                    <Link href={`/app/${slug}/agreements/${w.id}`} className="font-bold hover:underline">
+                    <Link href={`/app/${slug}/agreements/${w.id}`} className="font-medium hover:underline">
                       №{w.number}
                     </Link>
                   </td>
                   <td className={table.td}>{w.customerName}</td>
                   <td className={`${table.td} text-right tabular-nums`}>{w.daysLate}</td>
-                  <td className={`${table.td} text-right text-rose-600`}>
+                  <td className={`${table.td} text-right text-down`}>
                     <Uzs value={w.overdue} strong />
                   </td>
                 </tr>
@@ -230,56 +229,12 @@ async function Receivables({ member, slug }: Props) {
   );
 }
 
-async function Inventory({ member }: Props) {
-  const [t, r] = await Promise.all([getTranslations("reports"), inventoryReport(member)]);
-  return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Card>
-        <CardHeader title={t("stockByBranch")} subtitle={t("inTransit", { count: r.inTransit })} />
-        <ul className="divide-y divide-slate-100 text-sm">
-          {r.byBranch.length === 0 && <li className="py-2 text-slate-500">{t("empty")}</li>}
-          {r.byBranch.map((b) => (
-            <li key={b.branchName} className="flex justify-between gap-3 py-2">
-              <span>{b.branchName}</span>
-              <span>
-                <b className="tabular-nums">{b.items}</b>
-                {b.value !== null && (
-                  <span className="text-slate-500">
-                    {" "}
-                    · <Uzs value={b.value} />
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card>
-        <CardHeader title={t("lowStock")} />
-        <ul className="divide-y divide-slate-100 text-sm">
-          {r.low.length === 0 && <li className="py-2 text-slate-500">{t("noLowStock")}</li>}
-          {r.low.map((l, i) => (
-            <li key={i} className="flex justify-between gap-3 py-2">
-              <span>
-                {l.name} {l.variant} <span className="text-slate-500">· {l.branchName}</span>
-              </span>
-              <span className="font-bold text-rose-600 tabular-nums">
-                {l.onHand} / {l.lowStock}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </div>
-  );
-}
-
 async function Pq294({ member, from, to }: Props) {
   const [t, a, r] = await Promise.all([getTranslations("reports"), getTranslations("agreements"), pq294Report(member, from, to)]);
   return (
     <Card>
       <CardHeader title={t("pq294Title")} subtitle={t("pq294Lead")} />
-      <dl className="grid gap-3 sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <InfoTile label={t("agreements")}>{r.total}</InfoTile>
         <InfoTile label={t("withWarnings")}>{r.withWarnings}</InfoTile>
         <InfoTile label={a("pq294.term")}>{r.term}</InfoTile>

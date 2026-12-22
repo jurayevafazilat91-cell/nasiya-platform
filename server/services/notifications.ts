@@ -1,9 +1,9 @@
 import { and, asc, count, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { agreements, customers, inventoryBalances, membershipBranches, membershipRoles, memberships, notifications, outbox, rolePermissions, roles, scheduleItems, tenantSlugs, tenants } from "@/db/schema";
+import { agreements, customers, membershipBranches, memberships, notifications, outbox, scheduleItems, tenantSlugs, tenants } from "@/db/schema";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { customerMessagingEnabled, deliver } from "@/server/adapters/notify";
-import { canAccessBranch, type Permission, permissionsFor } from "@/server/authz/permissions";
+import { canAccessBranch } from "@/server/authz/permissions";
 import { db, type Tx, withContext } from "@/server/db";
 import { itemPaid } from "@/server/services/agreements";
 import { inTenant } from "@/server/services/context";
@@ -12,25 +12,15 @@ import type { Membership } from "@/server/services/tenancy";
 
 // Staff in-app notifications (PRD I-1) and customer reminders through the outbox (I-2, I-3).
 
-export type NotificationInput = { permission: Permission; branchId?: string | null; kind: string; dedupeKey: string; data?: Record<string, string | number> };
+export type NotificationInput = { branchId?: string | null; kind: string; dedupeKey: string; data?: Record<string, string | number> };
 
-// One row per active member who holds `permission` and whose branch scope covers `branchId`.
+// One row per active member whose branch scope covers `branchId`.
 // The dedupe key makes a repeated event (a job run twice) a no-op.
 export async function notify(tx: Tx, tenantId: string, n: NotificationInput) {
   const ids = (await tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.status, "active")))).map((m) => m.id);
   if (!ids.length) return;
-  const roleRows = await tx.select({ m: membershipRoles.membershipId, key: roles.key }).from(membershipRoles).innerJoin(roles, eq(roles.id, membershipRoles.roleId)).where(inArray(membershipRoles.membershipId, ids));
-  const customRows = await tx
-    .select({ m: membershipRoles.membershipId, permission: rolePermissions.permission })
-    .from(membershipRoles)
-    .innerJoin(rolePermissions, eq(rolePermissions.roleId, membershipRoles.roleId))
-    .where(inArray(membershipRoles.membershipId, ids));
   const branchRows = await tx.select({ m: membershipBranches.membershipId, branchId: membershipBranches.branchId }).from(membershipBranches).where(inArray(membershipBranches.membershipId, ids));
-  const recipients = ids.filter((id) => {
-    const permissions = permissionsFor(roleRows.filter((r) => r.m === id).map((r) => r.key), customRows.filter((r) => r.m === id).map((r) => r.permission));
-    const branchIds = branchRows.filter((r) => r.m === id).map((r) => r.branchId);
-    return permissions.has(n.permission) && (!n.branchId || canAccessBranch({ branchIds }, n.branchId));
-  });
+  const recipients = ids.filter((id) => !n.branchId || canAccessBranch({ branchIds: branchRows.filter((r) => r.m === id).map((r) => r.branchId) }, n.branchId));
   if (!recipients.length) return;
   await tx
     .insert(notifications)
@@ -100,19 +90,9 @@ async function dailyForTenant(tx: Tx, tenantId: string, today: string, totals: J
     byBranch.set(i.branchId, b);
   }
   for (const [branchId, b] of byBranch) {
-    if (b.due) await notify(tx, tenantId, { permission: "payment.record", branchId, kind: "dueToday", dedupeKey: `dueToday:${branchId}:${today}`, data: { count: b.due, amount: b.dueAmount.toString() } });
-    if (b.late) await notify(tx, tenantId, { permission: "payment.record", branchId, kind: "overdue", dedupeKey: `overdue:${branchId}:${today}`, data: { count: b.late, amount: b.lateAmount.toString() } });
+    if (b.due) await notify(tx, tenantId, { branchId, kind: "dueToday", dedupeKey: `dueToday:${branchId}:${today}`, data: { count: b.due, amount: b.dueAmount.toString() } });
+    if (b.late) await notify(tx, tenantId, { branchId, kind: "overdue", dedupeKey: `overdue:${branchId}:${today}`, data: { count: b.late, amount: b.lateAmount.toString() } });
     totals.notifications += Number(!!b.due) + Number(!!b.late);
-  }
-
-  const low = await tx
-    .select({ branchId: inventoryBalances.branchId, n: count() })
-    .from(inventoryBalances)
-    .where(and(sql`${inventoryBalances.lowStock} > 0`, lte(inventoryBalances.onHand, inventoryBalances.lowStock)))
-    .groupBy(inventoryBalances.branchId);
-  for (const l of low) {
-    await notify(tx, tenantId, { permission: "inventory.receive", branchId: l.branchId, kind: "lowStock", dedupeKey: `lowStock:${l.branchId}:${today}`, data: { count: l.n } });
-    totals.notifications++;
   }
 
   // Customers: only with the store's reminders on, a working channel and the customer's consent.

@@ -130,7 +130,7 @@ export async function portalView(slug: string, token: string, cookie: string | u
   });
 }
 
-// Public mini catalogue (PRD H-3), only when the store turned it on. Prices and availability only.
+// Public mini catalogue (PRD H-3), only when the store turned it on. Prices only.
 export async function storefront(slug: string) {
   const tenantId = await tenantOf(slug);
   if (!tenantId) return null;
@@ -146,7 +146,6 @@ export async function storefront(slug: string) {
         brand: products.brand,
         category: products.category,
         price: productVariants.price,
-        inStock: sql<boolean>`coalesce((select sum(b.on_hand) from inventory_balances b where b.variant_id = ${outer(productVariants.id)}), 0) > 0`,
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))

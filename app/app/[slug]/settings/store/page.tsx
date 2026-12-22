@@ -24,28 +24,28 @@ export default async function StoreSettingsPage({ params }: { params: Promise<{ 
         <Form action={updateStoreSettingsAction.bind(null, slug)}>
           <CardHeader title={t("contacts")} subtitle={t("contactsLead")} />
           <Field name="storeName" label={t("storeName")} defaultValue={member.tenant.name} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field name="storePhone" label={t("storePhone")} type="tel" defaultValue={s.phone} />
             <Field name="telegram" label={t("telegram")} defaultValue={s.telegram} />
           </div>
           <Field name="storeAddress" label={t("storeAddress")} defaultValue={s.address} />
 
-          <div className="border-t border-slate-100 pt-5">
+          <div className="border-t border-line pt-5">
             <CardHeader title={t("installments")} subtitle={t("installmentsLead")} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Select name="roundingUnit" label={t("roundingUnit")} options={ROUNDING_UNITS.map((u) => ({ value: String(u), label: `${formatUzs(u)} UZS` }))} defaultValue={String(s.roundingUnit)} />
             <Field name="discountLimitPercent" label={t("discountLimit")} inputMode="numeric" defaultValue={String(s.discountLimitPercent)} hint={t("discountLimitHint")} />
             <Select name="pq294Mode" label={t("pq294Mode")} options={["warn", "block"].map((m) => ({ value: m, label: t(`pq294Modes.${m}`) }))} defaultValue={s.pq294Mode} hint={t("pq294Hint")} />
           </div>
 
-          <div className="border-t border-slate-100 pt-5">
+          <div className="border-t border-line pt-5">
             <CardHeader title={t("customers")} />
           </div>
           <Toggle name="storefront" label={t("storefront")} defaultChecked={s.storefront} />
           <Toggle name="reminders" label={t("reminders")} defaultChecked={s.reminders} />
-          {!messaging && <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">{t("messagingOff")}</p>}
-          <p className="text-xs text-slate-500">{t("storefrontHint", { path: `/s/${slug}` })}</p>
+          {!messaging && <p className="rounded-xl bg-warn/10 px-4 py-3 text-xs text-warn">{t("messagingOff")}</p>}
+          <p className="text-xs text-dim">{t("storefrontHint", { path: `/s/${slug}` })}</p>
           <Submit>{t("save")}</Submit>
         </Form>
       </Card>

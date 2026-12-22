@@ -37,7 +37,7 @@ export async function closeSession(actor: Membership, sessionId: string, counted
     const difference = counted - exp;
     await audit(tx, actor, { action: "cash.close", objectType: "cash_session", objectId: sessionId, branchId: s.branchId, diff: { expected: exp.toString(), counted: counted.toString(), difference: difference.toString() } });
     if (difference !== 0n) {
-      await notify(tx, actor.tenant.id, { permission: "staff.manage", branchId: s.branchId, kind: "cashDifference", dedupeKey: `cash:${sessionId}`, data: { amount: difference.toString(), sessionId } });
+      await notify(tx, actor.tenant.id, { branchId: s.branchId, kind: "cashDifference", dedupeKey: `cash:${sessionId}`, data: { amount: difference.toString(), sessionId } });
     }
     return { expected: exp, counted, difference };
   });

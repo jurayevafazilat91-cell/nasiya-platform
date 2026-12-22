@@ -28,10 +28,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageHero title={customer.fullName} breadcrumb={[{ href: `${base}/customers`, label: t("title") }]} lead={phone(customer.phone)} />
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Card>
-            <dl className="grid gap-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <InfoTile label={t("phone")}>{phone(customer.phone)}</InfoTile>
               <InfoTile label={t("phone2")}>{customer.phone2 ? phone(customer.phone2) : "—"}</InfoTile>
               <InfoTile label={t("credit")}>
@@ -41,7 +41,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
               <InfoTile label={t("consent")}>{[customer.consent.telegram && "Telegram", customer.consent.sms && "SMS"].filter(Boolean).join(", ") || t("noConsent")}</InfoTile>
               <InfoTile label={t("since")}>{formatDate(businessDate(customer.createdAt))}</InfoTile>
             </dl>
-            {customer.notes && can("customer.edit") && <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm text-slate-600">{customer.notes}</p>}
+            {customer.notes && can("customer.edit") && <p className="mt-3 rounded-xl bg-inset px-4 py-3 text-sm text-dim">{customer.notes}</p>}
           </Card>
 
           <Card>
@@ -63,7 +63,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
                   {customer.agreements.map((x) => (
                     <tr key={x.id} className={table.row}>
                       <td className={table.td}>
-                        <Link href={`${base}/agreements/${x.id}`} className="font-bold hover:underline">
+                        <Link href={`${base}/agreements/${x.id}`} className="font-medium hover:underline">
                           №{x.number}
                         </Link>
                       </td>
@@ -73,7 +73,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
                       <td className={`${table.td} text-right`}>
                         <Uzs value={x.total - x.paid} strong />
                       </td>
-                      <td className={`${table.td} text-right ${x.overdue > 0n ? "text-rose-600" : ""}`}>{x.overdue > 0n ? <Uzs value={x.overdue} /> : "—"}</td>
+                      <td className={`${table.td} text-right ${x.overdue > 0n ? "text-down" : ""}`}>{x.overdue > 0n ? <Uzs value={x.overdue} /> : "—"}</td>
                       <td className={table.td}>{x.nextDue ? formatDate(x.nextDue) : "—"}</td>
                       <td className={table.td}>
                         <Badge tone={AGREEMENT_TONE[x.view]} dot>
@@ -89,14 +89,14 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
 
           <Card>
             <CardHeader title={t("sales")} />
-            <ul className="divide-y divide-slate-100 text-sm">
-              {customer.sales.length === 0 && <li className="py-3 text-slate-500">{t("noSales")}</li>}
+            <ul className="divide-y divide-line text-sm">
+              {customer.sales.length === 0 && <li className="py-3 text-dim">{t("noSales")}</li>}
               {customer.sales.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <Link href={`${base}/sales/${s.id}`} className="font-bold hover:underline">
+                  <Link href={`${base}/sales/${s.id}`} className="font-medium hover:underline">
                     №{s.number}
                   </Link>
-                  <span className="text-slate-500">{formatDate(businessDate(s.createdAt))}</span>
+                  <span className="text-dim">{formatDate(businessDate(s.createdAt))}</span>
                   <Uzs value={s.total} />
                 </li>
               ))}

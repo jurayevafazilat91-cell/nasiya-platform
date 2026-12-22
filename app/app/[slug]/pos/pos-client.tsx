@@ -10,15 +10,15 @@ import { completeSaleAction, quoteAction, searchCustomersAction, searchProductsA
 type Hit = Extract<Awaited<ReturnType<typeof searchProductsAction>>, { items: unknown }>["items"][number];
 type Person = Awaited<ReturnType<typeof searchCustomersAction>>["items"][number];
 type Quote = Extract<Awaited<ReturnType<typeof quoteAction>>, { items: unknown }>;
-type Line = { key: string; variantId: string; label: string; price: string; isSerialized: boolean; units: Hit["units"]; unitId: string | null; qty: number; discount: string };
+type Line = { key: string; variantId: string; label: string; price: string; isSerialized: boolean; serial: string; qty: number; discount: string };
 
 const digits = (v: string) => v.replace(/\D/g, "").slice(0, 15);
 const big = (v: string) => BigInt(v || "0");
-const input = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
-const label = "mb-1 block text-xs font-semibold text-slate-600";
+const input = "field text-sm";
+const label = "mb-1 block text-xs font-medium text-dim";
 
 // Point of sale (USER_FLOWS 5 and 6): search, cart, then a cash or an installment checkout.
-// Prices and stock are only shown here; the server reprices and rechecks everything.
+// Prices are only shown here; the server reprices and rechecks everything.
 export function PosClient(props: { slug: string; branches: { id: string; name: string }[]; canInstallment: boolean; defaultFirstDue: string }) {
   const t = useTranslations("pos");
   const c = useTranslations("common");
@@ -40,16 +40,16 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
   const [searching, startSearch] = useTransition();
   const [busy, startBusy] = useTransition();
 
-  // Debounced product search; an exact IMEI/serial puts that unit first.
+  // Debounced product search.
   useEffect(() => {
-    if (q.trim().length < 2 || !branchId) return;
+    if (q.trim().length < 2) return;
     const id = setTimeout(() => startSearch(async () => {
-      const r = await searchProductsAction(props.slug, branchId, q);
+      const r = await searchProductsAction(props.slug, q);
       if ("error" in r) setError(r.error);
       else setHits(r.items);
     }), 250);
     return () => clearTimeout(id);
-  }, [q, branchId, props.slug]);
+  }, [q, props.slug]);
 
   useEffect(() => {
     if (who.trim().length < 2) return;
@@ -58,10 +58,9 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
   }, [who, props.slug]);
 
   // Results of an older query stay in state; show them only while the query is long enough.
-  const shownHits = q.trim().length >= 2 && branchId ? hits : [];
+  const shownHits = q.trim().length >= 2 ? hits : [];
   const shownPeople = who.trim().length >= 2 ? people : [];
   const cashPrice = useMemo(() => lines.reduce((s, l) => s + big(l.price) * BigInt(l.qty) - big(l.discount), 0n), [lines]);
-  const taken = new Set(lines.map((l) => l.unitId).filter(Boolean));
 
   const change = (k: string, patch: Partial<Line>) => {
     setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
@@ -70,16 +69,11 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
   const add = (h: Hit) => {
     setError(null);
     setQuote(null);
-    if (h.isSerialized) {
-      const unit = [h.matchedUnitId, ...h.units.map((u) => u.id)].find((u) => u && !taken.has(u)) ?? null;
-      if (!unit) return setError("unitUnavailable");
-      setLines((ls) => [...ls, { key: unit, variantId: h.variantId, label: `${h.productName} ${h.variantName ?? ""}`.trim(), price: h.price, isSerialized: true, units: h.units, unitId: unit, qty: 1, discount: "0" }]);
-    } else {
-      const same = lines.find((l) => l.variantId === h.variantId);
-      if (same) return change(same.key, { qty: same.qty + 1 });
-      setLines((ls) => [...ls, { key: h.variantId, variantId: h.variantId, label: `${h.productName} ${h.variantName ?? ""}`.trim(), price: h.price, isSerialized: false, units: [], unitId: null, qty: 1, discount: "0" }]);
-    }
     setQ("");
+    // Each item sold by IMEI or serial number is a line of its own.
+    const same = h.isSerialized ? undefined : lines.find((l) => l.variantId === h.variantId);
+    if (same) return change(same.key, { qty: same.qty + 1 });
+    setLines((ls) => [...ls, { key: crypto.randomUUID(), variantId: h.variantId, label: `${h.productName} ${h.variantName}`.trim(), price: h.price, isSerialized: h.isSerialized, serial: "", qty: 1, discount: "0" }]);
   };
   const setTerm = (patch: Partial<typeof terms>) => {
     setTerms((x) => ({ ...x, ...patch }));
@@ -103,7 +97,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         type,
         method,
         idempotencyKey: key,
-        lines: lines.map((l) => ({ variantId: l.variantId, unitId: l.unitId, qty: l.qty, discount: l.discount || "0" })),
+        lines: lines.map((l) => ({ variantId: l.variantId, serial: l.isSerialized ? l.serial : null, qty: l.qty, discount: l.discount || "0" })),
         terms: type === "installment" ? { markup: terms.markup || "0", downPayment: terms.downPayment || "0", count: Number(terms.count), firstDue: terms.firstDue, downMethod: terms.downMethod } : null,
       };
       // On success the action redirects; only refusals come back.
@@ -111,11 +105,11 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
       if (r?.error) setError(r.error);
     });
 
-  const ready = lines.length > 0 && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
+  const ready = lines.length > 0 && lines.every((l) => !l.isSerialized || l.serial.trim()) && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
 
   return (
-    <div className="mt-4 grid gap-4 xl:grid-cols-5">
-      <section aria-labelledby="pos-search" className="space-y-4 rounded-2xl bg-white p-5 shadow-card xl:col-span-3">
+    <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+      <section aria-labelledby="pos-search" className="card space-y-4 p-5 xl:col-span-3">
         <div className="flex flex-wrap items-end gap-3">
           {props.branches.length > 1 && (
             <label className="w-48">
@@ -123,11 +117,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
               <select
                 className={input}
                 value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  setLines([]);
-                  setHits([]);
-                }}
+                onChange={(e) => setBranchId(e.target.value)}
               >
                 {props.branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -142,74 +132,63 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
               {t("search")}
             </span>
             <span className="relative block">
-              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
               <input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlaceholder")} autoFocus autoComplete="off" />
             </span>
           </label>
         </div>
         {q.trim().length >= 2 && (
-          <ul aria-live="polite" aria-busy={searching} className="divide-y divide-slate-100 rounded-xl border border-slate-100">
-            {!searching && shownHits.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">{t("noResults")}</li>}
-            {shownHits.map((h) => {
-              const free = h.isSerialized ? h.units.filter((u) => !taken.has(u.id)).length : h.onHand - (lines.find((l) => l.variantId === h.variantId)?.qty ?? 0);
-              return (
+          <ul aria-live="polite" aria-busy={searching} className="divide-y divide-line rounded-xl border border-line">
+            {!searching && shownHits.length === 0 && <li className="px-4 py-3 text-sm text-dim">{t("noResults")}</li>}
+            {shownHits.map((h) => (
                 <li key={h.variantId} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
+                    <p className="truncate text-sm font-medium">
                       {h.productName} {h.variantName}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      {h.sku} · {t("onHand", { count: Math.max(free, 0) })}
+                    <p className="text-xs text-dim">
+                      {h.sku}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <Uzs value={h.price} strong />
-                    <button type="button" disabled={free <= 0} onClick={() => add(h)} className="pressable inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:bg-slate-300">
+                    <button type="button" onClick={() => add(h)} className="btn-violet px-3 py-1.5 text-xs">
                       <Plus aria-hidden className="size-3.5" />
-                      {free > 0 ? t("add") : t("outOfStock")}
+                      {t("add")}
                     </button>
                   </div>
                 </li>
-              );
-            })}
+            ))}
           </ul>
         )}
 
-        <h2 className="pt-2 text-lg font-bold">{t("cart")}</h2>
+        <h2 className="pt-2 text-lg font-medium">{t("cart")}</h2>
         {lines.length === 0 ? (
-          <p className="rounded-xl bg-muted px-4 py-6 text-center text-sm text-slate-500">{t("cartEmpty")}</p>
+          <p className="rounded-xl bg-inset px-4 py-6 text-center text-sm text-dim">{t("cartEmpty")}</p>
         ) : (
           <ul className="space-y-2">
             {lines.map((l) => (
-              <li key={l.key} className="grid gap-3 rounded-xl border border-slate-100 p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+              <li key={l.key} className="grid grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{l.label}</p>
+                  <p className="truncate text-sm font-medium">{l.label}</p>
                   {l.isSerialized ? (
                     <label className="mt-1 block">
-                      <span className="sr-only">{t("unit")}</span>
-                      <select className={`${input} py-1.5 font-mono text-xs`} value={l.unitId ?? ""} onChange={(e) => change(l.key, { unitId: e.target.value })}>
-                        {l.units
-                          .filter((u) => u.id === l.unitId || !taken.has(u.id))
-                          .map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.label}
-                            </option>
-                          ))}
-                      </select>
+                      <span className="sr-only">{t("serial")}</span>
+                      <input className={`${input} py-1.5 font-mono text-xs`} value={l.serial} onChange={(e) => change(l.key, { serial: e.target.value })} placeholder={t("serial")} maxLength={40} autoComplete="off" autoFocus />
                     </label>
                   ) : (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-dim">
                       <Uzs value={l.price} />
                     </p>
                   )}
                 </div>
                 {!l.isSerialized ? (
                   <div className="flex items-center gap-1" role="group" aria-label={t("qty")}>
-                    <button type="button" aria-label="−1" onClick={() => change(l.key, { qty: Math.max(1, l.qty - 1) })} className="pressable grid size-8 place-items-center rounded-lg border border-slate-200">
+                    <button type="button" aria-label="−1" onClick={() => change(l.key, { qty: Math.max(1, l.qty - 1) })} className="grid size-8 place-items-center rounded-lg border border-line">
                       <Minus aria-hidden className="size-3.5" />
                     </button>
-                    <span className="w-8 text-center text-sm font-bold tabular-nums">{l.qty}</span>
-                    <button type="button" aria-label="+1" onClick={() => change(l.key, { qty: l.qty + 1 })} className="pressable grid size-8 place-items-center rounded-lg border border-slate-200">
+                    <span className="w-8 text-center text-sm font-medium tabular-nums">{l.qty}</span>
+                    <button type="button" aria-label="+1" onClick={() => change(l.key, { qty: l.qty + 1 })} className="grid size-8 place-items-center rounded-lg border border-line">
                       <Plus aria-hidden className="size-3.5" />
                     </button>
                   </div>
@@ -220,7 +199,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                   <span className={label}>{t("discount")}</span>
                   <input className={`${input} py-1.5`} inputMode="numeric" value={l.discount} onChange={(e) => change(l.key, { discount: digits(e.target.value) })} />
                 </label>
-                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setQuote(null))} aria-label={t("remove")} className="pressable grid size-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50">
+                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setQuote(null))} aria-label={t("remove")} className="grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
                   <Trash2 aria-hidden className="size-4" />
                 </button>
               </li>
@@ -229,18 +208,18 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         )}
       </section>
 
-      <section aria-label={t("checkout")} className="h-fit space-y-4 rounded-2xl bg-white p-5 shadow-card xl:sticky xl:top-4 xl:col-span-2">
+      <section aria-label={t("checkout")} className="card h-fit space-y-4 p-5 xl:sticky xl:top-4 xl:col-span-2">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-slate-500">{t("total")}</span>
-          <span className="text-2xl font-bold">
+          <span className="text-sm text-dim">{t("total")}</span>
+          <span className="text-2xl font-medium">
             <Uzs value={cashPrice} />
           </span>
         </div>
 
         {props.canInstallment && (
-          <div role="radiogroup" aria-label={t("type")} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div role="radiogroup" aria-label={t("type")} className="grid grid-cols-2 gap-1 rounded-xl bg-inset p-1">
             {(["cash", "installment"] as const).map((x) => (
-              <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`rounded-lg py-2 text-sm font-bold transition-colors ${type === x ? "bg-white shadow-sm" : "text-slate-500"}`}>
+              <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`rounded-lg py-2 text-sm font-medium transition-colors ${type === x ? "btn" : "text-dim hover:text-white"}`}>
                 {t(`types.${x}`)}
               </button>
             ))}
@@ -249,16 +228,16 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
 
         <div>
           <span className={label}>
-            {t("customer")} {type === "cash" && <span className="font-normal text-slate-400">({t("optional")})</span>}
+            {t("customer")} {type === "cash" && <span className="font-normal text-faint">({t("optional")})</span>}
           </span>
           {customer ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-50 px-3 py-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-500/15 px-3 py-2">
               <span className="flex min-w-0 items-center gap-2 text-sm">
-                <UserRound aria-hidden className="size-4 shrink-0 text-brand-600" />
-                <span className="truncate font-semibold">{customer.fullName}</span>
-                <span className="font-mono text-xs text-slate-500">{customer.phone}</span>
+                <UserRound aria-hidden className="size-4 shrink-0 text-brand-300" />
+                <span className="truncate font-medium">{customer.fullName}</span>
+                <span className="font-mono text-xs text-dim">{customer.phone}</span>
               </span>
-              <button type="button" onClick={() => setCustomer(null)} aria-label={t("customerChange")} className="pressable rounded-lg p-1 hover:bg-white">
+              <button type="button" onClick={() => setCustomer(null)} aria-label={t("customerChange")} className="rounded-lg p-1 hover:bg-white/10">
                 <X aria-hidden className="size-4" />
               </button>
             </div>
@@ -266,18 +245,18 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
             <>
               <input className={input} value={who} onChange={(e) => setWho(e.target.value)} placeholder={t("customerPlaceholder")} aria-label={t("customer")} autoComplete="off" />
               {shownPeople.length > 0 && (
-                <ul className="mt-1 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                <ul className="mt-1 divide-y divide-line rounded-xl border border-line">
                   {shownPeople.map((p) => (
                     <li key={p.id}>
-                      <button type="button" onClick={() => (setCustomer(p), setWho(""), setPeople([]))} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
-                        <span className="font-semibold">{p.fullName}</span>
-                        <span className="font-mono text-xs text-slate-500">{p.phone}</span>
+                      <button type="button" onClick={() => (setCustomer(p), setWho(""), setPeople([]))} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-inset">
+                        <span className="font-medium">{p.fullName}</span>
+                        <span className="font-mono text-xs text-dim">{p.phone}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
-              <a href={`/app/${props.slug}/customers#add`} className="mt-1 inline-block text-xs font-semibold text-brand-700 hover:underline">
+              <a href={`/app/${props.slug}/customers#add`} className="mt-1 inline-block text-xs font-medium text-brand-300 hover:underline">
                 {t("newCustomer")}
               </a>
             </>
@@ -327,16 +306,16 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                 </select>
               </label>
             )}
-            <button type="button" disabled={busy || lines.length === 0} onClick={calculate} className="pressable w-full rounded-xl border border-brand-200 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50">
+            <button type="button" disabled={busy || lines.length === 0} onClick={calculate} className="w-full rounded-xl border border-brand-400/40 py-2.5 text-sm font-medium text-brand-300 hover:bg-brand-500/15 disabled:opacity-50">
               {t("quote")}
             </button>
             {quote && (
-              <div className="space-y-2 rounded-xl bg-muted p-3 text-sm">
+              <div className="space-y-2 rounded-xl bg-inset p-3 text-sm">
                 <p className="flex justify-between">
-                  <span className="text-slate-500">{t("totalWithMarkup")}</span>
+                  <span className="text-dim">{t("totalWithMarkup")}</span>
                   <Uzs value={quote.total} strong />
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-dim">
                   {t("overpayment", { percent: quote.overpaymentPercent })}
                   {quote.annualMarkupPercent && ` · ${t("annual", { percent: quote.annualMarkupPercent })}`}
                 </p>
@@ -351,8 +330,8 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                   ))}
                 </ol>
                 {quote.warnings.length > 0 && (
-                  <div role="alert" className={`rounded-lg px-3 py-2 text-xs ${quote.blocked ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-900"}`}>
-                    <p className="font-bold">{quote.blocked ? t("blocked") : t("warnings")}</p>
+                  <div role="alert" className={`rounded-lg px-3 py-2 text-xs ${quote.blocked ? "bg-down/10 text-down" : "bg-warn/10 text-warn"}`}>
+                    <p className="font-medium">{quote.blocked ? t("blocked") : t("warnings")}</p>
                     <ul className="list-disc pl-4">
                       {quote.warnings.map((w) => (
                         <li key={w}>{t(`pq294.${w}`)}</li>
@@ -366,15 +345,15 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
+          <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-sm font-medium text-down">
             {errors(error)}
           </p>
         )}
-        <button type="button" disabled={!ready || busy || !key} onClick={complete} className="pressable w-full rounded-xl bg-ink-950 py-3 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-50">
+        <button type="button" disabled={!ready || busy || !key} onClick={complete} className="btn-violet w-full py-3">
           {busy ? t("completing") : type === "cash" ? t("completeCash") : t("completeInstallment")}
         </button>
-        {type === "installment" && !customer && <p className="text-xs text-slate-500">{t("needCustomer")}</p>}
-        {type === "installment" && customer && !quote && lines.length > 0 && <p className="text-xs text-slate-500">{t("needQuote")}</p>}
+        {type === "installment" && !customer && <p className="text-xs text-dim">{t("needCustomer")}</p>}
+        {type === "installment" && customer && !quote && lines.length > 0 && <p className="text-xs text-dim">{t("needQuote")}</p>}
       </section>
     </div>
   );

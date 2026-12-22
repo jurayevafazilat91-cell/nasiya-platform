@@ -1,70 +1,71 @@
-// Charts drawn with plain elements and CSS entrances (no hydration wait). The visible marks
-// are decorative (aria-hidden); the figcaption carries the same numbers as text for screen readers.
+import type { ReactNode } from "react";
 
-const BAR_STYLES = ["bg-ink-950", "bg-rose-500", "stripes animate-stripes", "bg-brand-500"];
+// The shot's "Cashflow" chart in plain elements and CSS: translucent violet columns with a lit top
+// edge, one of them bright. The marks are decorative (aria-hidden); the figcaption carries the same
+// numbers as text for screen readers.
 
-export function BarChart({ bars, summary }: { bars: { label: string; value: number }[]; summary: string }) {
-  const max = Math.max(1, ...bars.map((b) => b.value));
-  return (
-    <figure>
-      <div aria-hidden className="flex h-52 items-stretch gap-2">
-        {bars.map((bar, i) => (
-          <div key={bar.label} className="flex min-w-0 flex-1 flex-col">
-            <div className="flex flex-1 flex-col justify-end">
-              <p className="reveal mb-2 text-sm font-bold tabular-nums" style={{ animationDelay: `${0.35 + i * 0.08}s`, animationDuration: "0.3s" }}>
-                {bar.value}
-              </p>
-              <div
-                className={`bar-grow rounded-t-2xl rounded-b-md ${BAR_STYLES[i % BAR_STYLES.length]}`}
-                style={{ height: bar.value === 0 ? "4%" : `${12 + (bar.value / max) * 70}%`, animationDelay: `${0.1 + i * 0.08}s` }}
-              />
-            </div>
-            <p className="mt-2 truncate text-xs text-slate-500">{bar.label}</p>
-          </div>
-        ))}
-      </div>
-      <figcaption className="sr-only">{summary}</figcaption>
-    </figure>
-  );
+export type Bar = { label: string; value: number; tip?: ReactNode };
+
+// 1, 2 or 5 × 10ⁿ at or above the value, so the axis has round steps.
+export function niceMax(value: number) {
+  if (value <= 5) return 5;
+  const p = 10 ** Math.floor(Math.log10(value));
+  return p * [1, 2, 5, 10].find((m) => m * p >= value)!;
 }
+const short = (n: number) => (n >= 1e9 ? `${n / 1e9}B` : n >= 1e6 ? `${n / 1e6}M` : n >= 1e3 ? `${n / 1e3}k` : String(n));
 
-const BUBBLE_STYLES = ["bg-ink-950 text-white", "bg-brand-500 text-white", "bg-brand-100 text-ink-950"];
-const BUBBLE_PLACES: Record<number, [number, number][]> = {
-  1: [[50, 50]],
-  2: [
-    [40, 42],
-    [66, 64],
-  ],
-  3: [
-    [55, 35],
-    [30, 65],
-    [76, 70],
-  ],
-};
-
-// Up to three overlapping circles sized by share, as in the reference's "Top category".
-export function BubbleChart({ items, summary }: { items: { label: string; percent: number }[]; summary: string }) {
-  const shown = items.slice(0, 3);
-  const places = BUBBLE_PLACES[shown.length] ?? [];
+// `bare`: no day labels and no grid, the columns stand on the bottom edge of the card.
+export function Bars({ bars, summary, tag, bare = false, className = "h-60" }: { bars: Bar[]; summary: string; tag?: string; bare?: boolean; className?: string }) {
+  const top = Math.max(...bars.map((b) => b.value));
+  const max = niceMax(top);
+  const best = top > 0 ? bars.findIndex((b) => b.value === top) : -1;
   return (
     <figure>
-      <div aria-hidden className="relative mx-auto aspect-square w-full max-w-[300px]">
-        {shown.map((it, i) => {
-          const size = 20 + 45 * Math.sqrt(it.percent / 100);
-          const [x, y] = places[i];
-          return (
-            <div
-              key={it.label}
-              className={`bubble-pop absolute grid place-items-center rounded-full text-center transition-[scale] duration-200 ease-(--ease-out) hover:scale-[1.04] ${BUBBLE_STYLES[i]}`}
-              style={{ left: `${x}%`, top: `${y}%`, width: `${size}%`, height: `${size}%`, translate: "-50% -50%", animationDelay: `${0.15 + i * 0.12}s` }}
-            >
-              <span className="flex max-w-[80%] flex-col items-center">
-                <span className="text-xl font-extrabold leading-none sm:text-2xl">{it.percent}%</span>
-                <span className="mt-1 max-w-full truncate text-[11px] opacity-80">{it.label}</span>
-              </span>
+      <div aria-hidden className={`grid grid-cols-[2.25rem_1fr] ${className}`}>
+        <div className={`flex flex-col justify-between text-[11px] text-faint ${bare ? "" : "pb-6"}`}>
+          {[1, 0.8, 0.6, 0.4, 0.2, 0].map((f) => (
+            <span key={f} className="-translate-y-1/2 leading-none">
+              {bare && f === 0 ? "" : short(max * f)}
+            </span>
+          ))}
+        </div>
+        <div className="group/bars relative flex gap-2">
+          {!bare && (
+            <div className="absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <span key={i} className="h-px bg-white/[0.04]" />
+              ))}
             </div>
-          );
-        })}
+          )}
+          {bars.map((bar, i) => {
+            const lit = i === best;
+            return (
+              <div key={bar.label} className="group/bar relative flex min-w-0 flex-1 flex-col">
+                <div className="relative flex flex-1 flex-col justify-end">
+                  <div
+                    className={`bar-grow border-t-2 ${
+                      lit ? "border-brand-400 bg-[linear-gradient(#643cc4,#5633a8_25%,#40297b_50%,#2c1e4d_72%,#16131f)]" : "border-[#806ac8] bg-[linear-gradient(#281d41,#211a37_22%,#1d182e_42%,#14121c)] group-hover/bar:brightness-150"
+                    }`}
+                    style={{ height: `${Math.max(1, (bar.value / max) * 100)}%`, animationDelay: `${0.1 + i * 0.06}s` }}
+                  >
+                    {lit && tag && <span className="mt-1.5 ml-1 inline-block max-w-[calc(100%-8px)] truncate rounded bg-white/15 px-1.5 py-0.5 text-[10px] leading-none text-white/80">{tag}</span>}
+                  </div>
+                </div>
+                {!bare && <p className="mt-2 h-4 truncate text-center text-[11px] text-faint">{bar.label}</p>}
+                {bar.tip && (
+                  <div
+                    className={`pointer-events-none absolute top-0 z-10 transition-opacity duration-150 group-hover/bar:opacity-100 ${i < bars.length / 2 ? "left-full" : "right-full"} ${
+                      lit ? "group-hover/bars:opacity-0" : "opacity-0"
+                    }`}
+                  >
+                    <span className={`absolute -top-2 h-52 border-l-2 border-dashed border-[#613fba] ${i < bars.length / 2 ? "left-0" : "right-0"}`} />
+                    <div className="card-inner relative m-1 w-max min-w-36 p-2.5 text-xs text-soft">{bar.tip}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
       <figcaption className="sr-only">{summary}</figcaption>
     </figure>

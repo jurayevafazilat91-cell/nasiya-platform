@@ -1,5 +1,7 @@
 # Test Plan
 
+> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027):** there is one role, seller, with every permission, and no stock keeping. Read other roles (owner, manager, cashier, warehouse) as "seller", and skip the parts about roles, receiving, transfers, balances and low stock.
+
 Status: proposed, 2026-12-21. Requirement IDs from [PRD.md](PRD.md). Algorithms from [DATA_MODEL.md](DATA_MODEL.md).
 
 ## Layers

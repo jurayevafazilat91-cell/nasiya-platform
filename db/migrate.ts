@@ -11,7 +11,7 @@ export async function runMigrations(url: string, { reset = false } = {}) {
   const db = drizzle(url);
   try {
     if (reset) {
-      await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+      await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA IF EXISTS archive CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
     }
     await migrate(db, { migrationsFolder: "db/migrations" });
   } finally {

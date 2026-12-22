@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { PublicShell, Uzs } from "@/components/data";
 import { Field, Form, Select, Submit, Toggle } from "@/components/form";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
+import { TopBar } from "@/components/top-bar";
 import { businessDate, formatDate } from "@/lib/dates";
 import { requireUser } from "@/server/auth/session";
 import { getBhm, isPlatformAdmin, listPlans, listTenants } from "@/server/services/platform";
@@ -22,7 +23,7 @@ export default async function PlatformPage() {
   const planOptions = plans.map((p) => ({ value: p.key, label: p.name }));
 
   return (
-    <PublicShell kicker="Nasiya" title={t("title")} lead={t("lead", { count: tenants.length })}>
+    <PublicShell header={<TopBar />} kicker="Nasiya" title={t("title")} lead={t("lead", { count: tenants.length })}>
       <Card>
         <CardHeader title={t("tenants")} />
         <div className={table.wrap}>
@@ -39,9 +40,9 @@ export default async function PlatformPage() {
               {tenants.map((x) => (
                 <tr key={x.id} className={`${table.row} align-top`}>
                   <td className={table.td}>
-                    <span className="font-bold">{x.name}</span>
-                    <span className="block font-mono text-xs text-slate-500">/{x.slug}</span>
-                    <span className="block text-xs text-slate-500">{formatDate(businessDate(x.createdAt))}</span>
+                    <span className="font-medium">{x.name}</span>
+                    <span className="block font-mono text-xs text-dim">/{x.slug}</span>
+                    <span className="block text-xs text-dim">{formatDate(businessDate(x.createdAt))}</span>
                   </td>
                   <td className={`${table.td} text-xs`}>
                     {(["branches", "staff", "products"] as const).map((k) => (
@@ -53,7 +54,7 @@ export default async function PlatformPage() {
                   </td>
                   <td className={table.td}>
                     <details>
-                      <summary className="cursor-pointer text-sm font-semibold">
+                      <summary className="cursor-pointer text-sm font-medium">
                         {x.plan.name} · {plan(`statuses.${x.plan.status}`)}
                       </summary>
                       <Form action={setSubscriptionAction.bind(null, x.id)} className="mt-2 w-56 space-y-2">
@@ -81,10 +82,10 @@ export default async function PlatformPage() {
 
       <Card>
         <CardHeader title={t("plans")} subtitle={t("plansLead")} />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {plans.map((p) => (
-            <Form key={p.key} action={updatePlanAction.bind(null, p.key)} className="space-y-2 rounded-xl border border-slate-100 p-3">
-              <p className="font-mono text-xs text-slate-500">{p.key}</p>
+            <Form key={p.key} action={updatePlanAction.bind(null, p.key)} className="space-y-2 rounded-xl border border-line p-3">
+              <p className="font-mono text-xs text-dim">{p.key}</p>
               <Field name="planName" label={t("planName")} defaultValue={p.name} />
               <Field name="maxBranches" label={plan("kinds.branches")} inputMode="numeric" defaultValue={p.limits.branches?.toString() ?? ""} hint={t("emptyUnlimited")} />
               <Field name="maxStaff" label={plan("kinds.staff")} inputMode="numeric" defaultValue={p.limits.staff?.toString() ?? ""} />
@@ -100,11 +101,11 @@ export default async function PlatformPage() {
       <Card>
         <CardHeader title={t("bhm")} subtitle={bhm?.effectiveFrom ? t("bhmCurrent", { date: formatDate(bhm.effectiveFrom) }) : t("bhmNone")} />
         {bhm && (
-          <p className="mb-3 text-2xl font-bold">
+          <p className="mb-3 text-2xl font-medium">
             <Uzs value={bhm.value} />
           </p>
         )}
-        <Form action={setBhmAction} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <Form action={setBhmAction} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field name="bhm" label={t("bhmValue")} inputMode="numeric" />
           <Field name="effectiveFrom" label={t("effectiveFrom")} type="date" />
           <Submit>{t("save")}</Submit>

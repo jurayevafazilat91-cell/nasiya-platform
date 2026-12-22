@@ -198,3 +198,13 @@ Two independent reviews (security, money logic) of the uncommitted Phases 3–11
   - `tenants.status` stays updatable by the app role: platform administration writes it through the same role. Server code keeps owners from changing it; a separate platform role would allow a column grant.
   - Portal links have no fixed expiry; staff revoke them, issuing a new link revokes the old one, and 20 misses revoke it.
   - `npm audit` reports 4 moderate findings, all one advisory: old esbuild (via `@esbuild-kit`, pulled in by `drizzle-kit`, which `better-auth` also depends on). It concerns esbuild's development server (`serve`), which neither the app nor the build runs; `npm audit fix --force` would downgrade `drizzle-kit`. Revisit when `drizzle-kit` drops `@esbuild-kit`.
+
+## D-027 — One role, no stock keeping, new design (2026-12-23, requested by the owner: "Loyihadan ombor va hamma rollarni olib tashla faqat sotuvchi roli qolsin!")
+
+Replaces the role model of D-019, the stock parts of D-026 and `report.full` of D-021; those entries stay as history.
+
+- **One role: seller.** Every active member has the same permission set (`SELLER` in `server/authz/permissions.ts`); services still check a named permission, so a second role can come back without touching them. The set covers settings, staff, reports, refunds and reversals: whoever can sign in to a store can do everything in it. Branch scope still applies.
+- Guard rails that remain: nobody manages their own account or the email account that created the store; the store's discount limit (Settings → Store, 5% by default) now applies to everyone, because nobody is left to approve an exception.
+- **No stock.** The catalogue is products, variants and prices. For a serialized product the seller types the IMEI / serial number at the till; a 15-digit number must pass the IMEI check digit, and it is stored on `sale_items.serial` (receipt, contract). Consequence: nothing blocks selling the same IMEI in two different sales, or selling what is not on the shelf.
+- **Nothing was dropped.** Migration `0006` moves the role and stock tables to the PostgreSQL schema `archive`, which the app role cannot read, and copies the IMEI of past sales to their lines. Going back means moving the tables again and restoring the code.
+- **Design.** The landing page and every internal page follow the owner's reference (dribbble.com/shots/26991020): near-black canvas, violet accent, top-lit cards, Host Grotesk + Red Hat Display, Onest for Cyrillic. Words, brand and icons are ours; the reference's customer logos, reviews and statistics are left out, because we have none that are real.

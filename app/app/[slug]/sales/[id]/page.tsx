@@ -6,6 +6,7 @@ import { PageHero } from "@/components/page-hero";
 import { PrintButton } from "@/components/print-button";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
+import { serialLabel } from "@/lib/imei";
 import { found } from "@/server/actions";
 import type { Permission } from "@/server/authz/permissions";
 import { requireAny } from "@/server/auth/session";
@@ -34,23 +35,23 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
         }
         actions={
           data.agreement && (
-            <Link href={`${base}/agreements/${data.agreement.id}`} className="pressable rounded-full bg-white px-4 py-2 text-sm font-bold text-ink-950 hover:bg-white/90">
+            <Link href={`${base}/agreements/${data.agreement.id}`} className="btn-violet">
               {t("agreement", { number: data.agreement.number })}
             </Link>
           )
         }
       />
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="text-sm">
-              <p className="font-bold">{data.branchName}</p>
-              <p className="text-slate-500">{formatDateTime(sale.createdAt)}</p>
-              <p className="text-slate-500">
+              <p className="font-medium">{data.branchName}</p>
+              <p className="text-dim">{formatDateTime(sale.createdAt)}</p>
+              <p className="text-dim">
                 {t("seller")}: {data.sellerName ?? "—"}
               </p>
               {data.customerName && (
-                <p className="text-slate-500">
+                <p className="text-dim">
                   {t("customer")}:{" "}
                   <Link href={`${base}/customers/${sale.customerId}`} className="hover:underline">
                     {data.customerName}
@@ -75,15 +76,14 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
                 {data.lines.map((l) => (
                   <tr key={l.id} className={table.row}>
                     <td className={table.td}>
-                      <span className={l.returnId ? "text-slate-400 line-through" : "font-semibold"}>
+                      <span className={l.returnId ? "text-faint line-through" : "font-medium"}>
                         {l.name} {l.variant}
                       </span>
-                      <span className="block font-mono text-xs text-slate-500">
+                      <span className="block font-mono text-xs text-dim">
                         {l.sku}
-                        {l.imei && ` · IMEI ${l.imei}`}
-                        {l.serial && ` · S/N ${l.serial}`}
+                        {l.serial && ` · ${serialLabel(l.serial)}`}
                       </span>
-                      {!!l.warrantyMonths && <span className="block text-xs text-slate-500">{t("warranty", { months: l.warrantyMonths })}</span>}
+                      {!!l.warrantyMonths && <span className="block text-xs text-dim">{t("warranty", { months: l.warrantyMonths })}</span>}
                     </td>
                     <td className={`${table.td} text-right tabular-nums`}>{l.qty}</td>
                     <td className={`${table.td} text-right`}>
@@ -100,27 +100,27 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
           </div>
           <dl className="mt-4 space-y-1 text-sm">
             <div className="flex justify-between">
-              <dt className="text-slate-500">{t("subtotal")}</dt>
+              <dt className="text-dim">{t("subtotal")}</dt>
               <dd>
                 <Uzs value={sale.subtotal} />
               </dd>
             </div>
             {sale.discount > 0n && (
               <div className="flex justify-between">
-                <dt className="text-slate-500">{t("discount")}</dt>
+                <dt className="text-dim">{t("discount")}</dt>
                 <dd>
                   −<Uzs value={sale.discount} />
                 </dd>
               </div>
             )}
             <div className="flex justify-between text-base">
-              <dt className="font-bold">{t("total")}</dt>
+              <dt className="font-medium">{t("total")}</dt>
               <dd>
                 <Uzs value={sale.total} strong />
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">{t("type")}</dt>
+              <dt className="text-dim">{t("type")}</dt>
               <dd>
                 {t(`types.${sale.type}`)}
                 {sale.method && ` · ${c(`methods.${sale.method}`)}`}
@@ -134,7 +134,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
             <Card>
               <CardHeader title={t("return")} subtitle={t("returnLead")} />
               <Form action={returnSaleAction.bind(null, slug, sale.id)}>
-                <Checkboxes name="itemIds" legend={t("returnItems")} options={returnable.map((l) => ({ value: l.id, label: `${l.name} ${l.variant ?? ""}${l.imei ? ` · ${l.imei}` : ""}` }))} />
+                <Checkboxes name="itemIds" legend={t("returnItems")} options={returnable.map((l) => ({ value: l.id, label: `${l.name} ${l.variant ?? ""}${l.serial ? ` · ${l.serial}` : ""}` }))} />
                 <Field name="reason" label={t("reason")} />
                 <Submit>{t("returnSubmit")}</Submit>
               </Form>
@@ -157,7 +157,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
                   <li key={r.id} className="flex justify-between gap-3">
                     <span>
                       {formatDateTime(r.createdAt)}
-                      <span className="block text-xs text-slate-500">{r.reason}</span>
+                      <span className="block text-xs text-dim">{r.reason}</span>
                     </span>
                     <Uzs value={r.amount} />
                   </li>

@@ -1,7 +1,7 @@
 "use client";
 
-import { animate, MotionConfig, useInView, useReducedMotion } from "motion/react";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { MotionConfig } from "motion/react";
+import type { CSSProperties, ReactNode } from "react";
 
 // Shared motion primitives. MotionConfig turns transforms off for users who ask the OS for
 // reduced motion; opacity still fades.
@@ -64,34 +64,5 @@ export function StaggerItem({ as: Component = "div", className = "", children, i
     <Component id={id} className={`stagger-item ${className}`}>
       {children}
     </Component>
-  );
-}
-
-// Counts up from 0 once visible. Screen readers get the final value only.
-export function CountUp({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    const node = ref.current;
-    if (!inView || !node) return;
-    if (reduce) {
-      node.textContent = String(value);
-      return;
-    }
-    const controls = animate(0, value, {
-      duration: 0.9,
-      ease: EASE_OUT,
-      onUpdate: (v) => (node.textContent = String(Math.round(v))),
-    });
-    return () => controls.stop();
-  }, [inView, reduce, value]);
-  return (
-    <>
-      <span className="sr-only">{value}</span>
-      <span ref={ref} aria-hidden className="tabular-nums">
-        0
-      </span>
-    </>
   );
 }

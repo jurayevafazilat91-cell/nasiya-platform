@@ -6,9 +6,7 @@ import { StaffTable } from "@/components/staff-table";
 import { FilterChips } from "@/components/store-nav";
 import { Card, CardHeader, DOTS } from "@/components/ui";
 import { requirePermission } from "@/server/auth/session";
-import { hasAll } from "@/server/authz/permissions";
 import { listBranches } from "@/server/services/branches";
-import { listRoles } from "@/server/services/roles";
 import { listStaff } from "@/server/services/staff";
 import { createStaffAction } from "../actions";
 
@@ -21,17 +19,12 @@ export default async function StaffPage({
 }) {
   const [{ slug }, { status }] = await Promise.all([params, searchParams]);
   const actor = await requirePermission(slug, "staff.manage");
-  const [members, roles, branchList, t, app, common] = await Promise.all([
+  const [members, branchList, t, common] = await Promise.all([
     listStaff(actor),
-    listRoles(actor),
     listBranches(actor),
     getTranslations("staff"),
-    getTranslations("app"),
     getTranslations("common"),
   ]);
-  const roleLabel = (r: { isSystem: boolean; key: string; name: string }) => (r.isSystem ? app(`roles.${r.key}`) : r.name);
-  // Only what the actor may hand out (D-019); the service checks it again.
-  const roleOptions = roles.filter((r) => hasAll(actor.permissions, r.permissions)).map((r) => ({ value: r.id, label: roleLabel(r) }));
   const branchOptions = branchList.map((b) => ({ value: b.id, label: b.name }));
   const branchName = (id: string) => branchList.find((b) => b.id === id)?.name ?? "—";
 
@@ -52,14 +45,14 @@ export default async function StaffPage({
       <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
         <FilterChips label={t("filters")} items={chips} />
       </PageHero>
-      <Stagger className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <Stagger className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
         <StaggerItem>
           <Card>
             <CardHeader title={t("list")} subtitle={t("listLead")} />
             {members.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">{t("empty")}</p>
+              <p className="py-8 text-center text-sm text-dim">{t("empty")}</p>
             ) : shown.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">{t("noMatches")}</p>
+              <p className="py-8 text-center text-sm text-dim">{t("noMatches")}</p>
             ) : (
               <StaffTable slug={slug} members={shown} actorId={actor.userId} branchName={branchName} />
             )}
@@ -72,7 +65,6 @@ export default async function StaffPage({
               <Field name="name" label={t("name")} autoComplete="off" />
               <Field name="phone" label={t("phone")} type="tel" autoComplete="off" hint={t("phoneHint")} />
               <Field name="password" label={t("tempPassword")} type="password" autoComplete="new-password" hint={t("tempPasswordHint")} />
-              <Checkboxes name="roleIds" legend={t("roles")} options={roleOptions} />
               <Checkboxes name="branchIds" legend={t("branches")} options={branchOptions} hint={t(actor.branchIds.length ? "branchesHintScoped" : "branchesHint")} />
               <Submit>{t("create")}</Submit>
             </Form>

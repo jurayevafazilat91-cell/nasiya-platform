@@ -1,10 +1,8 @@
-import { and, desc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   agreements,
   branches,
   customers,
-  inventoryBalances,
-  inventoryUnits,
   paymentReversals,
   payments,
   productVariants,
@@ -65,7 +63,7 @@ async function openDebt(tx: Parameters<Parameters<typeof inTenant>[1]>[0], actor
   };
 }
 
-// The store overview (PRD B-1): today, the last 7 days, debt and stock.
+// The store overview (PRD B-1): today, the last 7 days and debt.
 export async function dashboard(actor: Membership) {
   ensure(actor, "report.full");
   const today = businessDate();
@@ -97,10 +95,6 @@ export async function dashboard(actor: Membership) {
       .select({ n: sql<number>`count(*)::int` })
       .from(agreements)
       .where(and(inScope(actor, agreements.branchId), eq(agreements.status, "pending")));
-    const [low] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(inventoryBalances)
-      .where(and(inScope(actor, inventoryBalances.branchId), sql`${inventoryBalances.lowStock} > 0`, lte(inventoryBalances.onHand, inventoryBalances.lowStock)));
     const todaySales = byDay.find((d) => d.day === today);
     return {
       today,
@@ -109,7 +103,6 @@ export async function dashboard(actor: Membership) {
       collected: collected.total - reversedToday.total,
       dueToday: due.total,
       pendingAgreements: pending.n,
-      lowStock: low.n,
       week: days(weekStart, today).map((d) => ({ day: d, total: byDay.find((x) => x.day === d)?.total ?? 0n })),
       ...(await openDebt(tx, actor, today)),
     };
@@ -226,31 +219,6 @@ export async function receivablesReport(actor: Membership) {
       .orderBy(desc(agreementOverdue(today)))
       .limit(50);
     return { ...debt, worst: worst.map((w) => ({ ...w, daysLate: w.oldest ? daysBetween(w.oldest, today) : 0 })) };
-  });
-}
-
-// Stock on hand by branch; its value at cost only with cost.view (PRD J-4).
-export async function inventoryReport(actor: Membership) {
-  ensure(actor, "report.full");
-  const showCost = actor.permissions.has("cost.view");
-  return inTenant(actor, async (tx) => {
-    const rows = await tx
-      .select({ branchName: branches.name, items: sql<number>`coalesce(sum(${inventoryBalances.onHand}), 0)::int`, value: sumOf(sql`${inventoryBalances.onHand} * ${productVariants.cost}`) })
-      .from(inventoryBalances)
-      .innerJoin(branches, eq(branches.id, inventoryBalances.branchId))
-      .innerJoin(productVariants, eq(productVariants.id, inventoryBalances.variantId))
-      .where(inScope(actor, inventoryBalances.branchId))
-      .groupBy(branches.name);
-    const low = await tx
-      .select({ branchName: branches.name, name: products.name, variant: productVariants.name, onHand: inventoryBalances.onHand, lowStock: inventoryBalances.lowStock })
-      .from(inventoryBalances)
-      .innerJoin(branches, eq(branches.id, inventoryBalances.branchId))
-      .innerJoin(productVariants, eq(productVariants.id, inventoryBalances.variantId))
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(inScope(actor, inventoryBalances.branchId), sql`${inventoryBalances.lowStock} > 0`, lte(inventoryBalances.onHand, inventoryBalances.lowStock)))
-      .limit(100);
-    const [inTransit] = await tx.select({ n: sql<number>`count(*)::int` }).from(inventoryUnits).where(and(inScope(actor, inventoryUnits.branchId), eq(inventoryUnits.status, "in_transit")));
-    return { byBranch: rows.map((r) => ({ ...r, value: showCost ? r.value : null })), low, inTransit: inTransit.n };
   });
 }
 

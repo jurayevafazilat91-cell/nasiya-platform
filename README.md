@@ -1,8 +1,8 @@
 # Nasiya Platform
 
-Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements, payments, cash and stock, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
+Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements, payments and cash, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
 
-**Status:** Phases 0–11 of the roadmap ([docs/PRD.md](docs/PRD.md) §6): tenancy with PostgreSQL row-level security, staff and roles, catalogue and IMEI stock, customers, POS (cash and installment sales), PQ-294 checks and printable contract, payments with allocation, credit, reversal and reconciliation, cash sessions, reports and CSV export, notifications and reminders, customer portal, storefront, plans and platform administration. Synthetic data only (gate G1).
+**Status:** Phases 0–11 of the roadmap ([docs/PRD.md](docs/PRD.md) §6): tenancy with PostgreSQL row-level security, staff (one role: seller), catalogue, customers, POS (cash and installment sales), PQ-294 checks and printable contract, payments with allocation, credit, reversal and reconciliation, cash sessions, reports and CSV export, notifications and reminders, customer portal, storefront, plans and platform administration. Synthetic data only (gate G1).
 
 ## Requirements
 

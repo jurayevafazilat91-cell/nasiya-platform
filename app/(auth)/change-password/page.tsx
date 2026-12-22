@@ -10,8 +10,8 @@ export default async function ChangePasswordPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-stone-600">{t("lead")}</p>
+        <h1 className="text-2xl font-medium">{t("title")}</h1>
+        <p className="text-dim">{t("lead")}</p>
       </div>
       <ChangePasswordForm />
     </div>

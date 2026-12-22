@@ -8,7 +8,7 @@ Status: proposed, 2026-12-21. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA
 |---|---|---|
 | Other tenants' data | Unscoped query, IDOR, forged `tenantId` | Tenant from session only; composite FKs; RLS forced; UUIDs; isolation tests per module |
 | Payment ledger | Edit/delete to hide theft; double posting | Append-only grants; reversals with reason; idempotency keys; audit with hash chain |
-| Staff accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; sessions revoked on deactivation and on an owner/manager password reset (role and branch changes need no revocation: permissions are read from the database on every request); must-change-password for created staff; per-store staff accounts so a reset never reaches another store (DECISIONS D-018) |
+| Staff accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; sessions revoked on deactivation and on a password reset by a colleague (branch changes need no revocation: permissions are read from the database on every request); must-change-password for created staff; per-store staff accounts so a reset never reaches another store (DECISIONS D-018) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
 | Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports permission-gated and audited; phone masking |
 | Files | Public exposure, malicious upload | Private bucket; signed URLs (≤ 5 min); MIME/size allow-list; image re-encode |
@@ -40,11 +40,11 @@ Status: proposed, 2026-12-21. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA
 Logged actions (actor, tenant, branch, action, object, timestamp, safe diff, request ID):
 
 - Sign-in success/failure, password reset, session revocation.
-- Staff invite, role, permission, branch changes; membership removal. Implemented action names (Phase 2): `staff.create`, `staff.update_access`, `staff.password_reset`, `staff.deactivate`, `staff.activate`, `role.create`, `role.update`, `role.delete`, `branch.create`, `branch.rename`, `branch.deactivate`, `branch.activate`, and platform events `auth.sign_in`, `auth.sign_in_failed`, `auth.password_reset`, `auth.password_change`.
+- Staff and branch changes; membership removal. Implemented action names (Phase 2): `staff.create`, `staff.update_access`, `staff.password_reset`, `staff.deactivate`, `staff.activate`, `branch.create`, `branch.rename`, `branch.deactivate`, `branch.activate`, and platform events `auth.sign_in`, `auth.sign_in_failed`, `auth.password_reset`, `auth.password_change`.
 - Customer create/edit/merge; portal token issue/revoke.
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.
 - Payment create, allocation, reversal, refund; cash session open/close and difference.
-- Inventory receive, adjust, transfer, return; discounts above limit and who approved.
+- Returns; discounts.
 - Exports and settings changes.
 
 Never logged: passwords, tokens, session IDs, full payment credentials. `audit_logs` is append-only for the app role; each row stores `hash = sha256(prev_hash || row)` to make tampering evident.

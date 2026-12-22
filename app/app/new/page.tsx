@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
+import { PublicShell } from "@/components/data";
 import { Reveal } from "@/components/motion";
-import { PageHero } from "@/components/page-hero";
 import { TopBar } from "@/components/top-bar";
 import { requireUser } from "@/server/auth/session";
 import { StoreForm } from "./store-form";
@@ -11,14 +11,10 @@ export default async function NewStorePage() {
   // Staff accounts belong to one store and cannot open their own (DECISIONS D-018).
   const staff = Boolean(user.username);
   return (
-    <>
-      <TopBar />
-      <main>
-        <PageHero title={t("createTitle")} lead={staff ? undefined : t("createLead")} />
-        <Reveal delay={0.1} className="mx-auto mt-4 max-w-md rounded-3xl bg-white p-6 shadow-card sm:p-8">
-          {staff ? <p className="text-slate-700 text-pretty">{errors("staffNoStores")}</p> : <StoreForm />}
-        </Reveal>
-      </main>
-    </>
+    <PublicShell header={<TopBar />} title={t("createTitle")} lead={staff ? undefined : t("createLead")}>
+      <Reveal delay={0.1} className="frame-light relative mx-auto max-w-md">
+        <div className="card relative p-6 sm:p-8">{staff ? <p className="text-soft text-pretty">{errors("staffNoStores")}</p> : <StoreForm />}</div>
+      </Reveal>
+    </PublicShell>
   );
 }

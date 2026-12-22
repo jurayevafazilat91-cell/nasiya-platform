@@ -36,14 +36,14 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
           ) : undefined
         }
       />
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-3xl font-bold">
+              <p className="text-3xl font-medium">
                 <Uzs value={p.amount} />
               </p>
-              <p className="text-sm text-slate-500">{formatDateTime(p.receivedAt)}</p>
+              <p className="text-sm text-dim">{formatDateTime(p.receivedAt)}</p>
             </div>
             <PrintButton label={c("print")} />
           </div>
@@ -64,9 +64,9 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
               [t("remaining"), <Uzs key="r" value={data.remaining} strong />],
             ]}
           />
-          <h2 className="mt-6 mb-2 text-sm font-bold">{t("allocations")}</h2>
-          <ul className="divide-y divide-slate-100 text-sm">
-            {data.allocations.length === 0 && <li className="py-2 text-slate-500">{t("noAllocations")}</li>}
+          <h2 className="mt-6 mb-2 text-sm font-medium">{t("allocations")}</h2>
+          <ul className="divide-y divide-line text-sm">
+            {data.allocations.length === 0 && <li className="py-2 text-dim">{t("noAllocations")}</li>}
             {data.allocations.map((x) => (
               <li key={x.seq} className="flex justify-between py-2">
                 <span>
@@ -76,14 +76,14 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
               </li>
             ))}
           </ul>
-          {p.note && <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm text-slate-600">{p.note}</p>}
+          {p.note && <p className="mt-4 rounded-xl bg-inset px-4 py-3 text-sm text-dim">{p.note}</p>}
         </Card>
 
         <div className="space-y-4 print:hidden">
           {data.reversal && (
             <Card>
               <CardHeader title={t("reversal")} />
-              <p className="text-sm text-slate-600">{formatDateTime(data.reversal.createdAt)}</p>
+              <p className="text-sm text-dim">{formatDateTime(data.reversal.createdAt)}</p>
               <p className="mt-1 text-sm">{data.reversal.reason}</p>
             </Card>
           )}

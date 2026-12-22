@@ -3,44 +3,47 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { SPRING } from "@/components/motion";
 
-const pill =
-  "relative flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-150";
+export type NavGroup = { label: string; links: { href: string; label: string; icon: ReactNode }[] };
 
-// Store section links on the dark bar; the layout passes only those the member may open. The
-// active pill slides between sections.
-export function StoreNav({ label, links }: { label: string; links: { href: string; label: string }[] }) {
+// Store sections, grouped as in the shot's sidebar; the layout passes only those the member may
+// open. The active section sits in a lit box.
+export function StoreNav({ label, groups }: { label: string; groups: NavGroup[] }) {
   const pathname = usePathname();
   // The deepest matching section wins (Settings and Settings › Staff both match /settings/staff).
   // The first link is the store overview: active only on its own page.
-  const current = links
-    .filter((l, i) => (i === 0 ? pathname === l.href : pathname === l.href || pathname.startsWith(`${l.href}/`)))
+  const current = groups
+    .flatMap((g) => g.links)
+    .filter((l, i) => pathname === l.href || (i > 0 && pathname.startsWith(`${l.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav aria-label={label} className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:pb-0">
-      <ul className="flex w-max gap-1 lg:w-auto lg:flex-wrap">
-        {links.map((link) => {
-          const active = link.href === current;
-          return (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                aria-current={active ? "page" : undefined}
-                className={`${pill} text-white/60 hover:text-white aria-[current=page]:text-white`}
-              >
-                {active && <motion.span layoutId="store-nav-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-ink-800 ring-1 ring-white/10" />}
-                <span className="relative">{link.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label={label} className="space-y-5">
+      {groups.map((group) => (
+        <div key={group.label}>
+          <p className="mb-1.5 text-[11px] tracking-wide text-faint uppercase">{group.label}</p>
+          <ul>
+            {group.links.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  aria-current={link.href === current ? "page" : undefined}
+                  className="flex min-h-9 items-center gap-3 rounded-[9px] border border-transparent text-sm font-light text-dim transition-colors hover:text-white aria-[current=page]:card-inner aria-[current=page]:my-1 aria-[current=page]:rounded-[9px] aria-[current=page]:px-3.5 aria-[current=page]:font-normal aria-[current=page]:text-white [&>svg]:size-4 [&>svg]:shrink-0"
+                >
+                  {link.icon}
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }
 
-// Filter chips inside a PageHero (links, so filtering works without JavaScript too).
+// Filter chips of a page head (links, so filtering works without JavaScript too).
 export function FilterChips({
   label,
   items,
@@ -50,20 +53,20 @@ export function FilterChips({
 }) {
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-1.5">
         {items.map((item) => (
           <li key={item.href}>
             <Link
               href={item.href}
               scroll={false}
               aria-current={item.active ? "page" : undefined}
-              className={`${pill} pressable bg-ink-800 text-white/75 hover:text-white aria-[current=page]:text-ink-950`}
+              className="relative flex items-center whitespace-nowrap rounded-[9px] px-3.5 py-2 text-sm text-dim transition-colors hover:text-white aria-[current=page]:text-white"
             >
-              {item.active && <motion.span layoutId="filter-chip" transition={SPRING} className="absolute inset-0 rounded-full bg-white" />}
+              {item.active && <motion.span layoutId="filter-chip" transition={SPRING} className="card-inner absolute inset-0 rounded-[9px]!" />}
               <span className="relative flex items-center gap-2">
                 {item.dot && <span aria-hidden className={`size-1.5 rounded-full ${item.dot}`} />}
                 {item.label}
-                {item.count !== undefined && <span className="tabular-nums opacity-60">{item.count}</span>}
+                {item.count !== undefined && <span className="text-faint tabular-nums">{item.count}</span>}
               </span>
             </Link>
           </li>

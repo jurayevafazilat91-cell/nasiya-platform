@@ -14,19 +14,19 @@ export default async function BranchesPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>} />
-      <Stagger className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <Stagger className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <StaggerItem>
           <Card>
             <CardHeader title={t("list")} subtitle={t("listLead")} />
             {list.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">{t("empty")}</p>
+              <p className="py-8 text-center text-sm text-dim">{t("empty")}</p>
             ) : (
               <Stagger as="ul" className="space-y-3" step={0.05}>
                 {list.map((branch) => (
                   <StaggerItem
                     as="li"
                     key={branch.id}
-                    className="grid gap-4 rounded-2xl bg-muted p-4 transition-shadow duration-300 hover:shadow-card sm:grid-cols-[1fr_auto] sm:items-end"
+                    className="grid grid-cols-1 gap-4 rounded-xl bg-inset p-4 sm:grid-cols-[1fr_auto] sm:items-end"
                   >
                     <Form action={renameBranchAction.bind(null, slug, branch.id)} className="flex flex-wrap items-end gap-3">
                       <div className="min-w-48 flex-1">

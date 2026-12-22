@@ -25,7 +25,7 @@ export default async function CashPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHero title={t("title")} lead={mine ? t("openLead", { branch: mine.branchName }) : t("closedLead")} />
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           {selected && (
             <Card>
@@ -33,22 +33,22 @@ export default async function CashPage({ params, searchParams }: { params: Promi
                 title={t("session", { cashier: selected.cashierName, branch: selected.branchName })}
                 subtitle={`${formatDateTime(selected.openedAt)}${selected.closedAt ? ` — ${formatDateTime(selected.closedAt)}` : ""}`}
               />
-              <dl className="mb-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-slate-500">{t("float")}</dt>
-                  <dd className="font-bold">
+              <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-inset p-3">
+                  <dt className="text-xs text-dim">{t("float")}</dt>
+                  <dd className="font-medium">
                     <Uzs value={selected.openingFloat} />
                   </dd>
                 </div>
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-slate-500">{t("expected")}</dt>
-                  <dd className="font-bold">
+                <div className="rounded-xl bg-inset p-3">
+                  <dt className="text-xs text-dim">{t("expected")}</dt>
+                  <dd className="font-medium">
                     <Uzs value={selected.expectedAmount ?? selected.expectedNow} />
                   </dd>
                 </div>
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-slate-500">{t("counted")}</dt>
-                  <dd className="font-bold">{selected.countedAmount !== null ? <Uzs value={selected.countedAmount} /> : "—"}</dd>
+                <div className="rounded-xl bg-inset p-3">
+                  <dt className="text-xs text-dim">{t("counted")}</dt>
+                  <dd className="font-medium">{selected.countedAmount !== null ? <Uzs value={selected.countedAmount} /> : "—"}</dd>
                 </div>
               </dl>
               <div className={table.wrap}>
@@ -66,7 +66,7 @@ export default async function CashPage({ params, searchParams }: { params: Promi
                       <tr key={m.id} className={table.row}>
                         <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(m.createdAt)}</td>
                         <td className={table.td}>{t(`kinds.${m.kind}`)}</td>
-                        <td className={`${table.td} text-right ${m.amount < 0n ? "text-rose-600" : ""}`}>
+                        <td className={`${table.td} text-right ${m.amount < 0n ? "text-down" : ""}`}>
                           <Uzs value={m.amount} strong />
                         </td>
                       </tr>
@@ -75,7 +75,7 @@ export default async function CashPage({ params, searchParams }: { params: Promi
                 </table>
               </div>
               {mayClose(selected) && (
-                <Form action={closeSessionAction.bind(null, slug, selected.id)} className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <Form action={closeSessionAction.bind(null, slug, selected.id)} className="mt-4 grid grid-cols-1 gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <Field name="counted" label={t("countedInput")} inputMode="numeric" />
                   <Field name="note" label={t("note")} />
                   <Submit>{t("close")}</Submit>
@@ -103,7 +103,7 @@ export default async function CashPage({ params, searchParams }: { params: Promi
                     return (
                       <tr key={s.id} className={table.row}>
                         <td className={table.td}>
-                          <Link href={`${base}?s=${s.id}`} className="font-semibold whitespace-nowrap hover:underline" aria-current={s.id === selectedId ? "true" : undefined}>
+                          <Link href={`${base}?s=${s.id}`} className="font-medium whitespace-nowrap hover:underline" aria-current={s.id === selectedId ? "true" : undefined}>
                             {formatDateTime(s.openedAt)}
                           </Link>
                           {!s.closedAt && (
@@ -117,7 +117,7 @@ export default async function CashPage({ params, searchParams }: { params: Promi
                         <td className={`${table.td} text-right`}>
                           <Uzs value={s.expectedAmount ?? s.expectedNow} />
                         </td>
-                        <td className={`${table.td} text-right ${diff && diff !== 0n ? "font-bold text-rose-600" : ""}`}>{diff === null ? "—" : <Uzs value={diff} />}</td>
+                        <td className={`${table.td} text-right ${diff && diff !== 0n ? "font-medium text-down" : ""}`}>{diff === null ? "—" : <Uzs value={diff} />}</td>
                       </tr>
                     );
                   })}

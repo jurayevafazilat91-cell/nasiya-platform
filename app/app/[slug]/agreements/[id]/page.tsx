@@ -38,19 +38,19 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
         }
         actions={
           <>
-            <Link href={`${base}/agreements/${a.id}/contract`} className="pressable rounded-full bg-white px-4 py-2 text-sm font-bold text-ink-950 hover:bg-white/90">
+            <Link href={`${base}/agreements/${a.id}/contract`} className="btn-violet">
               {t("contract")}
             </Link>
-            <Link href={`${base}/sales/${a.saleId}`} className="pressable rounded-full bg-ink-800 px-4 py-2 text-sm font-bold text-white hover:bg-ink-700">
+            <Link href={`${base}/sales/${a.saleId}`} className="btn">
               {t("sale")}
             </Link>
           </>
         }
       />
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Card>
-            <dl className="grid gap-3 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <InfoTile label={t("customer")}>
                 <Link href={`${base}/customers/${a.customerId}`} className="hover:underline">
                   {data.customerName}
@@ -77,8 +77,8 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
               <InfoTile label={t("overdue")}>{data.overdue > 0n ? <Uzs value={data.overdue} /> : "—"}</InfoTile>
             </dl>
             {a.warnings.length > 0 && (
-              <div role="note" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <p className="font-bold">{t("pq294Title")}</p>
+              <div role="note" className="mt-4 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn">
+                <p className="font-medium">{t("pq294Title")}</p>
                 <ul className="mt-1 list-disc pl-5">
                   {a.warnings.map((w) => (
                     <li key={w}>{t(`pq294.${w}`)}</li>
@@ -140,7 +140,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                   {data.payments.map((p) => (
                     <tr key={p.id} className={table.row}>
                       <td className={table.td}>
-                        <Link href={`${base}/payments/${p.id}`} className="mr-2 font-bold hover:underline">
+                        <Link href={`${base}/payments/${p.id}`} className="mr-2 font-medium hover:underline">
                           №{p.number}
                         </Link>
                         {p.reversed && <Badge tone="gray">{t("reversed")}</Badge>}
@@ -148,7 +148,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                       <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(p.receivedAt)}</td>
                       <td className={table.td}>{c(`methods.${p.method}`)}</td>
                       <td className={table.td}>{p.cashierName}</td>
-                      <td className={`${table.td} text-right ${p.reversed ? "text-slate-400 line-through" : ""}`}>
+                      <td className={`${table.td} text-right ${p.reversed ? "text-faint line-through" : ""}`}>
                         <Uzs value={p.amount} strong />
                       </td>
                     </tr>
@@ -161,7 +161,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
 
         <div className="space-y-4">
           {a.status === "pending" && can("agreement.confirm") && (
-            <Card className="border border-brand-200">
+            <Card className="border border-brand-400/40">
               <CardHeader title={t("confirm")} subtitle={t("confirmLead")} />
               <Form action={confirmAgreementAction.bind(null, slug, a.id)}>
                 {a.warnings.length > 0 && <Toggle name="warningsExplained" label={t("warningsExplained")} />}
@@ -202,22 +202,22 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3">
-                  <dt className="text-slate-500">{label}</dt>
-                  <dd className="font-semibold">{value}</dd>
+                  <dt className="text-dim">{label}</dt>
+                  <dd className="font-medium">{value}</dd>
                 </div>
               ))}
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">{t("hash")}</dt>
+                <dt className="text-dim">{t("hash")}</dt>
                 <dd className="truncate font-mono text-xs" title={a.termsHash}>
                   {a.termsHash.slice(0, 16)}…
                 </dd>
               </div>
             </dl>
-            <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
+            <ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
               {data.lines.map((l, i) => (
                 <li key={i} className="flex justify-between gap-3">
                   <span>
-                    {l.name} {l.variant} {l.imei && <span className="font-mono text-xs text-slate-500">{l.imei}</span>}
+                    {l.name} {l.variant} {l.serial && <span className="font-mono text-xs text-dim">{l.serial}</span>}
                   </span>
                   <Uzs value={l.lineTotal} />
                 </li>

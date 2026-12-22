@@ -1,36 +1,127 @@
 {
   "meta": {
     "title": "Nasiya Platform",
-    "description": "Elektronika doʻkonlari uchun muddatli toʻlov, savdo va ombor hisobi."
+    "description": "Elektronika doʻkonlari uchun muddatli toʻlov, savdo va kassa hisobi."
   },
   "nav": {
     "signIn": "Kirish",
     "signUp": "Roʻyxatdan oʻtish",
     "signOut": "Chiqish",
     "dashboard": "Kabinet",
-    "language": "Til"
+    "language": "Til",
+    "features": "Imkoniyatlar",
+    "benefits": "Afzalliklar",
+    "pricing": "Tariflar",
+    "staff": "Xodim kirishi",
+    "sections": "Sayt boʻlimlari",
+    "menu": "Menyu"
   },
   "home": {
     "title": "Nasiya savdosini daftarsiz yuriting",
-    "lead": "Shartnoma, toʻlov jadvali, kassa va ombor bir joyda. Har bir doʻkon maʼlumoti alohida va himoyalangan.",
+    "lead": "Shartnoma, toʻlov jadvali va kassa bir joyda. Elektronika doʻkoningizdagi har bir soʻm va har bir toʻlov muddati doim koʻz oldingizda turadi.",
     "cta": "Doʻkon ochish",
     "ctaSignedIn": "Kabinetga oʻtish",
-    "points": {
-      "schedule": "Toʻlov jadvali avtomatik tuziladi, qoldiq va kechikish aniq koʻrinadi.",
-      "roles": "Sotuvchi, kassir va omborchi faqat oʻz vazifasini koʻradi.",
-      "audit": "Har bir muhim amal jurnalga yoziladi va oʻchirib boʻlmaydi."
+    "kicker": {
+      "a": "Oʻzbekcha va ruscha",
+      "b": "Soʻmda hisob"
     },
-    "kicker": "Elektronika doʻkonlari uchun",
-    "featuresTitle": "Doʻkon ishi bir joyda",
+    "modules": {
+      "title": "Doʻkon ishining hammasi bitta tizimda",
+      "pos": "Sotuv",
+      "credit": "Nasiya",
+      "payments": "Toʻlovlar",
+      "customers": "Mijozlar",
+      "cash": "Kassa",
+      "reports": "Hisobotlar"
+    },
     "features": {
-      "schedule": "Toʻlov jadvali",
-      "roles": "Rollar va ruxsatlar",
-      "audit": "Amallar jurnali"
+      "title": "Doʻkon pulini oddiy koʻring",
+      "lead": "Savdo, nasiya va kassa bitta oynada: ortiqcha daftar va jadvallarsiz.",
+      "dashboard": {
+        "title": "Tushunarli boshqaruv paneli",
+        "text": "Bugungi savdo, tushum va qarz bir qarashda koʻrinadi."
+      },
+      "interface": {
+        "title": "Qulay interfeys",
+        "text": "Sotuv, toʻlov va mijozlar bir bosishda ochiladi, telefonda ham qulay."
+      },
+      "schedule": {
+        "title": "Avtomatik toʻlov jadvali",
+        "text": "Har oylik toʻlov, qoldiq va kechikish kunlari oʻzi hisoblanadi."
+      },
+      "audit": {
+        "title": "Himoyalangan amallar",
+        "text": "Har bir muhim amal oʻchirib boʻlmaydigan jurnalga yoziladi."
+      }
+    },
+    "benefits": {
+      "title": "Zamonaviy doʻkon uchun yaratilgan",
+      "isolation": {
+        "title": "Maʼlumotlar himoyasi",
+        "text": "Har bir doʻkon maʼlumoti alohida saqlanadi: uni boshqa doʻkon koʻra olmaydi."
+      },
+      "goods": {
+        "title": "Har qanday elektronika",
+        "text": "Telefon, noutbuk yoki aksessuar. IMEI va seriya raqami chekda va shartnomada turadi."
+      },
+      "portal": {
+        "title": "Mijoz kabineti",
+        "text": "Mijoz shartnomasi va toʻlovlarini shaxsiy havola orqali oʻzi koʻradi."
+      },
+      "terms": {
+        "title": "Naqd yoki nasiya",
+        "text": "Ustama, boshlangʻich toʻlov va oylar soniga qarab jadval darhol hisoblanadi."
+      },
+      "reports": {
+        "title": "Aniq hisobotlar",
+        "text": "Savdo, tushum va qarzdorlik kunlar boʻyicha. CSV faylga eksport qilinadi."
+      }
+    },
+    "mock": {
+      "store": "Namuna",
+      "plan": "Sinov rejimi",
+      "search": "Qidirish uchun yozing...",
+      "overdue": "Kechikkan",
+      "sales": "Bugungi savdo",
+      "collected": "Bugun yigʻildi",
+      "debt": "Mijozlar qarzi",
+      "currency": "Soʻm",
+      "pay": "Toʻlov",
+      "history": "Tarix",
+      "contract": "Shartnoma",
+      "active": "Faol",
+      "rest": "Qoldiq",
+      "remind": "Eslatma",
+      "actions": "Amallar",
+      "all": "Hammasi",
+      "week": "Haftalik savdo",
+      "weekTab": "Hafta",
+      "monthTab": "Oy",
+      "best": "yuqori",
+      "sale": "Savdo",
+      "income": "Tushum",
+      "recent": "Soʻnggi amallar",
+      "thisWeek": "Shu hafta",
+      "phone": "Smartfon",
+      "laptop": "Noutbuk",
+      "watch": "Soat",
+      "cash": "Naqd",
+      "credit": "Nasiya",
+      "tiles": {
+        "sale": "Sotuv",
+        "scan": "IMEI",
+        "pay": "Toʻlov",
+        "customer": "Mijoz",
+        "discount": "Chegirma",
+        "cash": "Kassa",
+        "report": "Hisobot",
+        "more": "Yana"
+      }
     }
   },
   "signUp": {
     "title": "Doʻkoningizni oching",
-    "lead": "Egasi hisobi va doʻkon bir vaqtda yaratiladi.",
+    "lead": "Hisobingiz va doʻkon bir vaqtda yaratiladi.",
     "name": "Ismingiz",
     "email": "Email",
     "password": "Parol",
@@ -68,21 +159,8 @@
     "chooseTitle": "Doʻkonni tanlang",
     "newStore": "Yangi doʻkon",
     "createTitle": "Doʻkon yaratish",
-    "createLead": "Doʻkon, asosiy filial va sizning egasi rolingiz yaratiladi.",
+    "createLead": "Doʻkon va asosiy filial yaratiladi.",
     "createSubmit": "Doʻkon yaratish",
-    "signedInAs": "Hisob: {name}",
-    "yourRoles": "Rollaringiz",
-    "store": "Doʻkon",
-    "address": "Manzil",
-    "dashboardTitle": "Boshqaruv paneli",
-    "phaseNote": "Katalog, mijozlar, savdo va nasiya shartnomalari keyingi bosqichlarda qoʻshiladi.",
-    "roles": {
-      "owner": "Egasi",
-      "manager": "Menejer",
-      "seller": "Sotuvchi",
-      "cashier": "Kassir",
-      "warehouse": "Omborchi"
-    },
     "storesLead": "Qaysi doʻkonda ishlaysiz?"
   },
   "notFound": {
@@ -101,17 +179,11 @@
     "signUpFailed": "Hisob yaratilmadi. Bu email bilan hisob boʻlsa, tizimga kiring yoki parolni tiklang.",
     "resetFailed": "Havola eskirgan yoki notoʻgʻri. Yangisini soʻrang.",
     "tooManyRequests": "Urinishlar juda koʻp. Birozdan soʻng qayta urining.",
-    "generic": "Xatolik yuz berdi. Qayta urining.",
     "branchName": "Filial nomi 2–100 belgidan iborat boʻlsin.",
     "branchNameTaken": "Bu nomdagi filial allaqachon bor.",
     "lastBranch": "Oxirgi faol filialni faolsizlantirib boʻlmaydi.",
-    "roleName": "Rol nomi 2–100 belgidan iborat boʻlsin.",
-    "permissions": "Kamida bitta ruxsatni tanlang.",
-    "systemRole": "Tizim rolini oʻzgartirib boʻlmaydi.",
-    "roleInUse": "Rol xodimlarga biriktirilgan, uni oʻchirib boʻlmaydi.",
     "forbidden": "Bu amal uchun huquqingiz yoʻq.",
     "notFound": "Maʼlumot topilmadi. Sahifani yangilang.",
-    "roleIds": "Kamida bitta rolni tanlang.",
     "branchIds": "Filiallarni qayta tanlang.",
     "phone": "Telefon raqamini +998 90 123 45 67 koʻrinishida kiriting.",
     "phoneTaken": "Bu telefon raqamli xodim shu doʻkonda allaqachon bor.",
@@ -121,22 +193,10 @@
     "store": "Doʻkon manzilini toʻgʻri kiriting.",
     "invalidStaffCredentials": "Doʻkon manzili, telefon yoki parol notoʻgʻri.",
     "staffNoStores": "Xodim hisobi bilan yangi doʻkon ochib boʻlmaydi. Doʻkon ochish uchun email bilan roʻyxatdan oʻting.",
-    "insufficientStock": "Omborda yetarli tovar yoʻq.",
     "skuTaken": "Bu SKU band.",
-    "imeiTaken": "Bu IMEI allaqachon roʻyxatda.",
-    "serialTaken": "Bu seriya raqami allaqachon roʻyxatda.",
     "imeiInvalid": "IMEI notoʻgʻri (15 raqam, nazorat raqami mos kelmadi).",
-    "unitsRequired": "IMEI li tovar uchun har bir donaning kodini kiriting.",
-    "unitIdRequired": "Donani (IMEI) tanlang.",
-    "notSerialized": "Bu mahsulot IMEI siz hisoblanadi.",
     "qtyInvalid": "Sonini toʻgʻri kiriting.",
-    "useUnits": "IMEI li tovarni kodlari bilan kiriting.",
     "inactiveProduct": "Mahsulot nofaol.",
-    "serializedLocked": "Qoldigʻi bor mahsulotning IMEI turini oʻzgartirib boʻlmaydi.",
-    "unitUnavailable": "Bu dona sotuvda emas (sotilgan yoki boshqa filialda).",
-    "sameBranch": "Filiallar har xil boʻlsin.",
-    "emptyTransfer": "Koʻchirish uchun tovar tanlang.",
-    "alreadyReceived": "Bu koʻchirish allaqachon qabul qilingan.",
     "branchInactive": "Filial nofaol.",
     "planLimit": "Tarif limitiga yetdingiz. Tarifni oshiring.",
     "sessionOpen": "Sizda ochiq kassa allaqachon bor.",
@@ -184,14 +244,8 @@
     "branchId": "Filialni tanlang.",
     "variantId": "Mahsulotni tanlang.",
     "qty": "Sonini toʻgʻri kiriting.",
-    "unitCost": "Tannarxni soʻmda kiriting.",
-    "codes": "Kodlar juda koʻp.",
     "note": "Izoh 200 belgidan oshmasin.",
-    "delta": "Oʻzgarish nolga teng boʻlmasin (±10 000 gacha).",
     "reason": "Sababini yozing (3–300 belgi).",
-    "lowStock": "Chegara 0–100 000.",
-    "fromBranchId": "Qaysi filialdan — tanlang.",
-    "toBranchId": "Qaysi filialga — tanlang.",
     "fullName": "F.I.Sh. 2–100 belgidan iborat boʻlsin.",
     "phone2": "Qoʻshimcha telefonni +998 90 123 45 67 koʻrinishida kiriting.",
     "address": "Manzil 200 belgidan oshmasin.",
@@ -223,7 +277,9 @@
     "priceUzs": "Narxni soʻmda kiriting yoki boʻsh qoldiring.",
     "bhm": "BHM ni soʻmda kiriting.",
     "effectiveFrom": "Sanani kiriting.",
-    "warningsExplained": "Belgini qoʻying."
+    "warningsExplained": "Belgini qoʻying.",
+    "serialRequired": "IMEI yoki seriya raqamini kiriting.",
+    "serialRepeated": "Bitta IMEI yoki seriya raqami savatga ikki marta kiritilgan."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -256,7 +312,6 @@
     "label": "Doʻkon boʻlimlari",
     "overview": "Umumiy",
     "staff": "Xodimlar",
-    "roles": "Rollar",
     "branches": "Filiallar",
     "pos": "Sotuv",
     "sales": "Savdolar",
@@ -264,12 +319,22 @@
     "payments": "Toʻlovlar",
     "customers": "Mijozlar",
     "products": "Mahsulotlar",
-    "inventory": "Ombor",
     "cash": "Kassa",
     "reports": "Hisobotlar",
     "notifications": "Bildirishnomalar",
     "notificationsCount": "Bildirishnomalar ({count})",
-    "settings": "Sozlamalar"
+    "settings": "Sozlamalar",
+    "groups": {
+      "main": "Asosiy",
+      "sales": "Savdo",
+      "money": "Pul",
+      "store": "Doʻkon"
+    },
+    "menu": "Menyu",
+    "seller": "Sotuvchi",
+    "search": "Mijoz: ism yoki telefon",
+    "export": "Hisobot",
+    "storeSettings": "Doʻkon sozlamalari"
   },
   "branches": {
     "title": "Filiallar",
@@ -282,44 +347,16 @@
     "list": "Filiallar roʻyxati",
     "listLead": "Nomini oʻzgartiring yoki faolsizlantiring"
   },
-  "roles": {
-    "title": "Rollar",
-    "lead": "Tizim rollari oʻzgarmaydi. Kerak boʻlsa, ruxsatlardan oʻz rolingizni yigʻing.",
-    "system": "Tizim roli",
-    "custom": "Maxsus rol",
-    "permissionCount": "{count} ta ruxsat",
-    "memberCount": "{count} ta xodim",
-    "edit": "Tahrirlash",
-    "add": "Yangi rol",
-    "name": "Rol nomi",
-    "permissions": "Ruxsatlar",
-    "create": "Rol yaratish",
-    "created": "Rol yaratildi.",
-    "appliesNow": "Oʻzgarish shu roldagi xodimlarga darhol taʼsir qiladi.",
-    "delete": "Rolni oʻchirish",
-    "deleteHint": "Rol hech kimga biriktirilmagan, uni oʻchirish mumkin.",
-    "inUse": "Rol {count} ta xodimga biriktirilgan. Oʻchirishdan oldin uni xodimlardan olib tashlang.",
-    "list": "Rollar roʻyxati",
-    "listLead": "Tizim va maxsus rollar",
-    "colName": "Rol",
-    "colType": "Turi",
-    "colPermissions": "Ruxsatlar",
-    "colMembers": "Xodimlar"
-  },
   "permissions": {
     "store_settings": "Doʻkon sozlamalari",
     "billing_manage": "Obuna va toʻlov",
     "staff_manage": "Xodimlarni boshqarish",
     "product_manage": "Mahsulotlar",
     "cost_view": "Tannarx va foyda",
-    "inventory_receive": "Tovar qabul qilish",
-    "inventory_adjust": "Qoldiqni tuzatish",
-    "inventory_transfer": "Filiallararo koʻchirish",
     "customer_create": "Mijoz qoʻshish",
     "customer_edit": "Mijozni tahrirlash",
     "customer_merge": "Mijozlarni birlashtirish",
     "sale_create": "Sotuv",
-    "sale_discount": "Limitdan katta chegirma",
     "sale_cancel": "Sotuvni bekor qilish",
     "sale_return": "Qaytarish",
     "agreement_create": "Shartnoma tuzish",
@@ -339,12 +376,12 @@
     "title": "Xodim kirishi",
     "lead": "Doʻkon manzili, telefon raqamingiz va parolni kiriting.",
     "store": "Doʻkon manzili",
-    "storeHint": "Doʻkon egasidan soʻrang, masalan: texno-market.",
+    "storeHint": "Doʻkon rahbaridan soʻrang, masalan: texno-market.",
     "phone": "Telefon raqami",
     "phoneHint": "+998 90 123 45 67",
     "password": "Parol",
     "submit": "Kirish",
-    "ownerLink": "Doʻkon egasi sifatida email bilan kirish"
+    "ownerLink": "Email bilan kirish"
   },
   "changePassword": {
     "title": "Parolni almashtiring",
@@ -356,7 +393,7 @@
   },
   "staff": {
     "title": "Xodimlar",
-    "lead": "Xodim oʻz telefon raqami va parol bilan faqat shu doʻkonga kiradi. Rol va filial oʻzgarishi keyingi sahifa ochilishidayoq kuchga kiradi.",
+    "lead": "Xodim oʻz telefon raqami va parol bilan faqat shu doʻkonga kiradi. Hamma xodim — sotuvchi. Filial oʻzgarishi keyingi sahifa ochilishidayoq kuchga kiradi.",
     "empty": "Hali xodim yoʻq.",
     "you": "siz",
     "ownerLogin": "Email orqali kiradi",
@@ -370,12 +407,11 @@
     "phoneHint": "+998 90 123 45 67",
     "tempPassword": "Vaqtinchalik parol",
     "tempPasswordHint": "Kamida 10 ta belgi. Xodimga shaxsan bering.",
-    "roles": "Rollar",
     "branches": "Filiallar",
     "branchesHint": "Hech biri belgilanmasa, barcha filiallarga ruxsat beriladi.",
     "create": "Xodim qoʻshish",
     "created": "Xodim qoʻshildi. Unga doʻkon manzili, telefon va vaqtinchalik parolni bering.",
-    "access": "Rollar va filiallar",
+    "access": "Filiallar",
     "resetTitle": "Parolni tiklash",
     "resetLead": "Yangi vaqtinchalik parol oʻrnatiladi, xodim barcha qurilmalardan chiqariladi va keyingi kirishda parolni almashtiradi.",
     "resetSubmit": "Parolni tiklash",
@@ -388,9 +424,11 @@
     "colStatus": "Holat",
     "filters": "Holat boʻyicha filtr",
     "list": "Xodimlar roʻyxati",
-    "listLead": "Jamoa aʼzolari va ularning ruxsatlari",
+    "listLead": "Jamoa aʼzolari va ularning filiallari",
     "noMatches": "Bu filtrda xodim yoʻq.",
-    "profile": "Profil"
+    "profile": "Profil",
+    "role": "Rol",
+    "seller": "Sotuvchi"
   },
   "overview": {
     "greeting": {
@@ -399,30 +437,22 @@
       "evening": "Xayrli kech, {name}!",
       "night": "Xayrli tun, {name}!"
     },
-    "addStaff": "Xodim qoʻshish",
-    "newStaff": "Yangi xodim",
-    "newBranch": "Yangi filial",
-    "kpiStaff": "Faol xodimlar",
+    "addStaff": "Xodim",
     "kpiStaffCaption": "Jami {total} ta, nofaol {inactive} ta",
-    "kpiBranches": "Faol filiallar",
-    "kpiBranchesCaption": "Jami {total} ta filialdan",
-    "kpiRoles": "Rollar",
-    "kpiRolesCaption": "Shundan {custom} tasi maxsus",
     "byBranch": "Filiallar boʻyicha",
     "byBranchLead": "Har bir filialga ruxsati bor xodimlar",
     "staffTable": "Xodimlar",
-    "staffTableLead": "Doʻkon jamoasi",
     "viewAll": "Barchasi",
-    "rolesChart": "Rollar",
-    "rolesChartLead": "Xodimlarning rollar boʻyicha ulushi",
-    "noRoles": "Hali hech kimga rol biriktirilmagan.",
-    "storeInfo": "Doʻkon",
-    "storeInfoLead": "Hisobingiz va ruxsatlaringiz",
     "quick": {
       "sale": "Yangi sotuv",
-      "payment": "Toʻlov qabul qilish",
+      "payment": "Toʻlov olish",
+      "agreements": "Shartnomalar",
+      "overdue": "Qarz olish",
       "customer": "Yangi mijoz",
-      "receive": "Tovar qabul qilish"
+      "product": "Mahsulot",
+      "cash": "Kassa",
+      "reports": "Hisobot",
+      "settings": "Sozlama"
     },
     "salesToday": "Bugungi savdo",
     "salesTodayCaption": "{count} ta chek",
@@ -442,11 +472,22 @@
       "d31": "31+ kun"
     },
     "pendingAgreements": "{count} ta shartnoma tasdiq kutmoqda",
-    "lowStock": "{count} ta mahsulot kam qoldi"
+    "actions": "Amallar",
+    "vsYesterday": "Kechagiga nisbatan",
+    "overdueLead": "Muddati oʻtgan qarz",
+    "best": "eng yuqori",
+    "recent": "Soʻnggi amallar",
+    "recentLead": "Savdo va toʻlovlar, 7 kun",
+    "recentEmpty": "Hali amal yoʻq.",
+    "walkIn": "Xaridor",
+    "sale": "Savdo {number}",
+    "payment": "Toʻlov {number}",
+    "agingTitle": "Kechikish muddati",
+    "agingLead": "Kechikkan qarz necha kunlik"
   },
   "products": {
     "title": "Mahsulotlar",
-    "lead": "Katalog: nomi, narxi va qoldiq. IMEI li telefonlar har biri alohida hisoblanadi.",
+    "lead": "Katalog: nomi, varianti va narxi. IMEI li telefonning kodi sotuv paytida kiritiladi.",
     "add": "Yangi mahsulot",
     "search": "Mahsulot qidirish",
     "searchPlaceholder": "Nomi, SKU yoki shtrix-kod",
@@ -455,7 +496,6 @@
     "name": "Nomi",
     "sku": "SKU",
     "price": "Narxi",
-    "onHand": "Qoldiq",
     "status": "Holati",
     "empty": "Hali mahsulot yoʻq.",
     "serialized": "IMEI",
@@ -475,76 +515,6 @@
     "edit": "Mahsulotni tahrirlash",
     "addVariant": "Variant qoʻshish",
     "variantAdded": "Variant qoʻshildi."
-  },
-  "inventory": {
-    "title": "Ombor",
-    "lead": "Tovar qabul qilish, tuzatish va filiallar orasida koʻchirish.",
-    "receive": "Tovar qabul qilish",
-    "receiveLead": "Qoldiq va tannarx yoziladi. IMEI li tovar uchun har qatorga bitta dona.",
-    "noProducts": "Avval katalogga mahsulot qoʻshing.",
-    "branch": "Filial",
-    "variant": "Mahsulot",
-    "qty": "Soni",
-    "qtyHint": "IMEI li tovarda soni kodlardan olinadi.",
-    "unitCost": "Bir dona tannarxi",
-    "unitCostHint": "Boʻsh qolsa, katalogdagi tannarx olinadi.",
-    "codes": "IMEI yoki seriya raqamlari",
-    "codesHint": "Har qatorda bitta dona: IMEI1 [IMEI2] yoki seriya.",
-    "note": "Izoh",
-    "receiveSubmit": "Qabul qilish",
-    "adjust": "Qoldiqni tuzatish",
-    "adjustLead": "Sanoqdagi farq yoki buzilgan tovar. Sababi jurnalga yoziladi.",
-    "delta": "Oʻzgarish",
-    "deltaHint": "Musbat — qoʻshish, manfiy — ayirish.",
-    "adjustSubmit": "Tuzatish",
-    "transfer": "Filiallararo koʻchirish",
-    "transferLead": "Tovar yoʻlga chiqadi va qabul qilinganda qoldiqqa qoʻshiladi.",
-    "from": "Qayerdan",
-    "to": "Qayerga",
-    "variantOptional": "Mahsulot (IMEI siz tovar uchun)",
-    "transferCodes": "IMEI yoki seriyalar",
-    "transferCodesHint": "IMEI li tovar uchun: har qatorda bitta kod.",
-    "transferSubmit": "Joʻnatish",
-    "transfers": "Koʻchirishlar",
-    "date": "Sana",
-    "noTransfers": "Hali koʻchirish yoʻq.",
-    "transferStatus": {
-      "in_transit": "Yoʻlda",
-      "received": "Qabul qilingan"
-    },
-    "receiveTransfer": "Qabul qilish",
-    "received": "Tovar qabul qilindi.",
-    "adjusted": "Qoldiq tuzatildi.",
-    "writtenOff": "Dona hisobdan chiqarildi.",
-    "sent": "Tovar joʻnatildi.",
-    "transferReceived": "Koʻchirish qabul qilindi.",
-    "balances": "Qoldiqlar",
-    "balancesLead": "Filiallar boʻyicha",
-    "lowStock": "Kam qoldiq chegarasi",
-    "noStock": "Hali qoldiq yoʻq.",
-    "lowStockFor": "{sku} uchun chegara",
-    "units": "Donalar",
-    "unitsLead": "{count} ta dona",
-    "writeOff": "Hisobdan chiqarish",
-    "noUnits": "Hali dona yoʻq.",
-    "unitStatus": {
-      "in_stock": "Omborda",
-      "in_transit": "Yoʻlda",
-      "sold": "Sotilgan",
-      "written_off": "Chiqarilgan"
-    },
-    "reason": "Sababi",
-    "movements": "Harakatlar",
-    "kind": "Turi",
-    "noMovements": "Hali harakat yoʻq.",
-    "kinds": {
-      "receive": "Qabul",
-      "adjust": "Tuzatish",
-      "sale": "Sotuv",
-      "return": "Qaytarish",
-      "transfer_out": "Joʻnatildi",
-      "transfer_in": "Qabul (koʻchirish)"
-    }
   },
   "customers": {
     "title": "Mijozlar",
@@ -706,15 +676,12 @@
     "lead": "Mahsulotni qidiring, savatga qoʻshing va naqd yoki nasiyaga rasmiylashtiring.",
     "noBranch": "Sizga biriktirilgan faol filial yoʻq.",
     "branch": "Filial",
-    "search": "Mahsulot yoki IMEI",
-    "searchPlaceholder": "Nomi, SKU, shtrix-kod yoki IMEI",
+    "search": "Mahsulot",
+    "searchPlaceholder": "Nomi, SKU yoki shtrix-kod",
     "noResults": "Hech narsa topilmadi.",
     "add": "Qoʻshish",
-    "outOfStock": "Qolmagan",
-    "onHand": "Omborda {count} ta",
     "cart": "Savat",
     "cartEmpty": "Savat boʻsh. Yuqoridan mahsulot qidiring.",
-    "unit": "Dona",
     "qty": "Soni",
     "discount": "Chegirma",
     "remove": "Olib tashlash",
@@ -752,7 +719,8 @@
     "completeCash": "Sotuvni yakunlash",
     "completeInstallment": "Shartnoma tuzish",
     "needCustomer": "Nasiya uchun mijozni tanlang.",
-    "needQuote": "Shartnoma tuzishdan oldin jadvalni hisoblang."
+    "needQuote": "Shartnoma tuzishdan oldin jadvalni hisoblang.",
+    "serial": "IMEI yoki seriya raqami"
   },
   "sales": {
     "title": "Savdolar",
@@ -790,7 +758,7 @@
     "returnSubmit": "Qaytarishni rasmiylashtirish",
     "returned": "Qaytarish rasmiylashtirildi.",
     "cancel": "Nasiyani bekor qilish",
-    "cancelLead": "Faqat toʻlov qilinmagan shartnoma bekor qilinadi; tovar omborga qaytadi.",
+    "cancelLead": "Faqat toʻlov qilinmagan shartnoma bekor qilinadi.",
     "cancelSubmit": "Bekor qilish",
     "cancelled": "Savdo bekor qilindi.",
     "returns": "Qaytarishlar"
@@ -806,7 +774,7 @@
     "customer": "Mijoz",
     "agreement": "Shartnoma",
     "method": "Usul",
-    "cashier": "Kassir",
+    "cashier": "Qabul qildi",
     "amount": "Summa",
     "empty": "Bu davrda toʻlov yoʻq.",
     "reversed": "Bekor qilingan",
@@ -854,7 +822,7 @@
     "close": "Kassani yopish",
     "sessions": "Smenalar",
     "opened": "Ochilgan",
-    "cashier": "Kassir",
+    "cashier": "Sotuvchi",
     "branch": "Filial",
     "difference": "Farq",
     "empty": "Hali smena yoʻq.",
@@ -868,13 +836,12 @@
   },
   "reports": {
     "title": "Hisobotlar",
-    "lead": "Savdo, tushum, qarzdorlik va ombor.",
+    "lead": "Savdo, tushum va qarzdorlik.",
     "tabs": "Hisobot turi",
     "tab": {
       "sales": "Savdo",
       "collections": "Tushum",
       "receivables": "Qarzdorlik",
-      "inventory": "Ombor",
       "pq294": "PQ-294"
     },
     "count": "Cheklar",
@@ -895,7 +862,7 @@
     "collectedLead": "Nasiya toʻlovlari, bekor qilinganlari ayirilgan (balansdan toʻlanganlarsiz)",
     "reversedPayments": "Bekor qilingan toʻlovlar ({count})",
     "refunds": "Qaytarilgan pul",
-    "byCashier": "Kassirlar boʻyicha",
+    "byCashier": "Qabul qilgan sotuvchilar boʻyicha",
     "cashSales": "Naqd savdo usullari",
     "receivable": "Umumiy qarz",
     "overdue": "Kechikkan",
@@ -909,10 +876,6 @@
     "customer": "Mijoz",
     "daysLate": "Kun",
     "noOverdue": "Kechikkan toʻlov yoʻq.",
-    "stockByBranch": "Filiallar boʻyicha qoldiq",
-    "inTransit": "Yoʻlda: {count} ta dona",
-    "lowStock": "Kam qolganlar",
-    "noLowStock": "Kam qolgan tovar yoʻq.",
     "pq294Title": "PQ-294 monitoringi",
     "pq294Lead": "Tanlangan davrda tuzilgan shartnomalar",
     "agreements": "Shartnomalar",
@@ -934,7 +897,6 @@
     "kinds": {
       "dueToday": "Bugun {count} ta toʻlov muddati",
       "overdue": "{count} ta kechikkan toʻlov",
-      "lowStock": "{count} ta mahsulot kam qoldi",
       "cashDifference": "Kassada farq aniqlandi"
     }
   },
@@ -947,11 +909,7 @@
     },
     "staff": {
       "title": "Xodimlar",
-      "lead": "Hisoblar, rollar va filiallar."
-    },
-    "roles": {
-      "title": "Rollar",
-      "lead": "Ruxsatlar toʻplami."
+      "lead": "Sotuvchilar hisobi va filiallari."
     },
     "branches": {
       "title": "Filiallar",
@@ -979,7 +937,7 @@
     "installmentsLead": "Jadval va cheklovlar",
     "roundingUnit": "Yaxlitlash",
     "discountLimit": "Chegirma chegarasi, %",
-    "discountLimitHint": "Undan kattasi uchun maxsus ruxsat kerak.",
+    "discountLimitHint": "Hamma sotuvchilar uchun: bundan katta chegirma bilan sotib boʻlmaydi.",
     "pq294Mode": "PQ-294 rejimi",
     "pq294Modes": {
       "warn": "Ogohlantirish",
@@ -1046,14 +1004,12 @@
     "kicker": "Katalog",
     "other": "Boshqa",
     "empty": "Hozircha mahsulot yoʻq.",
-    "inStock": "Bor",
-    "outOfStock": "Tugagan",
     "contact": "Buyurtma va nasiya shartlari uchun doʻkonga murojaat qiling."
   },
   "suspended": {
     "title": "Doʻkon toʻxtatilgan",
     "lead": "Bu doʻkonga kirish vaqtincha yopilgan.",
-    "body": "Maʼlumotlaringiz saqlanadi. Doʻkon egasi platforma maʼmuriyatiga murojaat qilsin.",
+    "body": "Maʼlumotlaringiz saqlanadi. Doʻkon rahbari platforma maʼmuriyatiga murojaat qilsin.",
     "back": "Doʻkonlar roʻyxatiga"
   },
   "pricing": {

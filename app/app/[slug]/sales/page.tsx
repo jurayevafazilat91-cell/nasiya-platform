@@ -22,7 +22,7 @@ export default async function SalesPage({ params, searchParams }: { params: Prom
       <PageHero title={t("title")} lead={t("lead", { count: counted.length })} actions={member.permissions.has("sale.create") && <HeroButton href={`${base}/pos`}>{t("new")}</HeroButton>}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <DateRangeForm from={from} to={to} labels={{ from: c("from"), to: c("to"), apply: c("apply") }} />
-          <p className="text-2xl font-bold text-white">
+          <p className="text-2xl font-medium text-white">
             <Uzs value={sum(counted.map((s) => s.total))} />
           </p>
         </div>
@@ -46,14 +46,14 @@ export default async function SalesPage({ params, searchParams }: { params: Prom
               {list.map((s) => (
                 <tr key={s.id} className={table.row}>
                   <td className={table.td}>
-                    <Link href={`${base}/sales/${s.id}`} className="font-bold hover:underline">
+                    <Link href={`${base}/sales/${s.id}`} className="font-medium hover:underline">
                       №{s.number}
                     </Link>
                   </td>
                   <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(s.createdAt)}</td>
                   <td className={table.td}>
                     {t(`types.${s.type}`)}
-                    {s.method && <span className="block text-xs text-slate-500">{c(`methods.${s.method}`)}</span>}
+                    {s.method && <span className="block text-xs text-dim">{c(`methods.${s.method}`)}</span>}
                   </td>
                   <td className={table.td}>{s.customerName ?? "—"}</td>
                   <td className={table.td}>{s.sellerName}</td>

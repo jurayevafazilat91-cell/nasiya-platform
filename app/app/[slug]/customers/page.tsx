@@ -24,10 +24,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
       <PageHero title={t("title")} lead={t("lead")} actions={canCreate && <HeroButton href="#add">{t("add")}</HeroButton>}>
         <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
       </PageHero>
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           {dupes.length > 0 && (
-            <Card className="border border-amber-200 bg-amber-50">
+            <Card className="border border-warn/40 bg-warn/10">
               <CardHeader title={t("duplicates")} subtitle={t("duplicatesLead", { count: dupes.length })} />
               <ul className="space-y-1 text-sm">
                 {dupes.map((g) => (
@@ -36,7 +36,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
                     {g.map((d, i) => (
                       <span key={d.id}>
                         {i > 0 && ", "}
-                        <Link href={`${base}/customers/${d.id}`} className="font-bold underline">
+                        <Link href={`${base}/customers/${d.id}`} className="font-medium underline">
                           {d.fullName}
                         </Link>
                       </span>
@@ -63,7 +63,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
                   {list.map((r) => (
                     <tr key={r.id} className={table.row}>
                       <td className={table.td}>
-                        <Link href={`${base}/customers/${r.id}`} className="font-bold hover:underline">
+                        <Link href={`${base}/customers/${r.id}`} className="font-medium hover:underline">
                           {r.fullName}
                         </Link>
                       </td>
@@ -87,7 +87,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
               <Field name="address" label={t("address")} />
               <TextArea name="notes" label={t("notes")} hint={t("notesHint")} />
               <fieldset className="space-y-2">
-                <legend className="mb-1 text-sm font-semibold text-slate-700">{t("consent")}</legend>
+                <legend className="mb-1 text-sm font-medium text-soft">{t("consent")}</legend>
                 <Toggle name="consentTelegram" label={t("consentTelegram")} />
                 <Toggle name="consentSms" label={t("consentSms")} />
               </fieldset>
