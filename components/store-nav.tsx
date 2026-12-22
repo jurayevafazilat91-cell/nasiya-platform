@@ -60,7 +60,7 @@ export function FilterChips({
               href={item.href}
               scroll={false}
               aria-current={item.active ? "page" : undefined}
-              className="relative flex items-center whitespace-nowrap rounded-[9px] px-3.5 py-2 text-sm text-dim transition-colors hover:text-white aria-[current=page]:text-white"
+              className="press relative flex items-center whitespace-nowrap rounded-[9px] px-3.5 py-2 text-sm text-dim hover:text-white aria-[current=page]:text-white"
             >
               {item.active && <motion.span layoutId="filter-chip" transition={SPRING} className="card-inner absolute inset-0 rounded-[9px]!" />}
               <span className="relative flex items-center gap-2">

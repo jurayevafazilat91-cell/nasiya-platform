@@ -26,7 +26,7 @@ export function Star({ className = "" }: { className?: string }) {
 
 export function Logo() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded font-display text-[22px] font-medium">
+    <Link href="/" className="flex shrink-0 items-center gap-2.5 justify-self-start rounded font-display text-[22px] font-medium">
       <Star className="size-6" />
       Nasiya
     </Link>
@@ -78,10 +78,12 @@ export async function TopBar() {
     </>
   );
   return (
-    <header className="relative z-20 mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:mt-[19px] xl:px-0">
+    // Three columns on wide screens: the navigation is centred while there is room and never
+    // runs under the buttons.
+    <header className="relative z-20 mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:mt-[19px] lg:grid lg:grid-cols-[1fr_auto_1fr] xl:px-0">
       <Logo />
-      <nav aria-label={t("sections")} className="lit-pill absolute left-1/2 hidden -translate-x-1/2 lg:block">
-        <ul className="flex items-center gap-8 px-6 py-[9px] text-lg font-light">
+      <nav aria-label={t("sections")} className="lit-pill hidden whitespace-nowrap lg:block">
+        <ul className="flex items-center gap-4 px-4 py-[9px] text-sm font-light xl:gap-8 xl:px-6 xl:text-lg">
           {links.map((l) => (
             <li key={l.href}>
               <Link href={l.href} className="rounded text-soft transition-colors hover:text-white">
@@ -91,7 +93,7 @@ export async function TopBar() {
           ))}
         </ul>
       </nav>
-      <div className="hidden items-center gap-4 lg:flex">
+      <div className="hidden items-center gap-4 justify-self-end whitespace-nowrap lg:flex">
         <LocalePicker />
         {account}
       </div>

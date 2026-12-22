@@ -1,9 +1,11 @@
 "use client";
 
 import { Minus, Plus, Search, Trash2, UserRound, X } from "lucide-react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Uzs } from "@/components/data";
+import { SPRING } from "@/components/motion";
 import { formatDate } from "@/lib/dates";
 import { completeSaleAction, quoteAction, searchCustomersAction, searchProductsAction } from "./actions";
 
@@ -168,7 +170,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         ) : (
           <ul className="space-y-2">
             {lines.map((l) => (
-              <li key={l.key} className="grid grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+              <li key={l.key} className="appear grid grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{l.label}</p>
                   {l.isSerialized ? (
@@ -184,11 +186,11 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                 </div>
                 {!l.isSerialized ? (
                   <div className="flex items-center gap-1" role="group" aria-label={t("qty")}>
-                    <button type="button" aria-label="−1" onClick={() => change(l.key, { qty: Math.max(1, l.qty - 1) })} className="grid size-8 place-items-center rounded-lg border border-line">
+                    <button type="button" aria-label="−1" onClick={() => change(l.key, { qty: Math.max(1, l.qty - 1) })} className="press grid size-8 place-items-center rounded-lg border border-line">
                       <Minus aria-hidden className="size-3.5" />
                     </button>
                     <span className="w-8 text-center text-sm font-medium tabular-nums">{l.qty}</span>
-                    <button type="button" aria-label="+1" onClick={() => change(l.key, { qty: l.qty + 1 })} className="grid size-8 place-items-center rounded-lg border border-line">
+                    <button type="button" aria-label="+1" onClick={() => change(l.key, { qty: l.qty + 1 })} className="press grid size-8 place-items-center rounded-lg border border-line">
                       <Plus aria-hidden className="size-3.5" />
                     </button>
                   </div>
@@ -199,7 +201,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                   <span className={label}>{t("discount")}</span>
                   <input className={`${input} py-1.5`} inputMode="numeric" value={l.discount} onChange={(e) => change(l.key, { discount: digits(e.target.value) })} />
                 </label>
-                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setQuote(null))} aria-label={t("remove")} className="grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
+                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setQuote(null))} aria-label={t("remove")} className="press grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
                   <Trash2 aria-hidden className="size-4" />
                 </button>
               </li>
@@ -219,8 +221,9 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         {props.canInstallment && (
           <div role="radiogroup" aria-label={t("type")} className="grid grid-cols-2 gap-1 rounded-xl bg-inset p-1">
             {(["cash", "installment"] as const).map((x) => (
-              <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`rounded-lg py-2 text-sm font-medium transition-colors ${type === x ? "btn" : "text-dim hover:text-white"}`}>
-                {t(`types.${x}`)}
+              <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`press relative rounded-lg py-2 text-sm font-medium ${type === x ? "text-white" : "text-dim hover:text-white"}`}>
+                {type === x && <motion.span layoutId="pay-type" transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
+                <span className="relative">{t(`types.${x}`)}</span>
               </button>
             ))}
           </div>
@@ -231,13 +234,13 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
             {t("customer")} {type === "cash" && <span className="font-normal text-faint">({t("optional")})</span>}
           </span>
           {customer ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-500/15 px-3 py-2">
+            <div className="appear flex items-center justify-between gap-2 rounded-xl bg-brand-500/15 px-3 py-2">
               <span className="flex min-w-0 items-center gap-2 text-sm">
                 <UserRound aria-hidden className="size-4 shrink-0 text-brand-300" />
                 <span className="truncate font-medium">{customer.fullName}</span>
                 <span className="font-mono text-xs text-dim">{customer.phone}</span>
               </span>
-              <button type="button" onClick={() => setCustomer(null)} aria-label={t("customerChange")} className="rounded-lg p-1 hover:bg-white/10">
+              <button type="button" onClick={() => setCustomer(null)} aria-label={t("customerChange")} className="press rounded-lg p-1 hover:bg-white/10">
                 <X aria-hidden className="size-4" />
               </button>
             </div>
@@ -275,7 +278,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
             </select>
           </label>
         ) : (
-          <div className="space-y-3">
+          <div className="appear space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <label>
                 <span className={label}>{t("markup")}</span>
@@ -306,11 +309,11 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
                 </select>
               </label>
             )}
-            <button type="button" disabled={busy || lines.length === 0} onClick={calculate} className="w-full rounded-xl border border-brand-400/40 py-2.5 text-sm font-medium text-brand-300 hover:bg-brand-500/15 disabled:opacity-50">
+            <button type="button" disabled={busy || lines.length === 0} onClick={calculate} className="press w-full rounded-xl border border-brand-400/40 py-2.5 text-sm font-medium text-brand-300 hover:bg-brand-500/15 disabled:opacity-50">
               {t("quote")}
             </button>
             {quote && (
-              <div className="space-y-2 rounded-xl bg-inset p-3 text-sm">
+              <div className="appear space-y-2 rounded-xl bg-inset p-3 text-sm">
                 <p className="flex justify-between">
                   <span className="text-dim">{t("totalWithMarkup")}</span>
                   <Uzs value={quote.total} strong />
@@ -345,7 +348,7 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-sm font-medium text-down">
+          <p role="alert" className="appear rounded-xl bg-down/10 px-3 py-2 text-sm font-medium text-down">
             {errors(error)}
           </p>
         )}

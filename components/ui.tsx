@@ -79,7 +79,7 @@ export function InfoTile({ label, children }: { label: string; children: ReactNo
 export function ActionTile({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
   return (
     <Link href={href} className="group flex flex-col items-center gap-2 text-center text-xs text-dim transition-colors hover:text-white">
-      <span className="btn size-11 p-0 group-hover:brightness-150 [&>svg]:size-[18px]">{icon}</span>
+      <span className="btn size-11 p-0 group-hover:brightness-150 group-active:[transform:scale(0.97)] motion-reduce:group-active:[transform:none] [&>svg]:size-[18px]">{icon}</span>
       <span className="leading-tight">{label}</span>
     </Link>
   );
@@ -88,7 +88,7 @@ export function ActionTile({ href, label, icon }: { href: string; label: string;
 export function ArrowLink({ href, label }: { href: string; label: string }) {
   return (
     <Link href={href} aria-label={label} title={label} className="btn group size-9 shrink-0 p-0">
-      <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:rotate-45" />
+      <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:rotate-45" />
     </Link>
   );
 }

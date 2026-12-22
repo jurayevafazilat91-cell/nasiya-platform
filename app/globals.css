@@ -30,6 +30,7 @@
   --color-down: #f2696b;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --animate-shimmer: shimmer 1.4s linear infinite;
 
   @keyframes shimmer {
@@ -122,9 +123,12 @@ body {
       radial-gradient(60% 120% at 50% 45%, #6d40d2, #5a37b2 55%, #472c89) padding-box,
       linear-gradient(180deg, #9d83e6, #5b3bab 45%, #472c89) border-box;
   }
-  .btn:hover,
-  .btn-violet:hover {
-    filter: brightness(1.2);
+  /* A tap must not leave the button stuck lit on touch screens. */
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover,
+    .btn-violet:hover {
+      filter: brightness(1.2);
+    }
   }
   .btn:active,
   .btn-violet:active {
@@ -134,6 +138,20 @@ body {
   .btn-violet:disabled {
     opacity: 0.55;
     filter: none;
+  }
+
+  /* Press feedback for anything pressable that is not a .btn. Large surfaces set --press: 0.98.
+     Replaces `transition-colors`: a Tailwind transition utility would override this list. */
+  .press {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      filter 150ms ease,
+      transform 160ms var(--ease-out);
+  }
+  .press:active:not(:disabled) {
+    transform: scale(var(--press, 0.97));
   }
 
   /* A pill whose top edge catches the light (centre navigation, the hero's kicker). */
@@ -228,10 +246,33 @@ body {
     filter: var(--enter-blur, none);
   }
 }
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
 /* `backwards` fill: holds the start frame during the delay, then lets hover states take over. */
-.reveal,
+.reveal {
+  animation: enter 0.3s var(--ease-out) backwards;
+}
 .stagger > .stagger-item {
-  animation: enter 0.5s var(--ease-out) backwards;
+  animation: enter 0.45s var(--ease-out) backwards;
+}
+/* Landing hero, seen once a visit: text in three beats, then the dashboard, then its light. */
+.hero-beat {
+  animation: enter 0.6s var(--ease-out) var(--beat, 0ms) backwards;
+}
+.hero-frame {
+  animation: rise 0.8s var(--ease-out) 150ms backwards;
+}
+.hero-glow {
+  animation: fade 0.8s ease 500ms backwards;
 }
 @keyframes bar-grow {
   from {
@@ -240,6 +281,10 @@ body {
 }
 .bar-grow {
   animation: bar-grow 0.7s var(--ease-out) backwards;
+}
+/* A chart's tooltip waits for the column it points at. */
+.bar-tip {
+  animation: fade 250ms ease 700ms backwards;
 }
 /* Stagger containers are usually grids: let columns shrink so wide tables scroll instead of
    stretching the page on phones. */
@@ -251,7 +296,6 @@ body {
 }
 .stagger > .stagger-item {
   --enter-y: 14px;
-  animation-duration: 0.45s;
   animation-delay: calc(var(--stagger-delay, 0.05s) + var(--n, 0) * var(--stagger-step, 0.06s));
 }
 .stagger > :nth-child(2) { --n: 1; }
@@ -262,21 +306,101 @@ body {
 .stagger > :nth-child(7) { --n: 6; }
 .stagger > :nth-child(n + 8) { --n: 7; }
 
+/* Landing only (RevealOnScroll): sections below the fold rise once as they are reached, and their
+   pictures play once. Screen only, so printing never shows a hidden section. */
+@media screen {
+  [data-reveal="hidden"] {
+    opacity: 0;
+    translate: 0 16px;
+  }
+  [data-reveal="shown"] {
+    transition:
+      opacity 600ms var(--ease-out),
+      translate 600ms var(--ease-out);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal="hidden"] .bar-grow,
+  [data-reveal="hidden"] .bar-tip {
+    animation: none;
+  }
+  [data-reveal="shown"] .draw {
+    transition: clip-path 900ms var(--ease-in-out) 200ms;
+  }
+  [data-reveal="hidden"] .draw {
+    clip-path: inset(0 100% 0 0);
+  }
+  [data-reveal="shown"] .pop-in {
+    transition:
+      opacity 400ms var(--ease-out),
+      scale 400ms var(--ease-out);
+    transition-delay: var(--pop-delay, 0ms);
+  }
+  [data-reveal="hidden"] .pop-in {
+    opacity: 0;
+    scale: var(--pop-from, 0.9);
+  }
+}
+
+/* Something that mounts after an action (a cart line, a quote, an error): a short settle, so the
+   eye finds it. CSS only, via @starting-style. */
+.appear {
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+.pop-icon {
+  transition:
+    opacity 160ms var(--ease-out),
+    scale 160ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+/* Reduced motion: nothing moves, fades stay, and the loading spinner keeps turning. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
-    animation-delay: 0s !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  .reveal,
+  .stagger > .stagger-item,
+  .hero-beat,
+  .hero-frame {
+    animation-name: fade;
+    animation-duration: 0.2s;
+    animation-delay: 0s;
   }
+  .bar-grow,
+  .bar-tip,
+  .animate-shimmer {
+    animation: none;
+  }
+  .appear,
+  [data-reveal] {
+    translate: none !important;
+  }
+  .pop-icon,
+  .pop-in {
+    scale: none !important;
+  }
+  .draw {
+    clip-path: none !important;
+  }
+  .press:active,
   .btn:active,
   .btn-violet:active {
-    transform: none;
+    transform: none !important;
   }
+}
+
+/* The store is a work tool opened all day: its pages, tables and charts appear at once. */
+.store :is(.reveal, .stagger-item, .bar-grow, .bar-tip) {
+  animation: none;
 }
 
 /* The contract is a sheet of paper on screen too. */

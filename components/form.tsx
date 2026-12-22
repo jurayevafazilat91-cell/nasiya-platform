@@ -228,7 +228,7 @@ export function Submit({ children, compact = false }: { children: ReactNode; com
       {pending ? (
         <LoaderCircle aria-hidden className="size-4 animate-spin" />
       ) : (
-        !compact && <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:rotate-45" />
+        !compact && <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:rotate-45" />
       )}
     </button>
   );

@@ -26,7 +26,7 @@ export function PortalLink({ action }: { action: () => Promise<{ path?: string; 
         </p>
       )}
       {url && (
-        <div className="space-y-1.5">
+        <div className="appear space-y-1.5">
           <p className="text-xs text-dim">{t("portalOnce")}</p>
           <div className="flex gap-2">
             <input readOnly value={url} aria-label={t("portalLink")} className="min-w-0 flex-1 rounded-xl bg-inset px-3 py-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
@@ -36,7 +36,7 @@ export function PortalLink({ action }: { action: () => Promise<{ path?: string; 
               className="btn size-9 p-0"
               aria-label={t("copy")}
             >
-              {copied ? <Check aria-hidden className="size-4 text-up" /> : <Copy aria-hidden className="size-4" />}
+              {copied ? <Check aria-hidden className="pop-icon size-4 text-up" /> : <Copy aria-hidden className="size-4" />}
             </button>
           </div>
         </div>

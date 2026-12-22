@@ -102,7 +102,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         </StaggerItem>
         <StaggerItem className="xl:col-span-4">
           <Card className="grid grid-cols-1 h-full gap-6 p-3! md:grid-cols-2">
-            <Link href={`${base}/agreements?view=active`} className="card-inner relative flex min-h-48 flex-col justify-between overflow-hidden p-5 transition-[filter] hover:brightness-125">
+            <Link href={`${base}/agreements?view=active`} className="press card-inner relative flex min-h-48 flex-col justify-between overflow-hidden p-5 [--press:0.98] hover:brightness-125">
               <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="#fff" strokeOpacity=".12">
                 <path vectorEffect="non-scaling-stroke" d="M47 0C58 22 72 47 100 54" />
               </svg>
@@ -160,7 +160,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             <ul className="space-y-1">
               {recent.map((r) => (
                 <li key={r.href}>
-                  <Link href={r.href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-inset">
+                  <Link href={r.href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-inset active:bg-inset">
                     <span className="card-inner grid size-9 shrink-0 place-items-center rounded-full!">{r.icon}</span>
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate text-sm">{r.title}</span>
@@ -216,7 +216,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
 // One of the three figures on top; the whole card opens the list behind the number.
 function Figure({ title, caption, value, href, children }: { title: string; caption: string; value: bigint; href: string; children?: ReactNode }) {
   return (
-    <Link href={href} className="card flex h-full min-h-31 flex-col justify-between gap-4 p-5 transition-[filter] hover:brightness-125">
+    <Link href={href} className="press card flex h-full min-h-31 flex-col justify-between gap-4 p-5 [--press:0.98] hover:brightness-125">
       <span className="flex items-baseline justify-between gap-3">
         <span className="text-[17px] text-dim">{title}</span>
         <span className="text-right text-xs text-faint">{caption}</span>

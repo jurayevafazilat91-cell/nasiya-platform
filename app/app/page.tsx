@@ -25,7 +25,7 @@ export default async function AppHome() {
           <StaggerItem as="li" key={store.id}>
             <Link
               href={`/app/${store.slug}`}
-              className="card group flex items-center gap-4 p-5 transition-[filter] hover:brightness-125"
+              className="press card group flex items-center gap-4 p-5 [--press:0.98] hover:brightness-125"
             >
               <Avatar name={store.name} />
               <span className="min-w-0 flex-1">
@@ -33,7 +33,7 @@ export default async function AppHome() {
                 <span className="block truncate font-mono text-xs text-dim">/app/{store.slug}</span>
               </span>
               <span className="btn size-9 p-0">
-                <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) group-hover:rotate-45" />
+                <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:rotate-45" />
               </span>
             </Link>
           </StaggerItem>

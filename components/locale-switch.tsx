@@ -16,7 +16,7 @@ export function LocaleSwitch({ locale, locales, label }: { locale: string; local
           name="locale"
           value={l}
           aria-pressed={l === locale}
-          className="relative rounded-lg px-2.5 py-1.5 text-xs text-dim uppercase transition-colors hover:text-white aria-pressed:text-white"
+          className="press relative rounded-lg px-2.5 py-1.5 text-xs text-dim uppercase hover:text-white aria-pressed:text-white"
         >
           {l === locale && <motion.span layoutId={id} transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
           <span className="relative">{l}</span>

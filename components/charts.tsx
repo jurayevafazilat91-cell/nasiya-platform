@@ -54,7 +54,7 @@ export function Bars({ bars, summary, tag, bare = false, className = "h-60" }: {
                 {!bare && <p className="mt-2 h-4 truncate text-center text-[11px] text-faint">{bar.label}</p>}
                 {bar.tip && (
                   <div
-                    className={`pointer-events-none absolute top-0 z-10 transition-opacity duration-150 group-hover/bar:opacity-100 ${i < bars.length / 2 ? "left-full" : "right-full"} ${
+                    className={`bar-tip pointer-events-none absolute top-0 z-10 transition-opacity duration-150 group-hover/bar:opacity-100 ${i < bars.length / 2 ? "left-full" : "right-full"} ${
                       lit ? "group-hover/bars:opacity-0" : "opacity-0"
                     }`}
                   >
