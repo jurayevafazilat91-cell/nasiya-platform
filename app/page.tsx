@@ -18,13 +18,16 @@ import {
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { AgreementCard, DashboardMock, DebtCard, Disc, DottedMap, Flare, TilesCard, WeekChart } from "@/components/landing";
+import { AgreementCard, DashboardMock, Disc, DottedMap, Flare, ScheduleCard, TilesCard, UzbekistanMap, WeekChart } from "@/components/landing";
 import { RevealOnScroll } from "@/components/motion";
+import { SiteFooter } from "@/components/site-footer";
+import { Story } from "@/components/story";
 import { TopBar } from "@/components/top-bar";
 import { getSession } from "@/server/auth/session";
 
 // Public landing page after dribbble.com/shots/26991020 (DECISIONS D-027): the same sections and
-// proportions, with this product's own words, modules and sample figures.
+// proportions, with this product's own words, modules and sample figures. The story of one
+// agreement and the closing call are our own additions (D-028).
 
 const MODULES = [
   { key: "pos", Icon: ShoppingCart },
@@ -35,10 +38,12 @@ const MODULES = [
   { key: "reports", Icon: ChartNoAxesColumn },
 ] as const;
 
-const sectionLight = "bg-[#16151a] lg:bg-[radial-gradient(70%_190px_at_50%_0,#33313f,transparent),linear-gradient(#201f26,#1a191e_45%,#141318_75%,#111015)]";
+// Light behind the heading, dark at both edges, so one section runs into the next.
+const sectionLight = "bg-[linear-gradient(#111015,#1a191e_160px,#16151a_60%,#111015)] lg:bg-[radial-gradient(60%_190px_at_50%_190px,#33313f,transparent),linear-gradient(#111015,#1d1c22_190px,#1a191e_45%,#141318_75%,#111015)]";
 
 export default async function Home() {
-  const [t, session] = await Promise.all([getTranslations("home"), getSession()]);
+  const [t, nav, session] = await Promise.all([getTranslations("home"), getTranslations("nav"), getSession()]);
+  const action = { href: session ? "/app" : "/sign-up", label: session ? t("ctaSignedIn") : t("cta") };
   return (
     <>
       <div className="relative overflow-hidden bg-[radial-gradient(80%_230px_at_50%_0,#554f6d,#3a364c_38%,transparent),linear-gradient(#25232e,#17161b_230px,#151419_60%)] lg:bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#16151a_300px,#141318_900px,#030304_1175px)]">
@@ -57,8 +62,8 @@ export default async function Home() {
                 {t("title")}
               </h1>
               <p className="hero-beat mx-auto mt-4 max-w-[720px] [--beat:80ms] [--enter-y:8px] text-[15px] leading-[1.45] font-light text-soft text-pretty lg:mt-[15px] lg:text-lg lg:leading-[27px]">{t("lead")}</p>
-              <Link href={session ? "/app" : "/sign-up"} className="hero-beat btn-violet mt-6 h-11 px-5 text-base lg:mt-[31px] lg:text-lg [--beat:140ms] [--enter-y:6px]">
-                {session ? t("ctaSignedIn") : t("cta")}
+              <Link href={action.href} className="hero-beat btn-violet mt-6 h-11 px-5 text-base lg:mt-[31px] lg:text-lg [--beat:140ms] [--enter-y:6px]">
+                {action.label}
                 <ArrowUpRight aria-hidden className="size-4.5" />
               </Link>
             </div>
@@ -100,6 +105,8 @@ export default async function Home() {
         </main>
       </div>
 
+      <Story />
+
       <section id="features" aria-labelledby="features-title" className={`px-4 py-14 lg:py-24 ${sectionLight}`}>
         <div className="mx-auto max-w-[1200px]">
           <h2 id="features-title" data-reveal="" className="mx-auto max-w-[14em] text-center text-2xl leading-[1.05] font-light text-balance lg:text-[56px]">
@@ -120,8 +127,8 @@ export default async function Home() {
                 <AgreementCard className="absolute! top-[80px] right-0 h-[150px] w-[274px] shadow-2xl shadow-black/60" />
               </div>
             </Bento>
-            <Bento title={t("features.schedule.title")} text={t("features.schedule.text")} below titleClass="bg-[linear-gradient(#77757d_15%,#fff_85%)] bg-clip-text text-transparent" className="lg:h-[400px]">
-              <DebtCard className="mx-auto mb-7 h-[214px] w-full max-w-[416px] [mask-image:linear-gradient(#000_70%,transparent)]" />
+            <Bento title={t("features.schedule.title")} text={t("features.schedule.text")} below className="lg:h-[400px]">
+              <ScheduleCard className="mx-auto mb-7 h-[214px] w-full max-w-[416px] [mask-image:linear-gradient(#000_70%,transparent)]" />
             </Bento>
             <Bento title={t("features.audit.title")} text={t("features.audit.text")} below wide className="lg:col-span-2 lg:h-[400px]" glow="-top-9 left-1/2 size-[370px] -translate-x-1/2" delay="[--reveal-delay:80ms]">
               <AuditPicture />
@@ -166,6 +173,30 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <section aria-labelledby="start-title" className="relative overflow-hidden bg-[linear-gradient(#111015,#030304_45%)] px-4 pt-24 pb-28 text-center lg:pt-52 lg:pb-60">
+        <span aria-hidden className="absolute top-1/2 left-1/2 h-[420px] w-[1100px] max-w-[180vw] -translate-1/2 bg-[radial-gradient(closest-side,#4c2a9e,#2a1d52_45%,transparent)] opacity-60" />
+        <UzbekistanMap className="absolute top-1/2 left-1/2 w-[660px] max-w-none -translate-1/2 opacity-[.13] lg:w-[1040px]" />
+        <div className="relative">
+          <h2 id="start-title" data-reveal="" className="mx-auto max-w-[12em] text-[32px] leading-[1.02] font-medium text-balance lg:text-[72px]">
+            {t("start.title")}
+          </h2>
+          <p data-reveal="" className="mx-auto mt-4 max-w-xl [--reveal-delay:80ms] text-[15px] font-light text-soft text-balance lg:mt-6 lg:text-xl">{t("start.text")}</p>
+          <div data-reveal="" className="mt-7 flex flex-wrap items-center justify-center gap-3 [--reveal-delay:140ms] lg:mt-9">
+            <Link href={action.href} className="btn-violet h-11 px-5 text-base lg:text-lg">
+              {action.label}
+              <ArrowUpRight aria-hidden className="size-4.5" />
+            </Link>
+            <Link href="/pricing" className="btn h-11 rounded-full px-5 text-base font-light lg:text-lg">
+              {nav("pricing")}
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <div className="bg-night">
+        <SiteFooter />
+      </div>
     </>
   );
 }
@@ -177,7 +208,6 @@ function Bento({
   below = false,
   wide = false,
   glow,
-  titleClass = "",
   className = "",
   delay = "",
   children,
@@ -187,7 +217,6 @@ function Bento({
   below?: boolean;
   wide?: boolean;
   glow?: string;
-  titleClass?: string;
   className?: string;
   delay?: string;
   children: ReactNode;
@@ -196,7 +225,7 @@ function Bento({
     <article data-reveal="" className={`card relative flex flex-col overflow-hidden p-5 lg:p-6 ${below ? "justify-end" : ""} ${delay} ${className}`}>
       {glow && <span aria-hidden className={`glow ${glow}`} />}
       <div className={`relative ${below ? "order-last" : ""}`}>
-        <h3 className={`pb-1 text-[22px] leading-tight font-light lg:text-[29px] ${titleClass}`}>{title}</h3>
+        <h3 className="pb-1 text-[22px] leading-tight font-light lg:text-[29px]">{title}</h3>
         <p className={`mt-2 max-w-[410px] text-[15px] leading-snug font-light text-[#c6c5cb] text-pretty lg:text-lg lg:leading-[27px] ${wide ? "lg:max-w-none" : ""}`}>{text}</p>
       </div>
       <div aria-hidden className="relative flex flex-1 flex-col">
@@ -295,15 +324,14 @@ function LinePicture() {
     <div className="relative -mx-1 mb-6 flex-1 lg:mt-12">
       <svg viewBox="-2 -8 332 320" preserveAspectRatio="none" className="draw absolute inset-0 size-full">
         <defs>
-          <radialGradient id="area" cx=".78" cy=".62" r=".62">
-            <stop stopColor="#42335f" />
-            <stop offset=".55" stopColor="#332c4a" stopOpacity=".9" />
-            <stop offset="1" stopColor="#28252f" stopOpacity=".15" />
-          </radialGradient>
+          <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <stop stopColor="#6d40d2" stopOpacity=".5" />
+            <stop offset="1" stopColor="#6d40d2" stopOpacity="0" />
+          </linearGradient>
         </defs>
         <path d={`${line}V308H4Z`} fill="url(#area)" />
         <path d="M58 72V308M112 52V308M166 24V308M220 34V308M274 12V308" stroke="#fff" strokeOpacity=".06" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
-        <path d={line} fill="none" stroke="#6a45cf" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="#846ecc" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="pop-in [--pop-delay:1000ms] absolute top-[1.8%] right-[2.4%] size-3.5 rounded-full border-2 border-[#6d40d2] bg-[#40297b]" />
     </div>

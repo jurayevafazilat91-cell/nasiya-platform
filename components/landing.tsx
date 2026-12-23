@@ -31,6 +31,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Bars } from "@/components/charts";
 import { Star } from "@/components/top-bar";
+import { Badge } from "@/components/ui";
 
 // Pictures of the landing page, built from the product's own pieces with sample figures. All of
 // them are decorative: the page marks them aria-hidden and says the same in text.
@@ -84,6 +85,23 @@ export function DottedMap() {
   );
 }
 
+// Uzbekistan in the same dots (outline: Natural Earth, public domain), behind the closing call.
+export function UzbekistanMap({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 1287 838" className={className}>
+      <defs>
+        <pattern id="uz-dots" width="13" height="13" patternUnits="userSpaceOnUse">
+          <circle cx="6.5" cy="6.5" r="3.1" fill="#fff" />
+        </pattern>
+      </defs>
+      <path
+        fill="url(#uz-dots)"
+        d="M1123 331l21 8l-28 13l-49 52l20 10l17-3l7 18l46 14l1-22l13 1l6-21l16 35l21 2l2 15l71 21l-40 29l-15-5l-3 17l-17-3l-33 28l-29-13l-49 8l-21-21l28-32l-26-30l-8 14l-44 24l-26-11l-12 20l6 37l-49 3l26 7l-13 4l5 15l-17 7l-13 30l-56-9l-13 7l-14 34l22 8l3 14l31 3l-2 49l20 26l-36 64l-8 40l-70-20l-23 3l4-67l-45-23l-27 1l-98-74l-11 2l-30-21l-96-81l-8-36l-43-83l-23-11l-19 9l-59-4l-27-17l-1-37l9-4l-19-17l3-24l-47-11l-58-45l-8 11l-25 4l24 33l-33-19l-16 30l-39 6l-25 27l12 50l-8 9l-78-6l0-367l113-34l81-22l184 116l73 90l92-13l92 7l35-16l44 40l23 44l23-12l-7 99l36 1l16 82l92-2l14 17l-6 22l28 19l12-1l1-25l43-55l70-40l24-25l13 4l27-21z"
+      />
+    </svg>
+  );
+}
+
 // The white light that flares from under the button down to the frame's top edge.
 export function Flare({ className = "" }: { className?: string }) {
   return (
@@ -127,7 +145,7 @@ function Trend({ up, children }: { up: boolean; children: ReactNode }) {
 }
 
 // "Available balance": the debt of all customers.
-export async function DebtCard({ className = "" }: { className?: string }) {
+async function DebtCard({ className = "" }: { className?: string }) {
   const t = await getTranslations("home.mock");
   return (
     <div className={`card relative flex flex-col justify-between overflow-hidden px-6 pt-4 pb-5 ${className}`}>
@@ -157,6 +175,37 @@ export async function DebtCard({ className = "" }: { className?: string }) {
           <EllipsisVertical className="size-3.5" />
         </span>
       </div>
+    </div>
+  );
+}
+
+// Four months of an agreement's schedule: 12 × 350 000, seen on 18.12.2026.
+export async function ScheduleCard({ className = "" }: { className?: string }) {
+  const [t, a] = await Promise.all([getTranslations("home.mock"), getTranslations("agreements")]);
+  const rows = [
+    { seq: 4, due: "12.11.2026", tone: "green", status: a("itemStatus.paid") },
+    { seq: 5, due: "12.12.2026", tone: "pink", status: t("daysLate", { count: 6 }) },
+    { seq: 6, due: "12.01.2027", tone: "gray", status: a("itemStatus.upcoming") },
+    { seq: 7, due: "12.02.2027", tone: "gray", status: a("itemStatus.upcoming") },
+  ] as const;
+  return (
+    <div className={`card px-4 pt-4 sm:px-5 ${className}`}>
+      <p className="flex items-baseline justify-between text-[13px] font-light text-dim">
+        {t("rest")}
+        <span className="text-[21px] leading-none text-white">{uzs("2 800 000")}</span>
+      </p>
+      <ul className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 text-[13px] tabular-nums sm:grid-cols-[auto_1fr_auto_auto]">
+        {rows.map((r) => (
+          <li key={r.seq} className="col-span-full grid grid-cols-subgrid items-center border-t border-line py-2">
+            <span className="hidden text-dim sm:block">{r.seq}</span>
+            <span className="font-light text-soft">{r.due}</span>
+            <span className="whitespace-nowrap">350 000</span>
+            <span className="justify-self-end">
+              <Badge tone={r.tone}>{r.status}</Badge>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -231,10 +280,10 @@ export async function WeekChart({ className, tag, bare }: { className?: string; 
   const tip = (
     <>
       <span className="block text-dim">13.12.2026</span>
-      <span className="mt-2 flex justify-between gap-8">
+      <span className="mt-2 flex justify-between gap-2 sm:gap-8">
         {t("sale")} <span>38 318 000</span>
       </span>
-      <span className="mt-1.5 flex justify-between gap-8">
+      <span className="mt-1.5 flex justify-between gap-2 sm:gap-8">
         {t("income")} <span>17 254 000</span>
       </span>
     </>

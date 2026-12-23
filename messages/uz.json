@@ -34,6 +34,34 @@
       "cash": "Kassa",
       "reports": "Hisobotlar"
     },
+    "story": {
+      "title": "Bitta telefon, oʻn ikki toʻlov",
+      "rest": "Qoldiq",
+      "paid": "{paid} / {months} toʻlov",
+      "monthly": "oyiga {sum}",
+      "status": {
+        "new": "Yangi",
+        "active": "Faol",
+        "late": "Kechikkan",
+        "closed": "Yopilgan"
+      },
+      "sale": {
+        "title": "Telefon sotiladi",
+        "text": "Narxi {total} soʻm. Mijoz {down} soʻm boshlangʻich toʻlov qiladi, qolgani nasiyaga yoziladi."
+      },
+      "schedule": {
+        "title": "Jadval tuziladi",
+        "text": "{credit} soʻm {months} oyga teng boʻlinadi: har oy {monthly} soʻm."
+      },
+      "payments": {
+        "title": "Toʻlovlar tushadi",
+        "text": "Har bir toʻlov qoldiqni kamaytiradi. {late}-oy muddatidan oʻtsa, shartnoma «Kechikkan» deb belgilanadi."
+      },
+      "closed": {
+        "title": "Shartnoma yopiladi",
+        "text": "Oxirgi toʻlovdan keyin qoldiq nolga tushadi va shartnoma oʻzi yopiladi."
+      }
+    },
     "features": {
       "title": "Doʻkon pulini oddiy koʻring",
       "lead": "Savdo, nasiya va kassa bitta oynada: ortiqcha daftar va jadvallarsiz.",
@@ -77,6 +105,10 @@
         "text": "Savdo, tushum va qarzdorlik kunlar boʻyicha. CSV faylga eksport qilinadi."
       }
     },
+    "start": {
+      "title": "Birinchi nasiyani bugun yozing",
+      "text": "Hisobingiz va doʻkon bir vaqtda yaratiladi. Roʻyxatdan oʻtish bepul."
+    },
     "mock": {
       "store": "Namuna",
       "plan": "Sinov rejimi",
@@ -116,8 +148,15 @@
         "cash": "Kassa",
         "report": "Hisobot",
         "more": "Yana"
-      }
+      },
+      "daysLate": "{count} kun kechikdi"
     }
+  },
+  "footer": {
+    "product": "Mahsulot",
+    "account": "Hisob",
+    "how": "Qanday ishlaydi",
+    "about": "Elektronika doʻkonlari uchun nasiya, toʻlov va kassa tizimi."
   },
   "signUp": {
     "title": "Doʻkoningizni oching",
@@ -1014,7 +1053,7 @@
   },
   "pricing": {
     "title": "Tariflar",
-    "lead": "Kichik doʻkondan tarmoqqacha. Toʻlov MVP davrida qoʻlda rasmiylashtiriladi.",
+    "lead": "Kichik doʻkondan tarmoqqacha. Toʻlov kelishuv boʻyicha, saytdan tashqarida.",
     "askPrice": "Narxi kelishiladi",
     "perMonth": "oyiga",
     "limit": {
@@ -1027,8 +1066,8 @@
       "staff": "Cheklanmagan xodimlar",
       "products": "Cheklanmagan mahsulotlar"
     },
-    "start": "Bepul boshlash:",
-    "signUp": "roʻyxatdan oʻtish"
+    "start": "Bepul boshlash",
+    "startsHere": "Yangi doʻkon shu tarifdan boshlaydi."
   },
   "platform": {
     "title": "Platforma",

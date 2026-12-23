@@ -94,7 +94,7 @@ export function MoneyBars({ items }: { items: { label: string; value: bigint }[]
 
 // Pages outside the staff app (portal, storefront, plans, notices): a centred title in the landing
 // page's top light. `header` is the site's TopBar, left out on pages a store's customer opens.
-export function PublicShell({ header, kicker, title, lead, actions, children }: { header?: ReactNode; kicker?: string; title: string; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+export function PublicShell({ header, footer, kicker, title, lead, actions, children }: { header?: ReactNode; footer?: ReactNode; kicker?: string; title: string; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flow-root min-h-dvh bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#141318_600px)]">
       {header}
@@ -107,6 +107,7 @@ export function PublicShell({ header, kicker, title, lead, actions, children }: 
         </div>
         <div className="space-y-4">{children}</div>
       </main>
+      {footer}
     </div>
   );
 }

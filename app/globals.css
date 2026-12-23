@@ -40,6 +40,23 @@
   }
 }
 
+/* The landing story as a plain list: reduced motion, no JavaScript, a window too low for the pinned
+   layout (a phone on its side), or its scene did not load. */
+@custom-variant still {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  @media (scripting: none) {
+    @slot;
+  }
+  @media (max-height: 479px) {
+    @slot;
+  }
+  &:where([data-still], [data-still] *) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: dark;
 }
