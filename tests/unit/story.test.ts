@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COIN, coinAt, coinFrame, PHONE, phoneFrame, phoneInFrame } from "@/components/story-sprites";
 import { LATE_MONTH, MARKS, payAt, STORY, storyAt } from "@/lib/story";
 
 describe("landing story", () => {
@@ -22,5 +23,25 @@ describe("landing story", () => {
 
   it("collects every month before the agreement closes", () => {
     expect(payAt(STORY.months)).toBeLessThan(MARKS.close);
+  });
+});
+
+describe("landing story without WebGL", () => {
+  it("finds every phone picture again from the pose it was taken in", () => {
+    for (let frame = 0; frame <= PHONE.turns + PHONE.facing; frame++) expect(phoneFrame(phoneInFrame(frame))).toBe(frame);
+  });
+
+  it("has a coin picture for every angle, the same from both sides", () => {
+    for (let yaw = -7; yaw < 7; yaw += 0.1) {
+      expect(coinFrame(yaw)).toBeGreaterThanOrEqual(0);
+      expect(coinFrame(yaw)).toBeLessThan(COIN.yaws);
+    }
+    expect(coinFrame(Math.PI)).toBe(coinFrame(0));
+  });
+
+  it("brings the month being paid to the front of the ring", () => {
+    const pose = { turn: 1, near: 0, spin: LATE_MONTH, tilt: 0.3, centre: -0.45, done: 0, lookX: 0, lookY: 0 };
+    const depths = Array.from({ length: STORY.months }, (_, i) => coinAt(i + 1, pose, { out: 1, lit: 0, late: 0 }).z);
+    expect(depths.indexOf(Math.max(...depths))).toBe(LATE_MONTH - 1);
   });
 });

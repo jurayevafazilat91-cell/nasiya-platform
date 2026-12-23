@@ -31,6 +31,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { LATE_MONTH, MARKS, payAt, STORY, type StoryState, storyAt } from "@/lib/story";
+import { type Coin, coinAt, createSprites, FOV, LAYER, layout, phoneAt, type Pose } from "./story-sprites";
 
 // The 3D half of components/story.tsx, loaded on demand. GSAP ties one timeline to the scroll
 // position; three.js draws a frame only when that timeline or the pointer has moved something.
@@ -39,11 +40,6 @@ import { LATE_MONTH, MARKS, payAt, STORY, type StoryState, storyAt } from "@/lib
 // front to be paid. At the end the ring stands up and becomes a clock face: month 12 at the top.
 
 type Elements = { section: HTMLElement; stage: HTMLElement; picture: HTMLElement };
-type Pose = { turn: number; near: number; spin: number; tilt: number; centre: number; done: number; lookX: number; lookY: number };
-type Coin = { out: number; lit: number; late: number };
-
-const RADIUS = 2.3;
-const FOV = 28;
 
 export async function playStory({ section, stage, picture }: Elements, onState: (state: StoryState) => void) {
   gsap.registerPlugin(ScrollTrigger);
@@ -51,11 +47,25 @@ export async function playStory({ section, stage, picture }: Elements, onState: 
   const pose: Pose = { turn: 0, near: 1, spin: -2.5, tilt: 0.3, centre: -0.45, done: 0, lookX: 0, lookY: 0 };
   const coins: Coin[] = Array.from({ length: STORY.months }, () => ({ out: 0, lit: 0, late: 0 }));
 
-  let scene: Awaited<ReturnType<typeof createScene>> | undefined;
+  let scene: Awaited<ReturnType<typeof createScene | typeof createSprites>> | undefined;
+  let gone = false;
+  // If the pictures do not load either, the flat clock stays and the timeline still tells the story.
+  const sprites = () => createSprites(stage, picture).catch(() => undefined);
+  const onLost = async () => {
+    if (gone) return;
+    scene?.dispose();
+    scene = undefined;
+    delete stage.dataset.ready;
+    const next = await sprites();
+    if (gone) return next?.dispose();
+    scene = next;
+    touch();
+    start();
+  };
   try {
-    scene = await createScene(stage, picture);
+    scene = await createScene(stage, picture, onLost);
   } catch {
-    // No WebGL, or only in software: the flat clock stays, the timeline still tells the story.
+    scene = await sprites();
   }
 
   let dirty = true;
@@ -118,7 +128,6 @@ export async function playStory({ section, stage, picture }: Elements, onState: 
   });
   resize.observe(stage);
 
-  let gone = false;
   const start = () => {
     if (!gone) gsap.ticker.add(draw);
   };
@@ -140,13 +149,13 @@ export async function playStory({ section, stage, picture }: Elements, onState: 
 // browser gets a turn in between to answer taps.
 const breathe = () => new Promise((resolve) => setTimeout(resolve));
 
-async function createScene(stage: HTMLElement, picture: HTMLElement) {
-  // Without a real GPU this throws, and the flat clock is shown instead of a stuttering scene.
+async function createScene(stage: HTMLElement, picture: HTMLElement, onLost: () => void) {
+  // Without a real GPU this throws, and pictures of the scene take over instead of a stuttering one.
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = NeutralToneMapping;
   renderer.domElement.setAttribute("aria-hidden", "true");
-  renderer.domElement.className = "pointer-events-none absolute inset-0 size-full opacity-0 transition-opacity duration-500 group-data-ready/stage:opacity-100";
+  renderer.domElement.className = LAYER;
   stage.prepend(renderer.domElement);
   await breathe();
 
@@ -154,9 +163,7 @@ async function createScene(stage: HTMLElement, picture: HTMLElement) {
   const environment = studio(renderer);
   scene.environment = environment.texture;
   await breathe();
-  const key = new DirectionalLight("#ffffff", 1.4);
-  key.position.set(2, 5, 6);
-  scene.add(key);
+  scene.add(keyLight());
 
   const phone = createPhone();
   scene.add(phone.group);
@@ -167,44 +174,29 @@ async function createScene(stage: HTMLElement, picture: HTMLElement) {
 
   const camera = new PerspectiveCamera(FOV, 1, 1, 60);
 
-  // The canvas covers the whole stage; the picture's box says where in it the ring belongs, so the
-  // layout stays in CSS.
   function fit() {
-    const { width, height, left, top } = stage.getBoundingClientRect();
-    const box = picture.getBoundingClientRect();
-    const pixelsPerUnit = Math.min(box.width / 5.8, box.height / 5.7);
+    const { width, height, x, y, distance } = layout(stage, picture);
     camera.aspect = width / height;
-    camera.position.z = height / (2 * Math.tan(MathUtils.degToRad(FOV / 2)) * pixelsPerUnit);
-    const x = box.left - left + box.width / 2;
-    const y = box.top - top + box.height / 2;
+    camera.position.z = distance;
     camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
     renderer.setSize(width, height, false);
   }
   fit();
 
   function draw(pose: Pose, states: Coin[]) {
-    const { lerp } = MathUtils;
-    phone.group.rotation.y = lerp(lerp(Math.PI + 0.75, -0.34, pose.turn), 0, pose.done) + pose.lookX * 0.14;
-    phone.group.rotation.x = 0.03 + pose.lookY * 0.08;
-    phone.group.position.y = lerp(-0.5, 0, pose.turn);
-    phone.group.scale.setScalar(lerp(lerp(1, 1.5, pose.near), 1.06, pose.done));
-    phone.screen.emissiveIntensity = lerp(0.1, 0.95, pose.turn) + pose.done * 0.25;
+    const at = phoneAt(pose);
+    phone.group.rotation.set(0.03 + pose.lookY * 0.08, at.yaw + pose.lookX * 0.14, 0);
+    phone.group.position.y = at.y;
+    phone.group.scale.setScalar(at.scale);
+    phone.screen.emissiveIntensity = at.light;
 
     coins.forEach((coin, i) => {
-      const { out, lit, late } = states[i];
-      const angle = ((i + 1 - pose.spin) * Math.PI) / 6;
-      const depth = Math.cos(angle) * RADIUS * out;
-      coin.group.visible = out > 0.02;
-      coin.group.position.set(Math.sin(angle) * RADIUS * out, pose.centre * out - depth * Math.sin(pose.tilt), depth * Math.cos(pose.tilt));
-      coin.group.scale.setScalar(lerp(0.35, 1, out));
-      // A coin faces the viewer, turned a little with the carousel, and flips once when it is paid.
-      coin.body.rotation.set(-0.1 * (1 - pose.done), Math.sin(angle) * 0.5 * (1 - pose.done) + lit * Math.PI * 2 + pose.lookX * 0.12, 0);
-      const alarm = late * (1 - lit);
-      coin.metal.color.copy(IDLE).lerp(PAID, lit).lerp(LATE, alarm);
-      coin.metal.emissive.copy(coin.metal.color).multiplyScalar(0.45 * Math.max(lit, alarm));
-      coin.label.opacity = lerp(0.62, 1, Math.max(lit, alarm));
-      coin.halo.color.copy(alarm > lit ? LATE : PAID);
-      coin.halo.opacity = 0.55 * Math.max(lit, alarm);
+      const { x, y, z, scale, yaw } = coinAt(i + 1, pose, states[i]);
+      coin.group.visible = states[i].out > 0.02;
+      coin.group.position.set(x, y, z);
+      coin.group.scale.setScalar(scale);
+      coin.body.rotation.set(-0.1 * (1 - pose.done), yaw, 0);
+      tint(coin, states[i]);
     });
     renderer.render(scene, camera);
   }
@@ -217,15 +209,38 @@ async function createScene(stage: HTMLElement, picture: HTMLElement) {
     renderer.domElement.remove();
   }
 
+  if (renderer.getContext().isContextLost()) {
+    dispose();
+    throw new Error("The graphics process stopped while the scene was built");
+  }
+  renderer.domElement.addEventListener("webglcontextlost", onLost, { once: true });
   return { fit, draw, dispose, ready: () => renderer.compileAsync(scene, camera) };
 }
+
+// The parts below are exported for scripts/story-sprites.mts, which takes their pictures.
 
 const IDLE = new Color("#4a4559");
 const PAID = new Color("#7446e0");
 const LATE = new Color("#f2565a");
 
+export function tint({ metal, label, halo }: ReturnType<typeof createCoin>, { lit, late }: Omit<Coin, "out">) {
+  const alarm = late * (1 - lit);
+  const strength = Math.max(lit, alarm);
+  metal.color.copy(IDLE).lerp(PAID, lit).lerp(LATE, alarm);
+  metal.emissive.copy(metal.color).multiplyScalar(0.45 * strength);
+  label.opacity = MathUtils.lerp(0.62, 1, strength);
+  halo.color.copy(alarm > lit ? LATE : PAID);
+  halo.opacity = 0.55 * strength;
+}
+
+export function keyLight() {
+  const light = new DirectionalLight("#ffffff", 1.4);
+  light.position.set(2, 5, 6);
+  return light;
+}
+
 // The landing page's light as a room to reflect: a white strip overhead, violet on the left.
-function studio(renderer: WebGLRenderer) {
+export function studio(renderer: WebGLRenderer) {
   const room = new Scene();
   room.background = new Color("#0a0910");
   const lamp = (color: string, power: number, width: number, height: number, x: number, y: number, z: number) => {
@@ -245,7 +260,7 @@ function studio(renderer: WebGLRenderer) {
   return target;
 }
 
-function createPhone() {
+export function createPhone() {
   const group = new Group();
   const frame = new MeshPhysicalMaterial({ color: "#8b8798", metalness: 1, roughness: 0.28 });
   const body = new ExtrudeGeometry(roundedRect(1.36, 2.8, 0.22), { depth: 0.09, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 5, curveSegments: 20 });
@@ -278,7 +293,7 @@ function createPhone() {
 
 let coinShape: LatheGeometry | undefined;
 
-function createCoin(month: number, font: string) {
+export function createCoin(month: number, font: string) {
   // A dished face inside a raised rim, so the edge catches the light.
   const half = [
     [0.27, 0.032],
@@ -298,7 +313,11 @@ function createCoin(month: number, font: string) {
   const body = new Group();
   const face = new Mesh(new CircleGeometry(0.27, 32), label);
   face.position.z = 0.036;
-  body.add(new Mesh(shape, metal), face);
+  // The number is on both sides: a visitor may stop scrolling while the coin is turning over.
+  const reverse = face.clone();
+  reverse.position.z = -0.036;
+  reverse.rotation.y = Math.PI;
+  body.add(new Mesh(shape, metal), face, reverse);
   const light = new Sprite(halo);
   light.scale.setScalar(1.9);
   light.position.z = -0.12;
