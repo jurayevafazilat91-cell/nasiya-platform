@@ -1,29 +1,25 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
-import { agreements, branches, customers, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants, user } from "@/db/schema";
+import { agreements, customers, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants } from "@/db/schema";
 import { addMonthsClamped, businessDate, dayRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, serialLabel } from "@/lib/imei";
 import { computeAgreement, MAX_INSTALLMENTS, pq294Warnings, type Terms, TermsError } from "@/lib/installments";
 import { sum } from "@/lib/money";
-import type { Permission } from "@/server/authz/permissions";
 import type { Tx } from "@/server/db";
 import { agreementPaid } from "@/server/services/agreements";
-import { addCash, tillFor } from "@/server/services/cash";
-import { audit, ensure, ensureBranchAccess, inScope, inTenant, lockKey, nextNumber, requireId, ServiceError, usableBranch } from "@/server/services/context";
+import { audit, inTenant, LIST_LIMIT, lockKey, nextNumber, requireId, ServiceError } from "@/server/services/context";
 import { insertPayment } from "@/server/services/payments";
 import { loadSettings, pq294Rules } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
-// Sales at the till (PRD D, USER_FLOWS 4–5). Prices come from the catalogue, never from the form.
+// Sales at the till (PRD D, USER_FLOWS 5–6). Prices come from the catalogue, never from the form.
 
-export const SALE_READERS: Permission[] = ["sale.create", "sale.cancel", "sale.return", "report.full"];
-export const TEMPLATE_VERSION = "builtin-2026-12-v1";
+export const TEMPLATE_VERSION = "builtin-2026-12-v2";
 const MAX_LINES = 50;
 
 export type SaleLine = { variantId: string; serial?: string | null; qty: number; discount: bigint };
 export type InstallmentInput = { markup: bigint; downPayment: bigint; count: number; firstDue: string; downMethod: "cash" | "card" | "transfer" };
 export type SaleInput = {
-  branchId: string;
   customerId?: string | null;
   type: "cash" | "installment";
   method?: "cash" | "card" | "transfer";
@@ -63,7 +59,6 @@ async function priceLines(tx: Tx, lines: SaleLine[]) {
 // The contract's terms as printed and hashed (PRD E-3): money as strings, JSON has no bigint.
 function snapshotOf(input: {
   store: { name: string; phone: string; address: string };
-  branch: string;
   customer: { fullName: string; phone: string; address: string | null };
   lines: { name: string; qty: number; lineTotal: bigint }[];
   terms: Terms;
@@ -77,7 +72,6 @@ function snapshotOf(input: {
     number: input.number,
     date: input.date,
     store: input.store,
-    branch: input.branch,
     customer: input.customer,
     lines: input.lines.map((l) => ({ name: l.name, qty: l.qty, lineTotal: l.lineTotal.toString() })),
     cashPrice: terms.cashPrice.toString(),
@@ -93,7 +87,8 @@ function snapshotOf(input: {
     templateVersion: TEMPLATE_VERSION,
   };
 }
-export type TermsSnapshot = ReturnType<typeof snapshotOf>;
+// Contracts made before D-029 also name the branch.
+export type TermsSnapshot = ReturnType<typeof snapshotOf> & { branch?: string };
 
 // Keys sorted at every level: jsonb reorders keys, so this lets the stored snapshot be re-hashed
 // to the hash printed on the contract.
@@ -109,12 +104,11 @@ export const termsHash = (snapshot: unknown) => createHash("sha256").update(cano
 
 // Preview for the POS (no writes): totals, schedule and PQ-294 warnings for the given terms.
 export async function quoteInstallment(actor: Membership, input: { cashPrice: bigint; markup: bigint; downPayment: bigint; count: number; firstDue: string }) {
-  ensure(actor, "agreement.create");
   return inTenant(actor, async (tx) => {
     const settings = await loadSettings(tx);
     const terms = checkTerms({ ...input, unit: settings.roundingUnit, startDate: businessDate() });
     const calc = computeTerms(terms);
-    const warnings = pq294Warnings(terms, await pq294Rules(tx));
+    const warnings = pq294Warnings(terms, pq294Rules(settings));
     return { calc, warnings, blocked: warnings.length > 0 && settings.pq294Mode === "block" };
   });
 }
@@ -136,8 +130,6 @@ function computeTerms(t: Terms) {
 }
 
 export async function completeSale(actor: Membership, input: SaleInput) {
-  ensure(actor, "sale.create");
-  if (input.type === "installment") ensure(actor, "agreement.create");
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.idempotencyKey)) throw new ServiceError("badRequest");
   return inTenant(actor, async (tx) => {
     await lockKey(tx, actor.tenant.id, "sale", input.idempotencyKey);
@@ -146,7 +138,6 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       const [agreement] = await tx.select({ id: agreements.id }).from(agreements).where(eq(agreements.saleId, done.id));
       return { id: done.id, agreementId: agreement?.id ?? null, replay: true };
     }
-    const branch = await usableBranch(tx, actor, input.branchId);
     const settings = await loadSettings(tx);
     const lines = await priceLines(tx, input.lines);
     const subtotal = sum(lines.map((l) => BigInt(l.qty) * l.unitPrice));
@@ -166,16 +157,13 @@ export async function completeSale(actor: Membership, input: SaleInput) {
     const cash = input.type === "cash";
     if (!cash && !customer) throw new ServiceError("customerRequired");
     const method = cash ? (input.method ?? "cash") : null;
-    const cashSessionId = method === "cash" ? await tillFor(tx, actor, input.branchId) : null;
 
     const number = await nextNumber(tx, actor.tenant.id, "sale");
     const [sale] = await tx
       .insert(sales)
-      .values({ tenantId: actor.tenant.id, number, branchId: input.branchId, sellerId: actor.userId, customerId: customer?.id ?? null, type: input.type, subtotal, discount, total, method, cashSessionId, idempotencyKey: input.idempotencyKey })
+      .values({ tenantId: actor.tenant.id, number, sellerId: actor.userId, customerId: customer?.id ?? null, type: input.type, subtotal, discount, total, method, idempotencyKey: input.idempotencyKey })
       .returning({ id: sales.id });
     await tx.insert(saleItems).values(lines.map((l) => ({ tenantId: actor.tenant.id, saleId: sale.id, ...l })));
-    // A fully discounted sale moves no money (the till refuses zero-amount movements).
-    if (cashSessionId && total > 0n) await addCash(tx, actor, cashSessionId, { kind: "sale", amount: total, refType: "sale", refId: sale.id });
 
     let agreementId: string | null = null;
     if (!cash && customer) {
@@ -183,7 +171,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       const today = businessDate();
       const terms = checkTerms({ cashPrice: total, markup: input.terms.markup, downPayment: input.terms.downPayment, count: input.terms.count, firstDue: input.terms.firstDue, unit: settings.roundingUnit, startDate: today });
       const calc = computeTerms(terms);
-      const warnings = pq294Warnings(terms, await pq294Rules(tx));
+      const warnings = pq294Warnings(terms, pq294Rules(settings));
       if (warnings.length && settings.pq294Mode === "block") throw new ServiceError("pq294Blocked");
       const agreementNumber = await nextNumber(tx, actor.tenant.id, "agreement");
       const [store] = await tx.select({ name: tenants.name }).from(tenants);
@@ -196,7 +184,6 @@ export async function completeSale(actor: Membership, input: SaleInput) {
         number: agreementNumber,
         date: today,
         store: { name: store.name, phone: settings.phone, address: settings.address },
-        branch: branch.name,
         customer: { fullName: customer.fullName, phone: customer.phone, address: customer.address },
         lines: lines.map((l) => {
           const n = names.find((x) => x.id === l.variantId)!;
@@ -214,7 +201,6 @@ export async function completeSale(actor: Membership, input: SaleInput) {
           number: agreementNumber,
           saleId: sale.id,
           customerId: customer.id,
-          branchId: input.branchId,
           cashPrice: total,
           markup: terms.markup,
           total: calc.total,
@@ -234,56 +220,51 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       await tx.insert(scheduleItems).values(calc.items.map((i) => ({ tenantId: actor.tenant.id, agreementId: agreement.id, seq: i.seq, dueDate: i.dueDate, amount: i.amount })));
       // The down payment is taken at the till with the sale and fills item 0 (DECISIONS D-023).
       if (terms.downPayment > 0n) {
-        await insertPayment(tx, actor, { agreementId: agreement.id, branchId: input.branchId, customerId: customer.id, amount: terms.downPayment, method: input.terms.downMethod, idempotencyKey: `${input.idempotencyKey}-down`, note: null });
+        await insertPayment(tx, actor, { agreementId: agreement.id, customerId: customer.id, amount: terms.downPayment, method: input.terms.downMethod, idempotencyKey: `${input.idempotencyKey}-down`, note: null });
       }
     }
-    await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, branchId: input.branchId, diff: { number, type: input.type, total: total.toString(), discount: discount.toString() } });
+    await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, diff: { number, type: input.type, total: total.toString(), discount: discount.toString() } });
     return { id: sale.id, agreementId, replay: false };
   });
 }
 
-async function lockSale(tx: Tx, actor: Membership, id: string) {
+async function lockSale(tx: Tx, id: string) {
   requireId(id);
   const [sale] = await tx.select().from(sales).where(eq(sales.id, id)).for("update");
   if (!sale) throw new ServiceError("notFound");
-  ensureBranchAccess(actor, sale.branchId);
   return sale;
 }
 
 // PRD D-5: whole lines of a cash sale come back; the money goes back the way it was paid.
 export async function returnSaleLines(actor: Membership, saleId: string, itemIds: string[], reason: string) {
-  ensure(actor, "sale.return");
   itemIds.forEach(requireId);
   if (!itemIds.length) throw new ServiceError("emptyReturn");
   return inTenant(actor, async (tx) => {
-    const sale = await lockSale(tx, actor, saleId);
+    const sale = await lockSale(tx, saleId);
     if (sale.type !== "cash") throw new ServiceError("returnInstallment");
     if (sale.status === "cancelled" || sale.status === "returned") throw new ServiceError("saleClosed");
     const all = await tx.select().from(saleItems).where(eq(saleItems.saleId, saleId));
     const lines = all.filter((l) => itemIds.includes(l.id));
     if (lines.length !== new Set(itemIds).size || lines.some((l) => l.returnId)) throw new ServiceError("lineReturned");
     const amount = sum(lines.map((l) => l.lineTotal));
-    const cashSessionId = sale.method === "cash" ? await tillFor(tx, actor, sale.branchId) : null;
     const number = await nextNumber(tx, actor.tenant.id, "return");
     const [ret] = await tx
       .insert(saleReturns)
-      .values({ tenantId: actor.tenant.id, number, saleId, amount, method: sale.method!, cashSessionId, reason, actorId: actor.userId })
+      .values({ tenantId: actor.tenant.id, number, saleId, amount, method: sale.method!, reason, actorId: actor.userId })
       .returning({ id: saleReturns.id });
     await tx.update(saleItems).set({ returnId: ret.id }).where(inArray(saleItems.id, lines.map((l) => l.id)));
-    if (cashSessionId && amount > 0n) await addCash(tx, actor, cashSessionId, { kind: "return", amount: -amount, refType: "sale_return", refId: ret.id });
     const allBack = all.every((l) => l.returnId || itemIds.includes(l.id));
     await tx.update(sales).set({ status: allBack ? "returned" : "partially_returned" }).where(eq(sales.id, saleId));
-    await audit(tx, actor, { action: "sale.return", objectType: "sale", objectId: saleId, branchId: sale.branchId, diff: { return: number, amount: amount.toString(), lines: lines.length, reason } });
+    await audit(tx, actor, { action: "sale.return", objectType: "sale", objectId: saleId, diff: { return: number, amount: amount.toString(), lines: lines.length, reason } });
     return { id: ret.id, number, amount };
   });
 }
 
-// USER_FLOWS 7: an installment sale is cancelled only while nothing is paid on it; a down payment
+// USER_FLOWS 9: an installment sale is cancelled only while nothing is paid on it; a down payment
 // taken at the till is reversed first (payment.reverse), so the money trail stays explicit.
 export async function cancelInstallmentSale(actor: Membership, saleId: string, reason: string) {
-  ensure(actor, "sale.cancel");
   return inTenant(actor, async (tx) => {
-    const sale = await lockSale(tx, actor, saleId);
+    const sale = await lockSale(tx, saleId);
     if (sale.type !== "installment") throw new ServiceError("badRequest");
     if (sale.status !== "completed") throw new ServiceError("saleClosed");
     const [a] = await tx.select({ id: agreements.id, status: agreements.status, paid: agreementPaid }).from(agreements).where(eq(agreements.saleId, saleId)).for("update", { of: agreements });
@@ -292,39 +273,32 @@ export async function cancelInstallmentSale(actor: Membership, saleId: string, r
     const now = new Date();
     await tx.update(agreements).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(agreements.id, a.id));
     await tx.update(sales).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(sales.id, saleId));
-    await audit(tx, actor, { action: "sale.cancel", objectType: "sale", objectId: saleId, branchId: sale.branchId, diff: { number: sale.number, reason } });
+    await audit(tx, actor, { action: "sale.cancel", objectType: "sale", objectId: saleId, diff: { number: sale.number, reason } });
   });
 }
 
-export async function listSales(actor: Membership, filter: { from: string; to: string; type?: "cash" | "installment" }) {
-  ensure(actor, ...SALE_READERS);
+export async function listSales(actor: Membership, filter: { from: string; to: string; type?: "cash" | "installment"; limit?: number }) {
   const { start, end } = dayRange(filter.from, filter.to);
   return inTenant(actor, (tx) =>
     tx
-      .select({ id: sales.id, number: sales.number, type: sales.type, status: sales.status, total: sales.total, method: sales.method, createdAt: sales.createdAt, customerName: customers.fullName, sellerName: user.name, branchName: branches.name })
+      .select({ id: sales.id, number: sales.number, type: sales.type, status: sales.status, total: sales.total, method: sales.method, createdAt: sales.createdAt, customerName: customers.fullName })
       .from(sales)
       .leftJoin(customers, eq(customers.id, sales.customerId))
-      .leftJoin(user, eq(user.id, sales.sellerId))
-      .innerJoin(branches, eq(branches.id, sales.branchId))
-      .where(and(inScope(actor, sales.branchId), gte(sales.createdAt, start), lt(sales.createdAt, end), filter.type ? eq(sales.type, filter.type) : undefined))
+      .where(and(gte(sales.createdAt, start), lt(sales.createdAt, end), filter.type ? eq(sales.type, filter.type) : undefined))
       .orderBy(desc(sales.createdAt))
-      .limit(500),
+      .limit(filter.limit ?? LIST_LIMIT),
   );
 }
 
 export async function getSale(actor: Membership, id: string) {
-  ensure(actor, ...SALE_READERS);
   requireId(id);
   return inTenant(actor, async (tx) => {
     const [s] = await tx
-      .select({ sale: sales, customerName: customers.fullName, sellerName: user.name, branchName: branches.name })
+      .select({ sale: sales, customerName: customers.fullName })
       .from(sales)
       .leftJoin(customers, eq(customers.id, sales.customerId))
-      .leftJoin(user, eq(user.id, sales.sellerId))
-      .innerJoin(branches, eq(branches.id, sales.branchId))
       .where(eq(sales.id, id));
     if (!s) throw new ServiceError("notFound");
-    ensureBranchAccess(actor, s.sale.branchId);
     const lines = await tx
       .select({ id: saleItems.id, name: products.name, variant: productVariants.name, sku: productVariants.sku, serial: saleItems.serial, qty: saleItems.qty, unitPrice: saleItems.unitPrice, discount: saleItems.discount, lineTotal: saleItems.lineTotal, returnId: saleItems.returnId, warrantyMonths: products.warrantyMonths })
       .from(saleItems)

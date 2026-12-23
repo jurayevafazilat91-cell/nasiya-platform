@@ -7,14 +7,14 @@ import { PrintButton } from "@/components/print-button";
 import { Badge, Card, CardHeader } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { found } from "@/server/actions";
-import { requireAny } from "@/server/auth/session";
-import { getPayment, PAYMENT_READERS } from "@/server/services/payments";
+import { requireMember } from "@/server/auth/session";
+import { getPayment } from "@/server/services/payments";
 import { reversePaymentAction } from "../actions";
 
-// The payment receipt (USER_FLOWS 8, step 5): where the money went and what is left to pay.
+// The payment receipt (USER_FLOWS 7, step 4): where the money went and what is left to pay.
 export default async function PaymentPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const member = await requireAny(slug, ...PAYMENT_READERS);
+  const member = await requireMember(slug);
   const [t, a, c, data] = await Promise.all([getTranslations("payments"), getTranslations("agreements"), getTranslations("common"), found(getPayment(member, id))]);
   const { payment: p } = data;
   const base = `/app/${slug}`;
@@ -23,7 +23,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
     <>
       <PageHero
         title={t("number", { number: p.number })}
-        breadcrumb={[{ href: `${base}/payments`, label: t("title") }]}
+        breadcrumb={[{ href: `${base}/reports?tab=payments`, label: t("title") }]}
         badge={
           data.reversed ? (
             <Badge tone="gray" dot>
@@ -58,8 +58,6 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
               ],
               [t("method"), c(`methods.${p.method}`)],
               [t("reference"), p.reference ?? "—"],
-              [t("branch"), data.branchName],
-              [t("cashier"), data.cashierName ?? "—"],
               [t("toCredit"), data.toCredit > 0n ? <Uzs key="c" value={data.toCredit} /> : "—"],
               [t("remaining"), <Uzs key="r" value={data.remaining} strong />],
             ]}
@@ -87,7 +85,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
               <p className="mt-1 text-sm">{data.reversal.reason}</p>
             </Card>
           )}
-          {!data.reversed && member.permissions.has("payment.reverse") && (
+          {!data.reversed && (
             <Card>
               <CardHeader title={t("reverse")} subtitle={t("reverseLead")} />
               <Form action={reversePaymentAction.bind(null, slug, p.id)}>

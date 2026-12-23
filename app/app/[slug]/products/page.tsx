@@ -4,21 +4,19 @@ import { EmptyRow, SearchForm, Uzs } from "@/components/data";
 import { Field, Form, Submit, Toggle } from "@/components/form";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
-import { requireAny } from "@/server/auth/session";
+import { requireMember } from "@/server/auth/session";
 import { listProducts } from "@/server/services/catalog";
 import { createProductAction } from "./actions";
 
 export default async function ProductsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
   const [{ slug }, { q }] = await Promise.all([params, searchParams]);
-  const member = await requireAny(slug, "product.manage", "sale.create");
+  const member = await requireMember(slug);
   const [t, c, list] = await Promise.all([getTranslations("products"), getTranslations("common"), listProducts(member, { q })]);
   const base = `/app/${slug}`;
-  const canManage = member.permissions.has("product.manage");
-  const canCost = member.permissions.has("cost.view");
 
   return (
     <>
-      <PageHero title={t("title")} lead={t("lead")} actions={canManage && <HeroButton href="#add">{t("add")}</HeroButton>}>
+      <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
         <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
       </PageHero>
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -57,30 +55,28 @@ export default async function ProductsPage({ params, searchParams }: { params: P
             </table>
           </div>
         </Card>
-        {canManage && (
-          <Card id="add" className="h-fit scroll-mt-24">
-            <CardHeader title={t("add")} subtitle={t("addLead")} />
-            <Form action={createProductAction.bind(null, slug)}>
-              <Field name="productName" label={t("name")} />
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field name="brand" label={t("brand")} />
-                <Field name="category" label={t("category")} />
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field name="variantName" label={t("variantName")} hint={t("variantHint")} />
-                <Field name="sku" label={t("sku")} />
-              </div>
-              <Field name="barcode" label={t("barcode")} />
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field name="price" label={t("price")} inputMode="numeric" />
-                {canCost ? <Field name="cost" label={t("cost")} inputMode="numeric" defaultValue="0" /> : <input type="hidden" name="cost" value="0" />}
-              </div>
-              <Field name="warrantyMonths" label={t("warranty")} inputMode="numeric" />
-              <Toggle name="isSerialized" label={t("serializedLabel")} />
-              <Submit>{t("create")}</Submit>
-            </Form>
-          </Card>
-        )}
+        <Card id="add" className="h-fit scroll-mt-24">
+          <CardHeader title={t("add")} subtitle={t("addLead")} />
+          <Form action={createProductAction.bind(null, slug)}>
+            <Field name="productName" label={t("name")} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field name="brand" label={t("brand")} />
+              <Field name="category" label={t("category")} />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field name="variantName" label={t("variantName")} hint={t("variantHint")} />
+              <Field name="sku" label={t("sku")} />
+            </div>
+            <Field name="barcode" label={t("barcode")} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field name="price" label={t("price")} inputMode="numeric" />
+              <Field name="cost" label={t("cost")} inputMode="numeric" defaultValue="0" />
+            </div>
+            <Field name="warrantyMonths" label={t("warranty")} inputMode="numeric" />
+            <Toggle name="isSerialized" label={t("serializedLabel")} />
+            <Submit>{t("create")}</Submit>
+          </Form>
+        </Card>
       </div>
     </>
   );

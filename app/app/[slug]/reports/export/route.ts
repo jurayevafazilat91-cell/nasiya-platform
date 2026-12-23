@@ -1,12 +1,12 @@
 import { businessDate } from "@/lib/dates";
 import { dateRange } from "@/lib/validation";
-import { requirePermission } from "@/server/auth/session";
+import { requireMember } from "@/server/auth/session";
 import { EXPORTS, type ExportKind, exportCsv } from "@/server/services/reports";
 
-// CSV download (PRD J-5): owner-only, recorded in the audit log by exportCsv.
+// CSV download (PRD J-5), recorded in the audit log by exportCsv.
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const actor = await requirePermission(slug, "export.data");
+  const actor = await requireMember(slug);
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind");
   if (!EXPORTS.includes(kind as ExportKind)) return new Response("Bad request", { status: 400 });

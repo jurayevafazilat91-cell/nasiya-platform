@@ -15,7 +15,8 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 }
 
 // Entrances run in CSS (globals.css `.reveal`, `.stagger`) so server-rendered content shows
-// without waiting for hydration. Inside a store (`.store`) they are switched off.
+// without waiting for hydration. Inside a store (`.store`) they are switched off, except on the
+// dashboard's first opening (components/first-visit.tsx).
 
 export function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   return (

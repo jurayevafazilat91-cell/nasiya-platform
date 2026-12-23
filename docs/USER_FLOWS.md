@@ -1,85 +1,77 @@
 # User Flows and Page Inventory
 
-> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027):** there is one role, seller, with every permission, and no stock keeping. Read other roles (owner, manager, cashier, warehouse) as "seller", and skip the parts about roles, receiving, transfers, balances and low stock.
+Updated on 2026-12-23 for one seller per store ([DECISIONS](DECISIONS.md) D-029). Sections 3, 4 and 12 (stock, transfers, cash shifts) were removed; the other numbers did not change, because code comments refer to them.
 
 Requirement IDs refer to [PRD.md](PRD.md). "Fail:" lines are the failure paths that must be handled and tested.
 
-## 1. Owner onboarding (A-2)
+## 0. Today's work (B-1)
 
-1. Landing → "Ro'yxatdan o'tish" → email, password, store name, store slug (suggested from name, editable), first branch name.
-2. Server, one transaction: user, tenant, branch, owner membership, default roles, counters, audit event.
-3. Verification email sent; owner lands on an onboarding checklist: add staff, add products, set rounding unit and agreement template, optional demo data.
+The start page answers "who has to pay me today?".
 
-Fail: slug taken → suggest alternatives. Email already registered → generic message ("check your email") to avoid enumeration. Email provider down → account created, banner "verification email not sent, retry".
+1. Four figures, each opens the list behind it: sales today, collected today, cash today, overdue debt.
+2. "Kimdan pul olish kerak": one row per agreement with money due up to three days ahead, the longest overdue first. The phone number calls the customer.
+3. "Toʻlov" opens the payment form in the row with the amount due filled in → section 7, step 3.
+4. The week of sales and the five latest operations.
 
-## 2. Staff invitation (role/branch change)
+Agreements that wait for confirmation are named above the list. A new store sees what to do first: add a product.
 
-1. Owner/manager → Staff → Add: name, phone (login), roles, branches, temporary password.
-2. Staff signs in and must set a new password.
-3. Role or branch change applies on the next request (permissions are read from the database each request). Removing a member revokes their sessions.
+## 1. Sign-up (A-2)
 
-Fail: manager tries to grant Owner or a branch they do not manage → 403. Phone already a member of this tenant → error.
+1. Landing → "Roʻyxatdan oʻtish" → name, email, password, store name, store address.
+2. Server, one transaction: tenant, slug, membership, audit event.
+3. Verification email (where email is configured); then the start page.
 
-## 3. Receiving stock (C-4)
+Fail: address taken → field error. Email already registered → generic message, to avoid enumeration.
 
-1. Warehouse → Receiving → branch, supplier note, lines: variant, qty, unit cost; for serialized products scan/enter IMEI or serial per unit.
-2. Server validates IMEI (Luhn, uniqueness in tenant), creates units, movements, balances.
+## 2. Catalogue (C)
 
-Fail: duplicate IMEI → line rejected with the existing unit's status and branch. Invalid Luhn → field error.
-
-## 4. Stock transfer (C-5)
-
-Branch A sends (units → `in_transit`) → Branch B receives (units → `in_stock` at B). Partial receipt: missing units stay `in_transit` and appear on an exception list for the manager.
+Products → add: name, price, cost, SKU; optional brand, category, barcode, warranty; whether the product has an IMEI or serial number. A product can have several variants. There is no stock keeping: the IMEI is typed at the sale.
 
 ## 5. Cash sale (E-1…E-4)
 
-1. Seller → POS: search/scan → cart → optional customer → "Naqd".
-2. Choose method(s), amount tendered; change shown.
-3. Server transaction: re-check stock/units, prices, discount limit, permission, open cash session (for cash) → sale `completed`, movements, cash movement, receipt number, audit.
+1. Sotuv → search by name, SKU or barcode → cart → optional customer → "Naqd savdo".
+2. Choose the method. For a device enter its IMEI or serial number.
+3. Server transaction: prices from the catalogue, discount limit, IMEI check digit → sale `completed`, receipt number, audit.
 
-Fail: unit sold seconds earlier by another seller → "this unit is no longer available", cart kept. Discount above limit → asks a manager to approve (manager signs in on the same device for that action only; audited). Network retry → idempotency key returns the first result.
+Fail: discount above the store's limit → refused; the limit is in Settings. Network retry → the idempotency key returns the first result.
 
 ## 6. Installment sale (E-3, F-1…F-8)
 
-1. Seller → POS → cart → customer (required; create with duplicate check) → "Nasiya".
-2. Enter markup, down payment, `n`, first due date. Server returns the schedule preview.
-3. Disclosure panel: cash price, markup, total, overpayment (amount, %), down payment, schedule — same font size. PQ-294 warnings shown if any; seller ticks "warning explained to customer".
-4. Print agreement → customer signs paper → seller marks "customer acknowledged" → agreement `active`.
-5. Down payment recorded as the first payment (cashier or seller with permission); receipt and portal QR printed.
+1. Sotuv → cart → customer (required; create with duplicate check) → "Nasiya".
+2. Enter markup, down payment, number of months, first due date. The server returns the schedule preview.
+3. Disclosure: cash price, markup, total, down payment, schedule. PQ-294 warnings are shown if any.
+4. Print the agreement → customer signs → confirm (with "warnings explained" if there are any) → agreement `active`.
+5. The down payment is recorded with the sale as the first payment.
 
-Fail: customer leaves before signing → agreement stays `pending_acknowledgement`, units stay reserved until the sale is cancelled. Mode "block" and `n` > 12 → cannot proceed. Down payment > total → validation error.
+Fail: customer leaves before signing → the agreement stays `pending` until the sale is cancelled. Mode "block" and a PQ-294 limit exceeded → cannot proceed.
 
 ## 7. Recording a payment (G-1…G-6)
 
-1. Cashier → Payments → find customer/agreement (name, phone, agreement number, scan receipt QR).
-2. Screen shows schedule, overdue amount, remaining balance.
-3. Enter amount and method → preview allocation (oldest first, credit if excess) → confirm.
-4. Receipt with remaining balance.
+1. From the start page's list, or Nasiya → agreement (search by number or customer).
+2. The agreement shows the schedule, the overdue amount and the remaining balance.
+3. Enter amount and method → the oldest instalment is paid first, the excess goes to the customer's credit.
+4. The receipt opens with the remaining balance.
 
-Fail: no open cash session for cash → prompt to open one. Double click / retry → same payment returned (idempotency). Amount ≤ 0 → validation error.
+Fail: double click or retry → the same payment is returned (idempotency). Amount ≤ 0 → field error, the chosen method stays.
 
 ## 8. Reversal and refund (G-4, G-5, G-7)
 
-Manager → payment → "Bekor qilish (storno)" → reason → confirm → reversal record; schedule statuses recompute. Refund of customer credit → amount ≤ credit balance → refund record and cash movement.
+Payment → reverse → reason → reversal record; schedule statuses recompute. Refund of customer credit (customer card) → amount ≤ credit balance → refund record.
 
 ## 9. Return (E-6)
 
-- Cash sale, one line returned: return document, unit back `in_stock` (or `returned_defective`), refund.
-- Installment sale returned: agreement cancelled via reversal records; amounts already paid become customer credit, then refunded or kept as credit per manager choice.
+- Cash sale: choose lines → reason → return document.
+- Installment sale: cancelled only while nothing is paid on it; reverse its payments first.
 
 ## 10. Customer merge (D-3)
 
-Manager opens duplicate pair → side-by-side view → chooses surviving profile → confirm. Agreements, payments, credit and portal tokens move; merged profile tombstoned; audit with both IDs.
+Customer card → merge → name the profile that stays → confirm. Agreements, payments and credit move; the merged profile's links are revoked; audit with both IDs.
 
-## 11. Customer portal (H-1…H-4)
+## 11. Customer link (H-1…H-4)
 
-Scan QR on receipt → enter last 4 phone digits → overview: remaining balance, next due date and amount, agreements → schedule → payments and receipts → store contacts.
+Customer card → create link → customer opens `/p/{slug}/{token}` → last 4 digits of their phone → remaining balance, next due date, schedule, payments, store contacts.
 
-Fail: wrong digits 5 times → token locked for 15 minutes. Revoked token → "ask the store for a new link". No other customer data is ever reachable by changing IDs.
-
-## 12. Cash session close (G-8)
-
-Cashier → Close session → count cash → system shows expected vs counted → difference with comment → closed; difference notifies manager.
+Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link → "ask the store for a new link". No other customer's data is reachable by changing IDs.
 
 ---
 
@@ -87,26 +79,20 @@ Cashier → Close session → count cash → system shows expected vs counted �
 
 | Route | Audience | Purpose |
 |---|---|---|
-| `/` , `/pricing` | Public | Marketing, plans |
+| `/` | Public | Landing page |
 | `/sign-up`, `/sign-in`, `/reset-password` | Public | Auth |
-| `/s/{slug}` , `/s/{slug}/p/{product}` | Public | Store storefront |
-| `/p/{token}` | Customer | Portal entry (token + phone check) |
-| `/portal` … | Customer | Overview, agreements, schedule, payments |
-| `/app/{slug}` | Staff | Overview dashboard |
-| `/app/{slug}/pos` | Seller | POS |
-| `/app/{slug}/agreements`, `/[id]` | Staff | Installment agreements |
-| `/app/{slug}/payments`, `/cash` | Cashier | Payments, cash sessions, reconciliation |
-| `/app/{slug}/customers`, `/[id]` | Staff | CRM |
-| `/app/{slug}/products`, `/inventory`, `/transfers` | Staff | Catalog, stock |
-| `/app/{slug}/reports` | Owner/manager/cashier | Reports, export |
-| `/app/{slug}/notifications` | Staff | In-app notifications |
-| `/app/{slug}/settings/*` | Owner/manager | Store, branches, staff, roles, templates, rules, billing |
-| `/platform/*` | Super admin | Tenants, plans, platform settings |
-
-Navigation shows only sections the member has permissions for. Seller default landing: POS. Cashier default landing: Payments.
+| `/p/{slug}/{token}` | Customer | Own agreements, schedule, payments |
+| `/app`, `/app/new` | Seller | Opens the store; another store |
+| `/app/{slug}` | Seller | Today's work |
+| `/app/{slug}/pos` | Seller | Point of sale |
+| `/app/{slug}/agreements`, `/[id]`, `/[id]/contract` | Seller | Agreements, their payments, the printed contract |
+| `/app/{slug}/customers`, `/[id]` | Seller | Customers, credit, customer link |
+| `/app/{slug}/products`, `/[id]` | Seller | Catalogue |
+| `/app/{slug}/reports` | Seller | Tabs: sales, payments (reconciliation), debt; CSV |
+| `/app/{slug}/settings` | Seller | One page: store, installment rules, reminders, password |
+| `/app/{slug}/sales/[id]`, `/payments/[id]` | Seller | Receipts |
 
 ## Responsive notes
 
-- Phone (≥ 360 px): bottom navigation for POS / Payments / Customers / More; tables become cards; disclosure panel stacks.
-- Tablet: POS uses two columns (search results, cart).
-- Desktop: keyboard shortcuts — `/` search, `N` new sale, `T` payment, `M` new customer.
+- Phone (≥ 360 px): the menu opens from the top bar; the list of who has to pay stacks; wide tables scroll inside their card.
+- Tablet and desktop: the point of sale uses two columns; the sidebar appears from 1024 px.

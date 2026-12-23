@@ -55,8 +55,7 @@ export async function TopBar() {
   const links = [
     { href: "/#features", label: t("features") },
     { href: "/#benefits", label: t("benefits") },
-    { href: "/pricing", label: t("pricing") },
-    { href: "/sign-in/staff", label: t("staff") },
+    { href: "/#how", label: t("how") },
   ];
   const account = session ? (
     <>

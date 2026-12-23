@@ -1,11 +1,11 @@
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Reveal } from "@/components/motion";
 
 // Head of a page: title, breadcrumb, badge, actions and an optional row (chips, filters). Inside a
-// store it moves up beside the top bar's search and bell, as "Overview" does in the shot.
+// store it moves up beside the top bar's search, as "Overview" does in the shot.
 export async function PageHero({
   title,
   breadcrumb,
@@ -24,7 +24,7 @@ export async function PageHero({
   const t = await getTranslations("common");
   return (
     <div className="mb-5">
-      <Reveal className="flex min-h-9 flex-wrap items-center gap-3 lg:in-[.store]:-mt-13 lg:in-[.store]:max-w-[calc(100%-29rem)]">
+      <Reveal className="flex min-h-9 flex-wrap items-center gap-3 lg:in-[.store]:-mt-13 lg:in-[.store]:max-w-[calc(100%-22rem)]">
         <h1 className="text-[22px] font-medium leading-tight text-balance">{title}</h1>
         {badge}
       </Reveal>
@@ -68,22 +68,3 @@ export function HeroButton({ href, children }: { href: string; children: ReactNo
   );
 }
 
-// ‹ › stepping between records; a missing neighbour shows a dimmed, inert button.
-export function StepLinks({ prev, next, labels }: { prev?: string; next?: string; labels: { prev: string; next: string } }) {
-  const step = (href: string | undefined, label: string, icon: ReactNode) =>
-    href ? (
-      <Link href={href} aria-label={label} title={label} className="btn size-9 p-0">
-        {icon}
-      </Link>
-    ) : (
-      <span aria-hidden className="btn pointer-events-none size-9 p-0 opacity-30">
-        {icon}
-      </span>
-    );
-  return (
-    <div className="flex gap-2">
-      {step(prev, labels.prev, <ChevronLeft aria-hidden className="size-4" />)}
-      {step(next, labels.next, <ChevronRight aria-hidden className="size-4" />)}
-    </div>
-  );
-}

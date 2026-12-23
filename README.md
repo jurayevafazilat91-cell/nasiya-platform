@@ -1,8 +1,8 @@
 # Nasiya Platform
 
-Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements, payments and cash, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
+Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements and payments, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
 
-**Status:** Phases 0–11 of the roadmap ([docs/PRD.md](docs/PRD.md) §6): tenancy with PostgreSQL row-level security, staff (one role: seller), catalogue, customers, POS (cash and installment sales), PQ-294 checks and printable contract, payments with allocation, credit, reversal and reconciliation, cash sessions, reports and CSV export, notifications and reminders, customer portal, storefront, plans and platform administration. Synthetic data only (gate G1).
+**Status:** one seller per store who can do everything (D-029): start page with today's work, point of sale (cash and installment sales), agreements with PQ-294 checks and a printable contract, payments with allocation, credit, reversal and reconciliation, customers, catalogue, reports with CSV export, settings, customer reminders and the customer's own link. Synthetic data only (gate G1).
 
 ## Requirements
 
@@ -24,17 +24,13 @@ In development, emails (password reset links) are written to `.local/mail/` and 
 
 ### Daily job
 
-Notifications and payment reminders are produced by one endpoint, called once a day (e.g. 09:00 Tashkent) by any scheduler:
+Customer payment reminders are produced by one endpoint, called once a day (e.g. 09:00 Tashkent) by any scheduler:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/daily
 ```
 
 Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DECISIONS.md) D-025.
-
-### Platform admin
-
-Put your account's email in `PLATFORM_ADMIN_EMAILS` (comma-separated) and open `/platform` to manage stores, plans and the BHM value (D-024).
 
 ## Scripts
 

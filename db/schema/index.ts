@@ -4,4 +4,4 @@ export * from "./audit";
 export * from "./catalog";
 export * from "./sales";
 export * from "./ledger";
-export * from "./platform";
+export * from "./portal";

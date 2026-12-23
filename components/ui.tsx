@@ -1,5 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { initials } from "@/lib/dashboard";
 
@@ -55,7 +53,7 @@ export function Badge({ tone, dot = false, children }: { tone: Tone; dot?: boole
   );
 }
 
-const AVATAR_SIZES = { sm: "size-8 text-xs", md: "size-9 text-sm", lg: "size-16 text-xl" };
+const AVATAR_SIZES = { sm: "size-8 text-xs", md: "size-9 text-sm" };
 
 export function Avatar({ name, size = "md" }: { name: string; size?: keyof typeof AVATAR_SIZES }) {
   return (
@@ -72,24 +70,6 @@ export function InfoTile({ label, children }: { label: string; children: ReactNo
       <dt className="text-xs text-dim">{label}</dt>
       <dd className="mt-1 break-words text-sm font-medium">{children}</dd>
     </div>
-  );
-}
-
-// A small icon button with its name below ("All Activity" in the shot).
-export function ActionTile({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
-  return (
-    <Link href={href} className="group flex flex-col items-center gap-2 text-center text-xs text-dim transition-colors hover:text-white">
-      <span className="btn size-11 p-0 group-hover:brightness-150 group-active:[transform:scale(0.97)] motion-reduce:group-active:[transform:none] [&>svg]:size-[18px]">{icon}</span>
-      <span className="leading-tight">{label}</span>
-    </Link>
-  );
-}
-
-export function ArrowLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} aria-label={label} title={label} className="btn group size-9 shrink-0 p-0">
-      <ArrowUpRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:rotate-45" />
-    </Link>
   );
 }
 

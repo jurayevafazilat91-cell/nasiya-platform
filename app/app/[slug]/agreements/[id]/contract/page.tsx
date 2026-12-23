@@ -5,15 +5,15 @@ import { PrintButton } from "@/components/print-button";
 import { formatDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
-import { requireAny } from "@/server/auth/session";
-import { AGREEMENT_READERS, getAgreement } from "@/server/services/agreements";
+import { requireMember } from "@/server/auth/session";
+import { getAgreement } from "@/server/services/agreements";
 import type { TermsSnapshot } from "@/server/services/sales";
 
 // The printable contract (PRD E-3), rendered only from the stored terms snapshot, so it always
 // shows what the customer agreed to. Template text is a draft for counsel review (R4).
 export default async function ContractPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const member = await requireAny(slug, ...AGREEMENT_READERS);
+  const member = await requireMember(slug);
   const [t, data] = await Promise.all([getTranslations("contract"), found(getAgreement(member, id))]);
   const s = data.agreement.termsSnapshot as TermsSnapshot;
   const cell = "border border-slate-300 px-2 py-1";
@@ -28,6 +28,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
       </div>
       <h1 className="text-center text-lg font-bold">{t("title", { number: s.number })}</h1>
       <p className="mt-1 flex justify-between text-slate-600">
+        {/* Contracts from before 2026-12-23 name the store's branch (D-029). */}
         <span>{s.branch}</span>
         <span>{formatDate(s.date)}</span>
       </p>

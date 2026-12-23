@@ -1,5 +1,9 @@
 // Small pure helpers for the store overview (docs/superpowers/specs/2026-12-21-integrate-redesign-design.md).
 
+// Session cookie of the dashboard's entrance. Kept here because a server component that imports a
+// constant from a "use client" file gets a reference, not the value.
+export const VISIT_COOKIE = "dashboard-seen";
+
 export type Greeting = "morning" | "afternoon" | "evening" | "night";
 
 // The server runs in UTC; stores are in Uzbekistan.

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatPhone, quoteInput, saleInput } from "@/lib/validation";
-import { requirePermission } from "@/server/auth/session";
+import { requireMember } from "@/server/auth/session";
 import { searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
 import { listCustomers } from "@/server/services/customers";
@@ -25,7 +25,7 @@ const json = (raw: string): unknown => {
 };
 
 export async function searchProductsAction(slug: string, q: string) {
-  const actor = await requirePermission(slug, "sale.create");
+  const actor = await requireMember(slug);
   try {
     return { items: await searchForSale(actor, String(q).slice(0, 100)) };
   } catch (e) {
@@ -34,15 +34,15 @@ export async function searchProductsAction(slug: string, q: string) {
 }
 
 export async function searchCustomersAction(slug: string, q: string) {
-  const actor = await requirePermission(slug, "sale.create");
+  const actor = await requireMember(slug);
   const query = String(q).trim().slice(0, 100);
   if (query.length < 2) return { items: [] };
   const rows = await listCustomers(actor, { q: query });
-  return { items: rows.slice(0, 8).map((r) => ({ id: r.id, fullName: r.fullName, phone: /^\d{12}$/.test(r.phone) ? formatPhone(r.phone) : r.phone, openAgreements: r.openAgreements })) };
+  return { items: rows.slice(0, 8).map((r) => ({ id: r.id, fullName: r.fullName, phone: formatPhone(r.phone), openAgreements: r.openAgreements })) };
 }
 
 export async function quoteAction(slug: string, raw: string) {
-  const actor = await requirePermission(slug, "agreement.create");
+  const actor = await requireMember(slug);
   const parsed = quoteInput.safeParse(json(raw));
   if (!parsed.success) return { error: "badRequest" };
   try {
@@ -63,7 +63,7 @@ export async function quoteAction(slug: string, raw: string) {
 
 // Success leaves the screen: the receipt for a cash sale, the agreement for an installment one.
 export async function completeSaleAction(slug: string, raw: string): Promise<Refusal> {
-  const actor = await requirePermission(slug, "sale.create");
+  const actor = await requireMember(slug);
   const parsed = saleInput.safeParse(json(raw));
   if (!parsed.success) return { error: "badRequest" };
   const { terms, ...rest } = parsed.data;

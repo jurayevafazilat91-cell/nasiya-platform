@@ -1,6 +1,6 @@
 # Security
 
-Status: proposed, 2026-12-21. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODEL.md](DATA_MODEL.md), [COMPLIANCE_RESEARCH.md](COMPLIANCE_RESEARCH.md).
+Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029). Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODEL.md](DATA_MODEL.md), [COMPLIANCE_RESEARCH.md](COMPLIANCE_RESEARCH.md).
 
 ## Threat model (summary)
 
@@ -8,23 +8,22 @@ Status: proposed, 2026-12-21. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA
 |---|---|---|
 | Other tenants' data | Unscoped query, IDOR, forged `tenantId` | Tenant from session only; composite FKs; RLS forced; UUIDs; isolation tests per module |
 | Payment ledger | Edit/delete to hide theft; double posting | Append-only grants; reversals with reason; idempotency keys; audit with hash chain |
-| Staff accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; sessions revoked on deactivation and on a password reset by a colleague (branch changes need no revocation: permissions are read from the database on every request); must-change-password for created staff; per-store staff accounts so a reset never reaches another store (DECISIONS D-018) |
+| Seller accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; changing or resetting the password ends the other sessions. One account can do everything in its store, so its password is the store's key (DECISIONS D-029) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
-| Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports permission-gated and audited; phone masking |
+| Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports audited |
 | Files | Public exposure, malicious upload | Private bucket; signed URLs (≤ 5 min); MIME/size allow-list; image re-encode |
-| Platform admin | Browsing tenant customers | No platform role in tenant RLS; no impersonation by default |
 | Secrets | Leaked keys | Environment variables only; `.env*` git-ignored; `.env.example` placeholders |
 
 ## Authentication
 
 - Better Auth for passwords, sessions, email verification, reset. Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` in production.
 - Rate limits stored in PostgreSQL (in-memory limits do not survive serverless instances). Generic responses for sign-in and reset (no account enumeration).
-- Session revocation: on membership removal, suspension, password change.
+- Session revocation: on password change and reset. Membership is read from the database on every request, so a removed member loses access at once.
 
 ## Authorization
 
-- Permission checks in server services (`authorize(permission, scope)`), never only in the UI.
-- Branch scope enforced in queries for branch-scoped members.
+- One rule for every store page, action and download: the signed-in user is an active member of the store in the URL (`requireMember`), checked on the server, never only in the UI.
+- At most one active member per store, enforced by a unique index (`memberships_one_active_key`).
 - RLS as defence in depth: `app.tenant_id` set with `set_config(…, true)` inside each transaction; app role is not table owner and has no `BYPASSRLS`; migrations run as a separate role.
 - Server actions: built-in origin check; all inputs parsed with zod; outputs serialized without internal fields.
 
@@ -37,13 +36,13 @@ Status: proposed, 2026-12-21. Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA
 
 ## Audit
 
-Logged actions (actor, tenant, branch, action, object, timestamp, safe diff, request ID):
+Logged actions (actor, tenant, action, object, timestamp, safe diff, request ID; `branch_id` only on rows from before D-029, because it is part of the hash chain):
 
 - Sign-in success/failure, password reset, session revocation.
-- Staff and branch changes; membership removal. Implemented action names (Phase 2): `staff.create`, `staff.update_access`, `staff.password_reset`, `staff.deactivate`, `staff.activate`, `branch.create`, `branch.rename`, `branch.deactivate`, `branch.activate`, and platform events `auth.sign_in`, `auth.sign_in_failed`, `auth.password_reset`, `auth.password_change`.
+- Store creation. Rows about staff, branches and cash shifts written before D-029 stay.
 - Customer create/edit/merge; portal token issue/revoke.
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.
-- Payment create, allocation, reversal, refund; cash session open/close and difference.
+- Payment create, allocation, reversal, refund, reconciliation.
 - Returns; discounts.
 - Exports and settings changes.
 

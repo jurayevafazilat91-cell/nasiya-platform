@@ -169,7 +169,7 @@ export function Field({
   );
 }
 
-// A group of checkboxes sharing one name (branches, lines to return). After a failed submit
+// A group of checkboxes sharing one name (lines to return). After a failed submit
 // the ticked boxes come back from the action's values; otherwise `defaults` apply.
 export function Checkboxes({
   name,

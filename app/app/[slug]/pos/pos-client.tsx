@@ -21,11 +21,10 @@ const label = "mb-1 block text-xs font-medium text-dim";
 
 // Point of sale (USER_FLOWS 5 and 6): search, cart, then a cash or an installment checkout.
 // Prices are only shown here; the server reprices and rechecks everything.
-export function PosClient(props: { slug: string; branches: { id: string; name: string }[]; canInstallment: boolean; defaultFirstDue: string }) {
+export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const t = useTranslations("pos");
   const c = useTranslations("common");
   const errors = useTranslations("errors");
-  const [branchId, setBranchId] = useState(props.branches[0]?.id ?? "");
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
@@ -94,7 +93,6 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
     startBusy(async () => {
       setError(null);
       const payload = {
-        branchId,
         customerId: customer?.id ?? null,
         type,
         method,
@@ -112,33 +110,15 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
   return (
     <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
       <section aria-labelledby="pos-search" className="card space-y-4 p-5 xl:col-span-3">
-        <div className="flex flex-wrap items-end gap-3">
-          {props.branches.length > 1 && (
-            <label className="w-48">
-              <span className={label}>{t("branch")}</span>
-              <select
-                className={input}
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-              >
-                {props.branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="min-w-60 flex-1">
-            <span id="pos-search" className={label}>
-              {t("search")}
-            </span>
-            <span className="relative block">
-              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-              <input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlaceholder")} autoFocus autoComplete="off" />
-            </span>
-          </label>
-        </div>
+        <label className="block">
+          <span id="pos-search" className={label}>
+            {t("search")}
+          </span>
+          <span className="relative block">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+            <input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlaceholder")} autoFocus autoComplete="off" />
+          </span>
+        </label>
         {q.trim().length >= 2 && (
           <ul aria-live="polite" aria-busy={searching} className="divide-y divide-line rounded-xl border border-line">
             {!searching && shownHits.length === 0 && <li className="px-4 py-3 text-sm text-dim">{t("noResults")}</li>}
@@ -218,16 +198,14 @@ export function PosClient(props: { slug: string; branches: { id: string; name: s
           </span>
         </div>
 
-        {props.canInstallment && (
-          <div role="radiogroup" aria-label={t("type")} className="grid grid-cols-2 gap-1 rounded-xl bg-inset p-1">
-            {(["cash", "installment"] as const).map((x) => (
-              <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`press relative rounded-lg py-2 text-sm font-medium ${type === x ? "text-white" : "text-dim hover:text-white"}`}>
-                {type === x && <motion.span layoutId="pay-type" transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
-                <span className="relative">{t(`types.${x}`)}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div role="radiogroup" aria-label={t("type")} className="grid grid-cols-2 gap-1 rounded-xl bg-inset p-1">
+          {(["cash", "installment"] as const).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => (setType(x), setQuote(null))} className={`press relative rounded-lg py-2 text-sm font-medium ${type === x ? "text-white" : "text-dim hover:text-white"}`}>
+              {type === x && <motion.span layoutId="pay-type" transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
+              <span className="relative">{t(`types.${x}`)}</span>
+            </button>
+          ))}
+        </div>
 
         <div>
           <span className={label}>

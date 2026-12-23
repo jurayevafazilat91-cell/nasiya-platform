@@ -1,13 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  auditLogs,
-  branches,
-  membershipBranches,
-  memberships,
-  tenantSlugs,
-  tenants,
-} from "@/db/schema";
+import { auditLogs, customers, memberships, products, productVariants, tenantSlugs, tenants } from "@/db/schema";
 import { db, withContext } from "@/server/db";
 import { adminQuery, createTenant, expectPgError } from "../helpers";
 
@@ -17,51 +10,48 @@ let b: Awaited<ReturnType<typeof createTenant>>;
 beforeAll(async () => {
   a = await createTenant();
   b = await createTenant();
+  for (const { tenantId } of [a, b]) await withContext({ tenantId }, (tx) => tx.insert(products).values({ tenantId, name: "Own" }));
 });
 
 describe("tenant isolation (RLS)", () => {
   it("shows only the current tenant's rows", async () => {
-    const both = await adminQuery("select id from branches where tenant_id = any($1)", [[a.tenantId, b.tenantId]]);
+    const both = await adminQuery("select id from products where tenant_id = any($1)", [[a.tenantId, b.tenantId]]);
     expect(both).toHaveLength(2);
 
     const seen = await withContext({ tenantId: a.tenantId }, async (tx) => ({
       tenants: await tx.select({ id: tenants.id }).from(tenants),
-      branches: await tx.select({ tenantId: branches.tenantId }).from(branches),
+      products: await tx.select({ tenantId: products.tenantId }).from(products),
     }));
     expect(seen.tenants).toEqual([{ id: a.tenantId }]);
-    expect(seen.branches).toEqual([{ tenantId: a.tenantId }]);
+    expect(seen.products).toEqual([{ tenantId: a.tenantId }]);
   });
 
   it("returns no tenant rows without a context", async () => {
-    for (const table of [tenants, branches, memberships, membershipBranches, auditLogs]) {
+    for (const table of [tenants, products, memberships, customers, auditLogs]) {
       expect(await db.select().from(table)).toEqual([]);
     }
   });
 
   it("refuses to insert rows for another tenant", async () => {
     await expectPgError(
-      withContext({ tenantId: a.tenantId }, (tx) => tx.insert(branches).values({ tenantId: b.tenantId, name: "Intruder" })),
+      withContext({ tenantId: a.tenantId }, (tx) => tx.insert(products).values({ tenantId: b.tenantId, name: "Intruder" })),
       "42501",
     );
   });
 
-  it("cannot update or delete another tenant's rows", async () => {
+  it("cannot update another tenant's rows", async () => {
     const changed = await withContext({ tenantId: a.tenantId }, async (tx) => ({
-      updated: await tx.update(branches).set({ name: "Hijacked" }).where(eq(branches.tenantId, b.tenantId)).returning(),
-      deleted: await tx.delete(branches).where(eq(branches.tenantId, b.tenantId)).returning(),
+      updated: await tx.update(products).set({ name: "Hijacked" }).where(eq(products.tenantId, b.tenantId)).returning(),
       renamed: await tx.update(tenants).set({ name: "Hijacked" }).where(eq(tenants.id, b.tenantId)).returning(),
     }));
-    expect(changed).toEqual({ updated: [], deleted: [], renamed: [] });
-    expect(await adminQuery("select name from branches where tenant_id = $1", [b.tenantId])).toEqual([{ name: "Main" }]);
+    expect(changed).toEqual({ updated: [], renamed: [] });
+    expect(await adminQuery("select name from products where tenant_id = $1", [b.tenantId])).toEqual([{ name: "Own" }]);
   });
 
   it("blocks references to another tenant's rows through composite foreign keys", async () => {
-    const [bBranch] = await adminQuery<{ id: string }>("select id from branches where tenant_id = $1", [b.tenantId]);
+    const [theirs] = await adminQuery<{ id: string }>("select id from products where tenant_id = $1", [b.tenantId]);
     await expectPgError(
-      withContext({ tenantId: a.tenantId }, async (tx) => {
-        const [membership] = await tx.select({ id: memberships.id }).from(memberships);
-        await tx.insert(membershipBranches).values({ tenantId: a.tenantId, membershipId: membership.id, branchId: bBranch.id });
-      }),
+      withContext({ tenantId: a.tenantId }, (tx) => tx.insert(productVariants).values({ tenantId: a.tenantId, productId: theirs.id, name: "", sku: "X-1", price: 1n, cost: 1n })),
       "23503",
     );
   });
@@ -83,7 +73,7 @@ describe("tenant isolation (RLS)", () => {
       Array.from({ length: 10 }, () =>
         db.execute<{ tenant: string | null; user: string | null; visible: number }>(
           sql`select current_setting('app.tenant_id', true) as tenant, current_setting('app.user_id', true) as user,
-                     (select count(*) from branches)::int as visible`,
+                     (select count(*) from products)::int as visible`,
         ),
       ),
     );

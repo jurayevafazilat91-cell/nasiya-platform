@@ -4,7 +4,7 @@ import { formatUzs } from "@/lib/money";
 
 // Small display pieces shared by the operations pages (phases 3–11).
 
-// Badge tone of an agreement as staff see it (server/services/agreements viewStatus).
+// Badge tone of an agreement as the seller sees it (server/services/agreements viewStatus).
 export const AGREEMENT_TONE = { pending: "amber", active: "blue", overdue: "pink", completed: "green", disputed: "amber", cancelled: "gray" } as const;
 export const SALE_TONE = { completed: "green", partially_returned: "amber", returned: "gray", cancelled: "gray" } as const;
 
@@ -13,6 +13,31 @@ export function Uzs({ value, strong = false }: { value: bigint | string | number
   return (
     <span className={`whitespace-nowrap tabular-nums ${strong ? "font-medium" : ""}`}>
       {formatUzs(value)} <span className="text-[0.6em] text-faint">UZS</span>
+    </span>
+  );
+}
+
+// The same sum with digits that roll into place on the dashboard's first opening (globals.css
+// `.roll`). The two digits before the real one exist only as generated content, so the text is
+// always the true sum: for screen readers it is one plain number.
+export function RollingUzs({ value }: { value: bigint }) {
+  const text = formatUzs(value);
+  return (
+    <span className="whitespace-nowrap">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden className="inline-flex overflow-clip tabular-nums">
+        {[...text].map((ch, i) => {
+          const digit = Number.parseInt(ch, 10);
+          return Number.isNaN(digit) ? (
+            <span key={i}>{ch}</span>
+          ) : (
+            <span key={i} className="roll" data-from={`${(digit + 8) % 10}\n${(digit + 9) % 10}`} style={{ animationDelay: `${i * 30}ms` }}>
+              {ch}
+            </span>
+          );
+        })}
+      </span>{" "}
+      <span className="text-[0.6em] text-faint">UZS</span>
     </span>
   );
 }
@@ -92,9 +117,9 @@ export function MoneyBars({ items }: { items: { label: string; value: bigint }[]
   );
 }
 
-// Pages outside the staff app (portal, storefront, plans, notices): a centred title in the landing
-// page's top light. `header` is the site's TopBar, left out on pages a store's customer opens.
-export function PublicShell({ header, footer, kicker, title, lead, actions, children }: { header?: ReactNode; footer?: ReactNode; kicker?: string; title: string; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+// Pages outside a store (the customer's link, choosing or opening a store): a centred title in the
+// landing page's top light. `header` is the site's TopBar, left out on the customer's page.
+export function PublicShell({ header, kicker, title, lead, actions, children }: { header?: ReactNode; kicker?: string; title: string; lead?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flow-root min-h-dvh bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#141318_600px)]">
       {header}
@@ -107,7 +132,6 @@ export function PublicShell({ header, footer, kicker, title, lead, actions, chil
         </div>
         <div className="space-y-4">{children}</div>
       </main>
-      {footer}
     </div>
   );
 }

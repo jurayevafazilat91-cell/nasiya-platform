@@ -1,21 +1,21 @@
 # Architecture
 
-Status: proposed, 2026-12-21. Stack and reasons: [DECISIONS.md](DECISIONS.md#d-008--technology-stack-2026-12-21-default-versions-checked-on-npm-2026-12-21). Data: [DATA_MODEL.md](DATA_MODEL.md). Security: [SECURITY.md](SECURITY.md).
+Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029). Stack and reasons: [DECISIONS.md](DECISIONS.md#d-008--technology-stack-2026-12-21-default-versions-checked-on-npm-2026-12-21). Data: [DATA_MODEL.md](DATA_MODEL.md). Security: [SECURITY.md](SECURITY.md).
 
 ## 1. Shape
 
 One Next.js application (modular monolith) + one PostgreSQL database + one object-storage bucket. No separate services, Redis or queues until a measured need appears.
 
 ```
-Browser (staff / customer / public)
+Browser (seller / customer / public)
         │ HTTPS
         ▼
 Next.js App Router (Vercel functions, fra1)
-  ├─ route groups: (marketing) (storefront) (portal) (app) (platform)
-  ├─ server actions / route handlers  ── thin: parse → authorize → call service
-  ├─ server/ services (sales, agreements, payments, cash, …)
+  ├─ routes: / and (auth) public · /app/{slug} seller · /p/{slug}/{token} customer
+  ├─ server actions / route handlers  ── thin: requireMember → parse → call service
+  ├─ server/ services (sales, agreements, payments, …)
   │     └─ db.transaction(tenantCtx, fn)  ── sets app.tenant_id, app.user_id
-  └─ adapters: storage (R2), email, notifications (in-app, telegram*), clock
+  └─ adapters: storage (R2), email, customer messages (telegram*, sms*), clock
         │
         ▼
 PostgreSQL (Neon Frankfurt in pilot; local PG 18 in dev)  — RLS on all tenant tables
@@ -30,8 +30,7 @@ app/                 routes and layouts only
 components/          shared UI (shadcn-based) — no business logic
 features/<module>/   UI pieces + client hooks per module
 server/
-  auth/              session → { userId, tenantId, membership, permissions }
-  authz/             can(permission, scope) helpers
+  auth/              Better Auth, requireUser, requireMember(slug): the one access rule
   services/<module>/ business logic; the only code that writes
   adapters/          storage, email, notify, clock
   jobs/              schedule handlers
@@ -47,16 +46,15 @@ tests/               unit / integration / e2e
 docs/
 ```
 
-Modules: `tenancy`, `staff`, `catalog`, `customers`, `sales`, `agreements`, `payments`, `cash`, `portal`, `notifications`, `reports`, `audit`, `billing`, `platform`.
+Modules (`server/services`): `tenancy`, `settings`, `catalog`, `customers`, `sales`, `agreements`, `payments`, `reports`, `reminders`, `portal`; `context` holds what they share (audit, numbering, RLS transaction).
 Rule: a module calls another module only through its service functions, never its tables.
 
 ## 3. Request lifecycle (write)
 
-1. Server action receives input → `zod` parse.
-2. `requireMember(slug)` reads session, loads membership and permissions from the database (no trust in client-sent tenant, user or branch).
-3. `authorize(permission, { branchId })`.
-4. `withContext(ctx, async tx => service(tx, input))` (`server/db.ts`): `BEGIN`; `set_config('app.tenant_id', …, true)`; `set_config('app.user_id', …, true)`; service work; audit insert; `COMMIT`.
-5. Return a typed result; UI shows success/error state.
+1. `requireMember(slug)` reads the session and loads the active membership from the database (no trust in a tenant or user sent by the client). A store the user does not belong to looks like one that does not exist.
+2. `zod` parses the input.
+3. `withContext(ctx, async tx => service(tx, input))` (`server/db.ts`): `BEGIN`; `set_config('app.tenant_id', …, true)`; `set_config('app.user_id', …, true)`; service work; audit insert; `COMMIT`.
+4. Return a typed result; UI shows success/error state.
 
 Idempotent operations (sale completion, payment, refund) take a client-generated idempotency key; a unique index makes the second attempt return the first result.
 
@@ -65,7 +63,7 @@ Idempotent operations (sale completion, payment, refund) take a client-generated
 | Concern | Mechanism |
 |---|---|
 | Tenant isolation | `tenant_id` everywhere, composite FKs, RLS `FORCE`, app role without `BYPASSRLS`, separate migration role |
-| Concurrency | `SELECT … FOR UPDATE` on agreement / unit / balance rows; conditional updates (`WHERE on_hand >= $n`) |
+| Concurrency | `SELECT … FOR UPDATE` on sale, agreement and payment rows; advisory locks per customer credit and idempotency key |
 | Numbering | `counters` row per tenant+kind, incremented in the same transaction |
 | Money | `bigint` end to end; `lib/money.ts` is the only formatter/parser |
 | Dates | `lib/dates.ts`: business "today" in `Asia/Tashkent`; month arithmetic with clamping |
@@ -95,7 +93,7 @@ Neon pooled vs direct connections and the chosen driver are validated in Phase 1
 
 ## 7. AI (later phase)
 
-Separate `server/ai` module behind a feature flag and kill switch: voice → draft forms, report explanations from aggregated, permission-filtered data. Model output is validated by the same zod schemas and requires human confirmation; balances and schedules are never computed by a model. Provider and model IDs chosen from official sources at that time.
+Separate `server/ai` module behind a feature flag and kill switch: voice → draft forms, report explanations from aggregated, tenant-scoped data. Model output is validated by the same zod schemas and requires human confirmation; balances and schedules are never computed by a model. Provider and model IDs chosen from official sources at that time.
 
 ## 8. Integrations (adapters, later)
 

@@ -1,19 +1,16 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { agreements, branches, creditEntries, customers, paymentAllocations, paymentReversals, payments, reconciliationMarks, refunds, scheduleItems, user } from "@/db/schema";
+import { agreements, creditEntries, customers, paymentAllocations, paymentReversals, payments, reconciliationMarks, refunds, scheduleItems } from "@/db/schema";
 import { dayRange } from "@/lib/dates";
 import { allocate } from "@/lib/installments";
-import type { Permission } from "@/server/authz/permissions";
 import type { Tx } from "@/server/db";
 import { itemPaid, scheduleOf } from "@/server/services/agreements";
-import { addCash, tillFor } from "@/server/services/cash";
-import { audit, ensure, ensureBranchAccess, inScope, inTenant, lockKey, nextNumber, outer, requireId, ServiceError, usableBranch } from "@/server/services/context";
+import { audit, inTenant, LIST_LIMIT, lockKey, nextNumber, outer, requireId, ServiceError } from "@/server/services/context";
 import { creditBalance } from "@/server/services/customers";
 import type { Membership } from "@/server/services/tenancy";
 
-// Payments against agreements (PRD F, USER_FLOWS 8–10). A payment is allocated oldest item first;
+// Payments against agreements (PRD F, USER_FLOWS 7–8). A payment is allocated oldest item first;
 // what is left becomes customer credit. Nothing is edited or deleted: a mistake is reversed.
 
-export const PAYMENT_READERS: Permission[] = ["payment.record", "payment.reverse", "report.view", "report.full"];
 export type PaymentMethod = "cash" | "card" | "transfer" | "credit";
 
 const validKey = (key: string) => {
@@ -27,7 +24,7 @@ const lockCredit = (tx: Tx, actor: Membership, customerId: string) => lockKey(tx
 export async function insertPayment(
   tx: Tx,
   actor: Membership,
-  p: { agreementId: string; branchId: string; customerId: string; amount: bigint; method: PaymentMethod; reference?: string | null; note?: string | null; idempotencyKey: string },
+  p: { agreementId: string; customerId: string; amount: bigint; method: PaymentMethod; reference?: string | null; note?: string | null; idempotencyKey: string },
 ) {
   if (p.amount <= 0n) throw new ServiceError("amountInvalid");
   const items = await tx
@@ -41,20 +38,17 @@ export async function insertPayment(
     if (leftover > 0n) throw new ServiceError("creditOverpay");
     if ((await creditBalance(tx, p.customerId)) < p.amount) throw new ServiceError("creditInsufficient");
   }
-  const cashSessionId = p.method === "cash" ? await tillFor(tx, actor, p.branchId) : null;
   const number = await nextNumber(tx, actor.tenant.id, "payment");
   const [payment] = await tx
     .insert(payments)
     .values({
       tenantId: actor.tenant.id,
       number,
-      branchId: p.branchId,
       customerId: p.customerId,
       agreementId: p.agreementId,
       amount: p.amount,
       method: p.method,
       cashierId: actor.userId,
-      cashSessionId,
       reference: p.reference || null,
       note: p.note || null,
       idempotencyKey: p.idempotencyKey,
@@ -66,7 +60,6 @@ export async function insertPayment(
   const credit = { tenantId: actor.tenant.id, customerId: p.customerId, refType: "payment", refId: payment.id };
   if (leftover > 0n) await tx.insert(creditEntries).values({ ...credit, amount: leftover, kind: "overpayment" });
   if (p.method === "credit") await tx.insert(creditEntries).values({ ...credit, amount: -p.amount, kind: "spent" });
-  if (cashSessionId) await addCash(tx, actor, cashSessionId, { kind: "payment", amount: p.amount, refType: "payment", refId: payment.id });
   return { id: payment.id, number, leftover };
 }
 
@@ -74,7 +67,6 @@ export async function recordPayment(
   actor: Membership,
   input: { agreementId: string; amount: bigint; method: PaymentMethod; reference?: string | null; note?: string | null; idempotencyKey: string },
 ) {
-  ensure(actor, "payment.record");
   requireId(input.agreementId);
   validKey(input.idempotencyKey);
   return inTenant(actor, async (tx) => {
@@ -84,28 +76,24 @@ export async function recordPayment(
     if (done) return { id: done.id, replay: true };
     const [a] = await tx.select().from(agreements).where(eq(agreements.id, input.agreementId)).for("update");
     if (!a) throw new ServiceError("notFound");
-    ensureBranchAccess(actor, a.branchId);
     if (a.status !== "active" && a.status !== "disputed") throw new ServiceError("agreementNotActive");
-    const result = await insertPayment(tx, actor, { ...input, branchId: a.branchId, customerId: a.customerId });
+    const result = await insertPayment(tx, actor, { ...input, customerId: a.customerId });
     await audit(tx, actor, {
       action: "payment.record",
       objectType: "payment",
       objectId: result.id,
-      branchId: a.branchId,
       diff: { agreement: a.number, amount: input.amount.toString(), method: input.method, toCredit: result.leftover.toString() },
     });
     return { id: result.id, replay: false };
   });
 }
 
-// USER_FLOWS 10: a reversal row plus compensating entries; the payment itself stays as it was.
+// USER_FLOWS 8: a reversal row plus compensating entries; the payment itself stays as it was.
 export async function reversePayment(actor: Membership, paymentId: string, reason: string) {
-  ensure(actor, "payment.reverse");
   requireId(paymentId);
   return inTenant(actor, async (tx) => {
     const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
     if (!p) throw new ServiceError("notFound");
-    ensureBranchAccess(actor, p.branchId);
     const [reversed] = await tx.select({ id: paymentReversals.paymentId }).from(paymentReversals).where(eq(paymentReversals.paymentId, paymentId));
     if (reversed) throw new ServiceError("alreadyReversed");
     await lockCredit(tx, actor, p.customerId);
@@ -120,20 +108,15 @@ export async function reversePayment(actor: Membership, paymentId: string, reaso
     const credit = { tenantId: actor.tenant.id, customerId: p.customerId, kind: "reversal" as const, refType: "payment_reversal", refId: paymentId };
     if (overpaid > 0n) await tx.insert(creditEntries).values({ ...credit, amount: -overpaid });
     if (p.method === "credit") await tx.insert(creditEntries).values({ ...credit, amount: p.amount });
-    if (p.method === "cash") {
-      const till = await tillFor(tx, actor, p.branchId);
-      await addCash(tx, actor, till, { kind: "payment", amount: -p.amount, refType: "payment_reversal", refId: paymentId });
-    }
-    await audit(tx, actor, { action: "payment.reverse", objectType: "payment", objectId: paymentId, branchId: p.branchId, diff: { amount: p.amount.toString(), reason } });
+    await audit(tx, actor, { action: "payment.reverse", objectType: "payment", objectId: paymentId, diff: { amount: p.amount.toString(), reason } });
   });
 }
 
 // PRD F-5: customer credit paid back in money; once per idempotency key (FI-8), like payments.
 export async function refundCredit(
   actor: Membership,
-  input: { customerId: string; branchId: string; amount: bigint; method: "cash" | "card" | "transfer"; reason: string; idempotencyKey: string },
+  input: { customerId: string; amount: bigint; method: "cash" | "card" | "transfer"; reason: string; idempotencyKey: string },
 ) {
-  ensure(actor, "refund.issue");
   requireId(input.customerId);
   validKey(input.idempotencyKey);
   if (input.amount <= 0n) throw new ServiceError("amountInvalid");
@@ -141,20 +124,17 @@ export async function refundCredit(
     await lockKey(tx, actor.tenant.id, "refund", input.idempotencyKey);
     const [done] = await tx.select({ id: refunds.id, number: refunds.number }).from(refunds).where(eq(refunds.idempotencyKey, input.idempotencyKey));
     if (done) return { id: done.id, number: done.number, replay: true };
-    await usableBranch(tx, actor, input.branchId);
     const [c] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, input.customerId));
     if (!c) throw new ServiceError("notFound");
     await lockCredit(tx, actor, input.customerId);
     if ((await creditBalance(tx, input.customerId)) < input.amount) throw new ServiceError("creditInsufficient");
-    const cashSessionId = input.method === "cash" ? await tillFor(tx, actor, input.branchId) : null;
     const number = await nextNumber(tx, actor.tenant.id, "refund");
     const [r] = await tx
       .insert(refunds)
-      .values({ tenantId: actor.tenant.id, number, branchId: input.branchId, customerId: input.customerId, amount: input.amount, method: input.method, cashSessionId, reason: input.reason, actorId: actor.userId, idempotencyKey: input.idempotencyKey })
+      .values({ tenantId: actor.tenant.id, number, customerId: input.customerId, amount: input.amount, method: input.method, reason: input.reason, actorId: actor.userId, idempotencyKey: input.idempotencyKey })
       .returning({ id: refunds.id });
     await tx.insert(creditEntries).values({ tenantId: actor.tenant.id, customerId: input.customerId, amount: -input.amount, kind: "refund", refType: "refund", refId: r.id });
-    if (cashSessionId) await addCash(tx, actor, cashSessionId, { kind: "refund", amount: -input.amount, refType: "refund", refId: r.id });
-    await audit(tx, actor, { action: "credit.refund", objectType: "refund", objectId: r.id, branchId: input.branchId, diff: { amount: input.amount.toString(), method: input.method } });
+    await audit(tx, actor, { action: "credit.refund", objectType: "refund", objectId: r.id, diff: { amount: input.amount.toString(), method: input.method } });
     return { id: r.id, number, replay: false };
   });
 }
@@ -162,8 +142,7 @@ export async function refundCredit(
 const reversedSql = sql<boolean>`exists (select 1 from payment_reversals r where r.payment_id = ${outer(payments.id)})`;
 const reconciledSql = sql<boolean>`exists (select 1 from reconciliation_marks m where m.payment_id = ${outer(payments.id)})`;
 
-export async function listPayments(actor: Membership, filter: { from: string; to: string; method?: PaymentMethod; unreconciled?: boolean }) {
-  ensure(actor, ...PAYMENT_READERS);
+export async function listPayments(actor: Membership, filter: { from: string; to: string; method?: PaymentMethod; unreconciled?: boolean; limit?: number }) {
   const { start, end } = dayRange(filter.from, filter.to);
   return inTenant(actor, (tx) =>
     tx
@@ -178,19 +157,14 @@ export async function listPayments(actor: Membership, filter: { from: string; to
         customerName: customers.fullName,
         agreementId: payments.agreementId,
         agreementNumber: agreements.number,
-        cashierName: user.name,
-        branchName: branches.name,
         reversed: reversedSql,
         reconciled: reconciledSql,
       })
       .from(payments)
       .innerJoin(customers, eq(customers.id, payments.customerId))
       .innerJoin(agreements, eq(agreements.id, payments.agreementId))
-      .innerJoin(branches, eq(branches.id, payments.branchId))
-      .leftJoin(user, eq(user.id, payments.cashierId))
       .where(
         and(
-          inScope(actor, payments.branchId),
           gte(payments.receivedAt, start),
           lt(payments.receivedAt, end),
           filter.method ? eq(payments.method, filter.method) : undefined,
@@ -198,25 +172,21 @@ export async function listPayments(actor: Membership, filter: { from: string; to
         ),
       )
       .orderBy(desc(payments.receivedAt))
-      .limit(500),
+      .limit(filter.limit ?? LIST_LIMIT),
   );
 }
 
-// The receipt (USER_FLOWS 8): what was paid, where it went and what is left.
+// The receipt (USER_FLOWS 7): what was paid, where it went and what is left.
 export async function getPayment(actor: Membership, id: string) {
-  ensure(actor, ...PAYMENT_READERS);
   requireId(id);
   return inTenant(actor, async (tx) => {
     const [p] = await tx
-      .select({ payment: payments, customerName: customers.fullName, agreementNumber: agreements.number, agreementTotal: agreements.total, cashierName: user.name, branchName: branches.name, reversed: reversedSql, reconciled: reconciledSql })
+      .select({ payment: payments, customerName: customers.fullName, agreementNumber: agreements.number, agreementTotal: agreements.total, reversed: reversedSql, reconciled: reconciledSql })
       .from(payments)
       .innerJoin(customers, eq(customers.id, payments.customerId))
       .innerJoin(agreements, eq(agreements.id, payments.agreementId))
-      .innerJoin(branches, eq(branches.id, payments.branchId))
-      .leftJoin(user, eq(user.id, payments.cashierId))
       .where(eq(payments.id, id));
     if (!p) throw new ServiceError("notFound");
-    ensureBranchAccess(actor, p.payment.branchId);
     const allocations = await tx
       .select({ seq: scheduleItems.seq, dueDate: scheduleItems.dueDate, amount: paymentAllocations.amount })
       .from(paymentAllocations)
@@ -236,13 +206,11 @@ export async function getPayment(actor: Membership, id: string) {
 
 // Card and transfer payments ticked off against the bank statement (PRD F-7).
 export async function setReconciled(actor: Membership, paymentIds: string[], statementRef: string | null, reconciled: boolean) {
-  ensure(actor, "payment.reverse");
   paymentIds.forEach(requireId);
   if (!paymentIds.length) return;
   return inTenant(actor, async (tx) => {
-    const rows = await tx.select({ id: payments.id, branchId: payments.branchId }).from(payments).where(inArray(payments.id, paymentIds));
+    const rows = await tx.select({ id: payments.id }).from(payments).where(inArray(payments.id, paymentIds));
     if (rows.length !== paymentIds.length) throw new ServiceError("notFound");
-    rows.forEach((r) => ensureBranchAccess(actor, r.branchId));
     if (reconciled) {
       await tx
         .insert(reconciliationMarks)

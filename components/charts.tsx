@@ -6,11 +6,11 @@ import type { ReactNode } from "react";
 
 export type Bar = { label: string; value: number; tip?: ReactNode };
 
-// 1, 2 or 5 × 10ⁿ at or above the value, so the axis has round steps.
+// 1, 2, 2.5 or 5 × 10ⁿ at or above the value, so the axis has round steps.
 export function niceMax(value: number) {
   if (value <= 5) return 5;
   const p = 10 ** Math.floor(Math.log10(value));
-  return p * [1, 2, 5, 10].find((m) => m * p >= value)!;
+  return p * [1, 2, 2.5, 5, 10].find((m) => m * p >= value)!;
 }
 const short = (n: number) => (n >= 1e9 ? `${n / 1e9}B` : n >= 1e6 ? `${n / 1e6}M` : n >= 1e3 ? `${n / 1e3}k` : String(n));
 

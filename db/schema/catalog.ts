@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
-import { branches, tenants } from "./tenancy";
+import { tenants } from "./tenancy";
 
 export const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 export const tenantRef = () =>
@@ -25,9 +25,6 @@ export const tenantRef = () =>
 // Whole soʻm (DECISIONS D-009).
 export const money = (name: string) => bigint(name, { mode: "bigint" });
 export const userRef = (name: string) => text(name).references(() => user.id);
-type Col = Parameters<typeof foreignKey>[0]["columns"][number];
-export const branchFk = (t: { tenantId: Col; branchId: Col }) =>
-  foreignKey({ columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] });
 
 // Per-tenant document numbers (sale, agreement, payment, return, refund), taken in the
 // same transaction as the document, so numbers have no gaps from rolled-back work.

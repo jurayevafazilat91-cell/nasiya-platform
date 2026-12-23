@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { auth } from "@/server/auth/auth";
-import { SELLER } from "@/server/authz/permissions";
 import { createTenantForOwner, getMembership } from "@/server/services/tenancy";
 import { adminQuery, uniqueSlug } from "../helpers";
 
@@ -12,8 +11,8 @@ describe("Better Auth on our schema", () => {
   it("signs up an owner who can then own a new tenant", async () => {
     const { user } = await auth.api.signUpEmail({ body: { name: "Synthetic Owner", email, password } });
     const slug = uniqueSlug();
-    await createTenantForOwner({ userId: user.id, storeName: "Synthetic Store", slug, branchName: "Main" });
-    expect((await getMembership(user.id, slug))?.permissions).toBe(SELLER);
+    await createTenantForOwner({ userId: user.id, storeName: "Synthetic Store", slug });
+    expect((await getMembership(user.id, slug))?.tenant.slug).toBe(slug);
     // Only a hash is stored.
     const [account] = await adminQuery<{ password: string }>("select password from auth_account where user_id = $1", [user.id]);
     expect(account.password).not.toContain(password);

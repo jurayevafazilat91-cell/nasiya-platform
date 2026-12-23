@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { expect } from "vitest";
-import { membershipBranches, memberships, user } from "@/db/schema";
-import { db, pgError, withContext } from "@/server/db";
+import { user } from "@/db/schema";
+import { db, pgError } from "@/server/db";
 import { createTenantForOwner, getMembership } from "@/server/services/tenancy";
 
 // Synthetic users only (example.test is a reserved domain).
@@ -18,20 +18,8 @@ export const uniqueSlug = () => `t-${Date.now().toString(36)}-${counter++}`;
 export async function createTenant() {
   const userId = await createUser();
   const slug = uniqueSlug();
-  const { tenantId } = await createTenantForOwner({ userId, storeName: `Store ${slug}`, slug, branchName: "Main" });
+  const { tenantId } = await createTenantForOwner({ userId, storeName: `Store ${slug}`, slug });
   return { userId, tenantId, slug };
-}
-
-// A member with an email account and the given branch scope (none = all branches), added directly.
-export async function addMember(tenantId: string, branchIds: string[] = []) {
-  const userId = await createUser();
-  await withContext({ tenantId }, async (tx) => {
-    const [membership] = await tx.insert(memberships).values({ tenantId, userId }).returning({ id: memberships.id });
-    if (branchIds.length) {
-      await tx.insert(membershipBranches).values(branchIds.map((branchId) => ({ tenantId, membershipId: membership.id, branchId })));
-    }
-  });
-  return userId;
 }
 
 // The membership a page or action would act with.

@@ -5,14 +5,14 @@ import { PageHero } from "@/components/page-hero";
 import { FilterChips } from "@/components/store-nav";
 import { Badge, Card, table } from "@/components/ui";
 import { businessDate, formatDate } from "@/lib/dates";
-import { requireAny } from "@/server/auth/session";
-import { AGREEMENT_READERS, type AgreementView, listAgreements } from "@/server/services/agreements";
+import { requireMember } from "@/server/auth/session";
+import { type AgreementView, listAgreements } from "@/server/services/agreements";
 
 const VIEWS = ["all", "overdue", "pending", "active", "completed", "disputed", "cancelled"] as const;
 
 export default async function AgreementsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string; view?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
-  const member = await requireAny(slug, ...AGREEMENT_READERS);
+  const member = await requireMember(slug);
   const view = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as AgreementView | "all") : "all";
   const [t, c, list, all] = await Promise.all([getTranslations("agreements"), getTranslations("common"), listAgreements(member, { q: sp.q, view }), listAgreements(member, { q: sp.q })]);
   const base = `/app/${slug}`;
@@ -38,7 +38,6 @@ export default async function AgreementsPage({ params, searchParams }: { params:
               <tr>
                 <th className={table.th}>№</th>
                 <th className={table.th}>{t("customer")}</th>
-                <th className={table.th}>{t("branch")}</th>
                 <th className={`${table.th} text-right`}>{t("total")}</th>
                 <th className={`${table.th} text-right`}>{t("remaining")}</th>
                 <th className={`${table.th} text-right`}>{t("overdue")}</th>
@@ -47,7 +46,7 @@ export default async function AgreementsPage({ params, searchParams }: { params:
               </tr>
             </thead>
             <tbody>
-              {list.length === 0 && <EmptyRow colSpan={8}>{t("empty")}</EmptyRow>}
+              {list.length === 0 && <EmptyRow colSpan={7}>{t("empty")}</EmptyRow>}
               {list.map((a) => (
                 <tr key={a.id} className={table.row}>
                   <td className={table.td}>
@@ -61,7 +60,6 @@ export default async function AgreementsPage({ params, searchParams }: { params:
                       {a.customerName}
                     </Link>
                   </td>
-                  <td className={table.td}>{a.branchName}</td>
                   <td className={`${table.td} text-right`}>
                     <Uzs value={a.total} />
                   </td>

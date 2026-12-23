@@ -17,7 +17,6 @@ const password = z.string().min(10).max(128);
 // A checkbox group: absent = none ticked, one value = a string, several = an array.
 const list = <T extends z.ZodType>(item: T, min = 0) =>
   z.preprocess((v) => (v === undefined ? [] : [v].flat()), z.array(item).min(min).max(100));
-const id = z.uuid();
 
 // Uzbek mobile number as 12 digits (998XXXXXXXXX); 9 digits get the country code.
 export const phone = z
@@ -26,24 +25,14 @@ export const phone = z
   .transform((d) => (d.length === 9 ? `998${d}` : d))
   .pipe(z.string().regex(/^998\d{9}$/));
 
-// Staff login (DECISIONS D-018): one account per store, username "{slug}.{phone}".
-export const staffUsername = (storeSlug: string, phoneDigits: string) => `${storeSlug}.${phoneDigits}`;
-export const isStaffUsername = (value: string) => /^[a-z0-9-]{3,40}\.998\d{9}$/.test(value);
-export const phoneOfUsername = (value: string) => value.slice(value.lastIndexOf(".") + 1);
 export const formatPhone = (d: string) => `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}`;
 
 export const storeInput = z.object({ storeName: name, slug });
 export const signUpInput = storeInput.extend({ name, email, password });
 export const signInInput = z.object({ email, password: z.string().min(1).max(128) });
-export const staffSignInInput = z.object({ store: slug, phone, password: z.string().min(1).max(128) });
 export const resetRequestInput = z.object({ email });
 export const resetPasswordInput = z.object({ token: z.string().min(1), password });
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(128), password });
-
-export const branchInput = z.object({ branchName: name });
-export const staffAccessInput = z.object({ branchIds: list(id) });
-export const staffInput = staffAccessInput.extend({ name, phone, password });
-export const staffPasswordInput = z.object({ password });
 
 // Operations (phases 3–11). Sums are whole UZS typed with or without spaces.
 const uzs = z.string().transform((v, ctx) => {
@@ -88,12 +77,10 @@ export const customerInput = z.object({
 export const mergeInput = z.object({ intoId: z.uuid() });
 export const paymentInput = z.object({ amount: positiveUzs, method: z.enum(["cash", "card", "transfer", "credit"]), reference: optionalText(60), note: optionalText(200), idempotencyKey: key });
 export const reasonInput = z.object({ reason });
-export const refundInput = z.object({ amount: positiveUzs, method: z.enum(["cash", "card", "transfer"]), branchId: z.uuid(), reason, idempotencyKey: key });
+export const refundInput = z.object({ amount: positiveUzs, method: z.enum(["cash", "card", "transfer"]), reason, idempotencyKey: key });
 export const confirmInput = z.object({ warningsExplained: checkbox });
 export const returnInput = z.object({ itemIds: list(z.uuid(), 1), reason });
 export const reconcileInput = z.object({ paymentIds: list(z.uuid(), 1), statementRef: optionalText(60) });
-export const cashOpenInput = z.object({ branchId: z.uuid(), openingFloat: uzs });
-export const cashCloseInput = z.object({ counted: uzs, note: optionalText(200) });
 export const storeSettingsInput = z.object({
   storeName: name,
   storePhone: text(40),
@@ -102,18 +89,14 @@ export const storeSettingsInput = z.object({
   roundingUnit: z.coerce.number().refine((v) => (ROUNDING_UNITS as readonly number[]).includes(v)),
   discountLimitPercent: int(0, 100),
   pq294Mode: z.enum(["warn", "block"]),
-  storefront: checkbox,
+  bhm: positiveUzs.refine((n) => n <= 100_000_000n).transform(Number),
   reminders: checkbox,
 });
 export const portalCheckInput = z.object({ last4: z.string().regex(/^\d{4}$/) });
-export const subscriptionInput = z.object({ planKey: text(40, 1), status: z.enum(["trial", "active", "past_due", "cancelled"]), periodEnd: z.string().transform((v) => v || null).pipe(isoDate.nullable()) });
-export const planInput = z.object({ planName: name, maxBranches: optionalInt(1, 100_000), maxStaff: optionalInt(1, 100_000), maxProducts: optionalInt(1, 10_000_000), priceUzs: z.string().transform((v) => v.trim()).pipe(z.union([z.literal("").transform(() => null), uzs])), isPublic: checkbox });
-export const bhmInput = z.object({ bhm: positiveUzs, effectiveFrom: isoDate });
 
 // The POS sends its cart as JSON (one hidden field); sums are strings because JSON has no bigint.
 const jsonUzs = z.string().regex(/^\d{1,15}$/).transform(BigInt);
 export const saleInput = z.object({
-  branchId: z.uuid(),
   customerId: z.uuid().nullable(),
   type: z.enum(["cash", "installment"]),
   method: z.enum(["cash", "card", "transfer"]),

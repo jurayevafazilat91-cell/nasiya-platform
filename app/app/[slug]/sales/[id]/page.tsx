@@ -8,26 +8,24 @@ import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { serialLabel } from "@/lib/imei";
 import { found } from "@/server/actions";
-import type { Permission } from "@/server/authz/permissions";
-import { requireAny } from "@/server/auth/session";
-import { getSale, SALE_READERS } from "@/server/services/sales";
+import { requireMember } from "@/server/auth/session";
+import { getSale } from "@/server/services/sales";
 import { cancelSaleAction, returnSaleAction } from "../actions";
 
-// Sale receipt (USER_FLOWS 5, step 6), returns and cancellation.
+// Sale receipt (USER_FLOWS 5), returns and cancellation.
 export default async function SalePage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const member = await requireAny(slug, ...SALE_READERS);
+  const member = await requireMember(slug);
   const [t, c, data] = await Promise.all([getTranslations("sales"), getTranslations("common"), found(getSale(member, id))]);
   const { sale } = data;
   const base = `/app/${slug}`;
-  const can = (p: Permission) => member.permissions.has(p);
   const returnable = data.lines.filter((l) => !l.returnId);
 
   return (
     <>
       <PageHero
         title={t("number", { number: sale.number })}
-        breadcrumb={[{ href: `${base}/sales`, label: t("title") }]}
+        breadcrumb={[{ href: `${base}/reports?tab=sales`, label: t("title") }]}
         badge={
           <Badge tone={SALE_TONE[sale.status]} dot>
             {t(`statuses.${sale.status}`)}
@@ -45,11 +43,8 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
         <Card className="xl:col-span-2">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="text-sm">
-              <p className="font-medium">{data.branchName}</p>
+              <p className="font-medium">{member.tenant.name}</p>
               <p className="text-dim">{formatDateTime(sale.createdAt)}</p>
-              <p className="text-dim">
-                {t("seller")}: {data.sellerName ?? "—"}
-              </p>
               {data.customerName && (
                 <p className="text-dim">
                   {t("customer")}:{" "}
@@ -61,7 +56,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
             </div>
             <PrintButton label={c("print")} />
           </div>
-          <div className={table.wrap}>
+          <div tabIndex={0} role="region" aria-label={t("number", { number: sale.number })} className={table.wrap}>
             <table className={table.table}>
               <thead>
                 <tr>
@@ -130,7 +125,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
         </Card>
 
         <div className="space-y-4 print:hidden">
-          {sale.type === "cash" && can("sale.return") && returnable.length > 0 && (
+          {sale.type === "cash" && returnable.length > 0 && (
             <Card>
               <CardHeader title={t("return")} subtitle={t("returnLead")} />
               <Form action={returnSaleAction.bind(null, slug, sale.id)}>
@@ -140,7 +135,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
               </Form>
             </Card>
           )}
-          {sale.type === "installment" && sale.status !== "cancelled" && can("sale.cancel") && data.agreement && ["pending", "active"].includes(data.agreement.status) && (
+          {sale.type === "installment" && sale.status !== "cancelled" && data.agreement && ["pending", "active"].includes(data.agreement.status) && (
             <Card>
               <CardHeader title={t("cancel")} subtitle={t("cancelLead")} />
               <Form action={cancelSaleAction.bind(null, slug, sale.id)}>

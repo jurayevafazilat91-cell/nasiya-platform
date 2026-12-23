@@ -3,8 +3,8 @@
 // db/migrations/0004_operations_rls.sql), so confirmed terms are never mutated (F-7).
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { branchFk, createdAt, money, tenantRef, userRef } from "./catalog";
-import { cashSessions, customers, sales } from "./sales";
+import { createdAt, money, tenantRef, userRef } from "./catalog";
+import { customers, sales } from "./sales";
 
 export const AGREEMENT_STATUSES = ["pending", "active", "cancelled", "disputed"] as const;
 
@@ -17,7 +17,6 @@ export const agreements = pgTable(
     number: bigint("number", { mode: "number" }).notNull(),
     saleId: uuid("sale_id").notNull(),
     customerId: uuid("customer_id").notNull(),
-    branchId: uuid("branch_id").notNull(),
     status: text("status", { enum: AGREEMENT_STATUSES }).notNull().default("pending"),
     cashPrice: money("cash_price").notNull(),
     markup: money("markup").notNull(),
@@ -45,7 +44,6 @@ export const agreements = pgTable(
     unique("installment_agreements_tenant_id_number_key").on(t.tenantId, t.number),
     unique("installment_agreements_sale_key").on(t.tenantId, t.saleId),
     index("installment_agreements_customer_idx").on(t.tenantId, t.customerId),
-    branchFk(t),
     foreignKey({ columns: [t.tenantId, t.saleId], foreignColumns: [sales.tenantId, sales.id] }),
     foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
     check(
@@ -88,13 +86,11 @@ export const payments = pgTable(
     tenantId: tenantRef(),
     id: uuid("id").primaryKey().defaultRandom(),
     number: bigint("number", { mode: "number" }).notNull(),
-    branchId: uuid("branch_id").notNull(),
     customerId: uuid("customer_id").notNull(),
     agreementId: uuid("agreement_id").notNull(),
     amount: money("amount").notNull(),
     method: text("method", { enum: PAYMENT_METHODS }).notNull(),
     cashierId: userRef("cashier_id").notNull(),
-    cashSessionId: uuid("cash_session_id"),
     reference: text("reference"),
     note: text("note"),
     idempotencyKey: text("idempotency_key").notNull(),
@@ -104,14 +100,12 @@ export const payments = pgTable(
     unique("payments_tenant_id_id_key").on(t.tenantId, t.id),
     unique("payments_tenant_id_number_key").on(t.tenantId, t.number),
     unique("payments_tenant_id_idempotency_key_key").on(t.tenantId, t.idempotencyKey),
-    index("payments_branch_received_idx").on(t.tenantId, t.branchId, t.receivedAt),
+    index("payments_received_idx").on(t.tenantId, t.receivedAt),
     index("payments_agreement_idx").on(t.tenantId, t.agreementId),
-    branchFk(t),
     foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
     foreignKey({ columns: [t.tenantId, t.agreementId], foreignColumns: [agreements.tenantId, agreements.id] }),
-    foreignKey({ columns: [t.tenantId, t.cashSessionId], foreignColumns: [cashSessions.tenantId, cashSessions.id] }),
     check("payments_amount_check", sql`${t.amount} > 0`),
-    check("payments_method_check", sql`${t.method} in ('cash', 'card', 'transfer', 'credit') and (${t.method} = 'cash') = (${t.cashSessionId} is not null)`),
+    check("payments_method_check", sql`${t.method} in ('cash', 'card', 'transfer', 'credit')`),
   ],
 );
 
@@ -179,11 +173,9 @@ export const refunds = pgTable(
     tenantId: tenantRef(),
     id: uuid("id").primaryKey().defaultRandom(),
     number: bigint("number", { mode: "number" }).notNull(),
-    branchId: uuid("branch_id").notNull(),
     customerId: uuid("customer_id").notNull(),
     amount: money("amount").notNull(),
     method: text("method", { enum: ["cash", "card", "transfer"] }).notNull(),
-    cashSessionId: uuid("cash_session_id"),
     reason: text("reason").notNull(),
     actorId: userRef("actor_id"),
     idempotencyKey: text("idempotency_key").notNull(),
@@ -192,10 +184,8 @@ export const refunds = pgTable(
   (t) => [
     unique("refunds_tenant_id_number_key").on(t.tenantId, t.number),
     unique("refunds_tenant_id_idempotency_key_key").on(t.tenantId, t.idempotencyKey),
-    branchFk(t),
     foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
-    foreignKey({ columns: [t.tenantId, t.cashSessionId], foreignColumns: [cashSessions.tenantId, cashSessions.id] }),
-    check("refunds_check", sql`${t.amount} > 0 and (${t.method} = 'cash') = (${t.cashSessionId} is not null)`),
+    check("refunds_check", sql`${t.amount} > 0`),
   ],
 );
 

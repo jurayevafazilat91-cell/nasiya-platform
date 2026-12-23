@@ -1,6 +1,6 @@
 # Test Plan
 
-> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027):** there is one role, seller, with every permission, and no stock keeping. Read other roles (owner, manager, cashier, warehouse) as "seller", and skip the parts about roles, receiving, transfers, balances and low stock.
+> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Requirements and edge cases about those parts are history.
 
 Status: proposed, 2026-12-21. Requirement IDs from [PRD.md](PRD.md). Algorithms from [DATA_MODEL.md](DATA_MODEL.md).
 
@@ -58,37 +58,26 @@ Each invariant has at least one integration test that tries to break it.
 | Portal token wrong digits ×5, revoked token | Locked 15 min / "ask the store" |
 | Tenant A reads/modifies Tenant B | Not found; RLS also blocks raw SQL with A's context |
 
-## Phase 2: staff, roles, branches (implemented)
+## Test files
 
 | Test file | Covers |
 |---|---|
-| `tests/integration/permission-matrix.test.ts` | Every system role (owner, manager, seller, cashier, warehouse) and one custom role × reading and changing branches and roles, and adding/managing staff; manager limits (cannot grant Owner, cannot manage owners or themself, a branch manager only adds and manages staff inside their branches); custom role grants only within its own permissions; owners cannot reset another owner's email account; audit rows; ids of another tenant return "not found" for branches, roles and memberships |
-| `tests/integration/staff-auth.test.ts` | Staff sign-in by store + phone through the `/api/auth` handler: success audited, rate limit 3 per 10 s per IP (then 429), one 401 for unknown store/phone or wrong password; failed `/change-password` keeps `must_change_password`, a successful one clears it; public sign-up and `/update-user` cannot set a username; `/is-username-available` is disabled |
-| `tests/unit/permissions.test.ts` | `coversScope`, `canManageMember`, `canAssign`, custom permissions in `permissionsFor` |
-| `tests/unit/messages.test.ts` | uz and ru have the same keys; every permission is named; Uzbek text uses ʻ and ʼ |
-
-Phase 2 adds no new tenant table (it uses `branches`, `roles`, `role_permissions`, `memberships`, `membership_roles`, `membership_branches` from Phase 1, which `rls.test.ts` already isolates); the cross-tenant cases above exercise them through the services.
-
-## Phases 3–11: operations (implemented)
-
-| Test file | Covers |
-|---|---|
-| `tests/unit/finance.test.ts` | Money parsing and integer percentages; Tashkent business day and month-end clamping (31 Jan, 29 Feb); schedule sums to the financed amount, remainder on the last item, unit fallback, F < n refused; zero, partial and full down payment; PQ-294 warnings at 12/13 months, 250 BHM, 50 % annualized markup; oldest-first allocation, overpayment to credit, item status; IMEI Luhn |
-| `tests/integration/operations.test.ts` | IMEI check digit and duplicates; one sale per idempotency key; parallel sales never oversell; a serialized unit sells once; discount limit; whole-line returns; schedule with item 0; payments only after confirmation with warnings explained; allocation and credit; reversal with compensating rows; credit refund and overpay refusal; ledger tables reject UPDATE/DELETE; cancellation only while unpaid; payment idempotency; daily notifications and consented reminders once per day; cash close with difference; customer merge; reports equal the ledger, CSV export escapes formulas and needs `export.data`; plan limits; another tenant's and another branch's agreements are invisible; portal phone check, lockout and revoke; storefront only when enabled |
-| `tests/integration/permission-matrix.test.ts` | Its tenant is on the unlimited plan so it tests permissions, not plan limits |
-
-Manual browser run (2026-12-22, `npm run dev`, synthetic store): sign-up → products (IMEI and plain) → receive 3 IMEIs and 20 units → customer → open till → cash sale → installment sale found by IMEI with schedule preview and PQ-294 warning → confirmation refused without acknowledgement, then accepted → payment of 1 000 000 split 866 000 / 134 000 → reports, CSV, audit chain (intact), plan usage → storefront on → portal link, wrong digits refused, right digits show the schedule → till closed 10 000 short → owner notified. Russian locale and a 375 px viewport checked on the agreement, contract and POS pages.
+| `tests/integration/tenancy.test.ts` | Sign-up creates tenant, slug and membership or nothing; taken slug; one active seller per store, a removed one gets nothing; another tenant and an unknown slug look the same |
+| `tests/integration/rls.test.ts` | Rows of the current tenant only, none without a context, no insert, update or reference across tenants, no leak through pooled connections |
+| `tests/integration/audit.test.ts` | Append-only, hash chain per tenant, tampering shows |
+| `tests/integration/auth.test.ts` | Sign-up, audited sign-ins, rate limit 3 per 10 s |
+| `tests/integration/operations.test.ts` | Product search; IMEI check; one sale and one payment per idempotency key; discount limit; returns; schedule with item 0; payments only after confirmation; allocation, credit, reversal, refund; immutable ledger; cancellation only while unpaid; consented reminders once; customer merge; reports equal the ledger, CSV escapes formulas; the store's own BHM; another store's agreements invisible; customer link: phone check, lockout, revoke; start page: empty store, cash in and out, who has to pay |
+| `tests/unit/*.test.ts` | Money, dates, schedule, PQ-294, allocation, IMEI (`finance`); form parsing (`validation`); greeting, day change, chart axis (`dashboard`); same keys and letters in uz and ru (`messages`); the landing page's story adds up (`story`) |
 
 ## E2E journeys
 
-1. Owner sign-up → onboarding → add branch, seller, cashier.
-2. Receive serialized products (IMEI) → cash sale → receipt.
-3. Installment sale with disclosure → acknowledgement → down payment.
-4. Partial payment → reversal → re-record.
-5. Customer portal via token.
-6. Seller cannot see costs or reverse payments.
-7. Tenant isolation: two tenants in two browser contexts.
-8. Mobile viewport (375 px) for POS and portal.
+1. Sign-up → empty start page → add products.
+2. Cash sale with IMEI → receipt → return.
+3. Installment sale with disclosure → confirmation → down payment.
+4. Payment from the start page and from the agreement → reversal.
+5. Customer link: refused without the right digits.
+6. Tenant isolation: another store's address → 404.
+7. Phone viewport (390 px) and Russian.
 
 ## Verification report template
 
@@ -115,4 +104,18 @@ Filled from real runs only. `Not run` is never replaced with `Pass`.
 | Build | `npm run build` | Pass | Next.js 16.5.3 (Turbopack) |
 | Migrations | `npm run db:migrate` | Pass | 0003–0005 applied to the local dev database; not applied to the Render demo |
 | Security review | Two review agents (security, money logic) + manual check of every finding | Pass with deferrals | 1 high, 1 medium and the confirmed lows fixed (D-026); deferred items and `npm audit` listed there |
+| Data-residency review | Counsel | Unresolved | G1 |
+
+### Verification report — 2026-12-23, one seller and the new start page (D-029)
+
+| Check | Command/tool | Result | Evidence or limitation |
+|---|---|---|---|
+| Type check | `npx tsc --noEmit` | Pass | No errors |
+| Lint | `npm run lint` | Pass | 0 errors, 0 warnings |
+| Unit + integration tests | `npx vitest run` | Pass | 97/97 in 10 files, local PostgreSQL 18, migrations 0000–0007 |
+| Build | `npx next build` | Pass | Next.js 16.5.3 |
+| Migration 0007 | Run on a restored copy of the dev database | Pass | Money sums, contract hashes and the audit chain are the same before and after |
+| E2E journeys 1–7 | Playwright script on a local production build | Pass | Run by hand; no Playwright suite in the repository yet (D-012) |
+| Motion | Playwright, animation events | Pass | First opening ends after 0.87 s, later ones are one 0.15 s fade; reduced motion moves nothing |
+| Accessibility | axe-core (WCAG 2.2 A and AA rules), 18 pages, desktop and phone | Pass | Automatic rules only; no screen-reader test |
 | Data-residency review | Counsel | Unresolved | G1 |

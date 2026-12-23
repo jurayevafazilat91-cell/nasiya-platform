@@ -1,10 +1,7 @@
 import {
   ArrowDownLeft,
-  ArrowDownToLine,
-  ArrowRightLeft,
   ArrowUpRight,
   Banknote,
-  BellDot,
   ChartNoAxesColumn,
   ChevronDown,
   Ellipsis,
@@ -21,7 +18,6 @@ import {
   Settings,
   ShoppingCart,
   Smartphone,
-  Store,
   Upload,
   Users,
   Wallet,
@@ -295,10 +291,12 @@ export async function WeekChart({ className, tag, bare }: { className?: string; 
 // The dashboard inside the glowing frame.
 export async function DashboardMock() {
   const [t, nav] = await Promise.all([getTranslations("home.mock"), getTranslations("storeNav")]);
-  const groups = [
-    [nav("groups.sales"), [ShoppingCart, nav("pos")], [ArrowRightLeft, nav("sales")], [Users, nav("customers")]],
-    [nav("groups.money"), [FileText, nav("agreements")], [Banknote, nav("payments")], [Wallet, nav("cash")]],
-    [nav("groups.store"), [Smartphone, nav("products")], [ChartNoAxesColumn, nav("reports")], [Settings, nav("settings")]],
+  const links = [
+    [ShoppingCart, nav("pos")],
+    [FileText, nav("agreements")],
+    [Users, nav("customers")],
+    [Smartphone, nav("products")],
+    [ChartNoAxesColumn, nav("reports")],
   ] as const;
   const figures = [
     { label: t("sales"), value: "18 650 000", up: true, change: "2.8%" },
@@ -318,49 +316,35 @@ export async function DashboardMock() {
           <Star className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[14px]">{t("store")}</span>
-            <span className="mt-0.5 block text-[10px] text-[#8a878c]">{t("plan")}</span>
-          </span>
-          <span className="btn size-6 rounded-md p-0">
-            <Store className="size-3" />
+            <span className="mt-0.5 block text-[10px] text-[#8a878c]">Nasiya</span>
           </span>
         </div>
-        <p className="mt-11 text-[10px] text-[#adaaaf] uppercase">{nav("groups.main")}</p>
-        <p className="card-inner mt-5 flex h-[39px] items-center gap-3.5 rounded-[9px]! px-4 text-[13px]">
+        <p className="card-inner mt-11 flex h-[39px] items-center gap-3.5 rounded-[9px]! px-4 text-[13px]">
           <LayoutGrid className="size-4" />
-          {nav("overview")}
+          {nav("home")}
         </p>
-        {groups.map(([label, ...links]) => (
-          <div key={label} className="mt-6">
-            <p className="text-[10px] text-[#58555a] uppercase">{label}</p>
-            {links.map(([Icon, name]) => (
-              <p key={name} className="mt-[11px] flex items-center gap-2 text-[13px] leading-4 font-light text-[#8a878c]">
-                <Icon className="size-3.5" strokeWidth={1.5} />
-                {name}
-              </p>
-            ))}
-          </div>
+        {links.map(([Icon, name]) => (
+          <p key={name} className="mt-6 flex items-center gap-3.5 px-4 text-[13px] leading-4 font-light text-[#8a878c]">
+            <Icon className="size-4" strokeWidth={1.5} />
+            {name}
+          </p>
         ))}
-        <div className="card-inner mt-auto mb-5 flex items-center gap-2 p-2 text-[11px]">
+        <p className="mt-auto flex items-center gap-3.5 px-4 text-[13px] leading-4 font-light text-[#8a878c]">
+          <Settings className="size-4" strokeWidth={1.5} />
+          {nav("settings")}
+        </p>
+        <div className="card-inner mt-5 mb-5 flex items-center gap-2 p-2 text-[11px]">
           <span className="size-6 rounded-full bg-[linear-gradient(135deg,#846ecc,#322653)]" />
-          {nav("seller")}
-          <ChevronDown className="ml-auto size-3" />
+          {t("seller")}
         </div>
       </div>
 
       <div className="px-5 pt-[17px]">
         <div className="flex items-center gap-2">
-          <span className="mr-auto text-[17px] font-medium">{nav("overview")}</span>
+          <span className="mr-auto text-[17px] font-medium">{nav("home")}</span>
           <span className="btn h-8 w-[218px] justify-start text-[10px] font-normal text-[#8e8d94]">
             <Search className="size-3.5 text-white" />
             {t("search")}
-          </span>
-          <span className="btn size-8 p-0">
-            <BellDot className="size-4 text-[#fbd3bf]" />
-          </span>
-          <span className="btn h-8 text-[11px]">
-            <ArrowDownToLine className="size-3" />
-            {nav("export")} .csv
-            <ChevronDown className="size-3 text-dim" />
           </span>
         </div>
 

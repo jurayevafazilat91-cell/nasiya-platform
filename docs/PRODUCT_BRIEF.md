@@ -1,6 +1,6 @@
 # Product Brief
 
-> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027):** there is one role, seller, with every permission, and no stock keeping. Read other roles (owner, manager, cashier, warehouse) as "seller", and skip the parts about roles, receiving, transfers, balances and low stock.
+> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Read the parts below about them as the original plan.
 
 Working name: **Nasiya Platform** (final brand not chosen). Status: Phase 0, approved direction, no code yet.
 

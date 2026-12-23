@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type FormState, parseForm, productEditInput, productInput, variantInput } from "@/lib/validation";
 import { attempt, failed } from "@/server/actions";
-import { requirePermission } from "@/server/auth/session";
+import { requireMember } from "@/server/auth/session";
 import { addVariant, createProduct, updateProduct, updateVariant } from "@/server/services/catalog";
 
-// Catalogue (PRD C, USER_FLOWS 3). Access is re-checked here and again in the service.
+// Catalogue (PRD C, USER_FLOWS 2). Access is re-checked here and again in the service.
 
 export async function createProductAction(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requirePermission(slug, "product.manage");
+  const actor = await requireMember(slug);
   const parsed = parseForm(productInput, formData);
   if (!parsed.ok) return parsed.state;
   const d = parsed.data;
@@ -29,7 +29,7 @@ export async function createProductAction(slug: string, _prev: FormState, formDa
 }
 
 export async function updateProductAction(slug: string, id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requirePermission(slug, "product.manage");
+  const actor = await requireMember(slug);
   const parsed = parseForm(productEditInput, formData);
   if (!parsed.ok) return parsed.state;
   const d = parsed.data;
@@ -42,7 +42,7 @@ export async function updateProductAction(slug: string, id: string, _prev: FormS
 }
 
 export async function addVariantAction(slug: string, productId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requirePermission(slug, "product.manage");
+  const actor = await requireMember(slug);
   const parsed = parseForm(variantInput, formData);
   if (!parsed.ok) return parsed.state;
   const d = parsed.data;
@@ -50,7 +50,7 @@ export async function addVariantAction(slug: string, productId: string, _prev: F
 }
 
 export async function updateVariantAction(slug: string, id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requirePermission(slug, "product.manage");
+  const actor = await requireMember(slug);
   const parsed = parseForm(variantInput, formData);
   if (!parsed.ok) return parsed.state;
   const d = parsed.data;

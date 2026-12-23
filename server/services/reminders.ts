@@ -1,49 +1,14 @@
-import { and, asc, count, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { agreements, customers, membershipBranches, memberships, notifications, outbox, scheduleItems, tenantSlugs, tenants } from "@/db/schema";
+import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { agreements, customers, memberships, outbox, scheduleItems, tenantSlugs, tenants } from "@/db/schema";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { customerMessagingEnabled, deliver } from "@/server/adapters/notify";
-import { canAccessBranch } from "@/server/authz/permissions";
 import { db, type Tx, withContext } from "@/server/db";
 import { itemPaid } from "@/server/services/agreements";
-import { inTenant } from "@/server/services/context";
 import { loadSettings } from "@/server/services/settings";
-import type { Membership } from "@/server/services/tenancy";
 
-// Staff in-app notifications (PRD I-1) and customer reminders through the outbox (I-2, I-3).
-
-export type NotificationInput = { branchId?: string | null; kind: string; dedupeKey: string; data?: Record<string, string | number> };
-
-// One row per active member whose branch scope covers `branchId`.
-// The dedupe key makes a repeated event (a job run twice) a no-op.
-export async function notify(tx: Tx, tenantId: string, n: NotificationInput) {
-  const ids = (await tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.status, "active")))).map((m) => m.id);
-  if (!ids.length) return;
-  const branchRows = await tx.select({ m: membershipBranches.membershipId, branchId: membershipBranches.branchId }).from(membershipBranches).where(inArray(membershipBranches.membershipId, ids));
-  const recipients = ids.filter((id) => !n.branchId || canAccessBranch({ branchIds: branchRows.filter((r) => r.m === id).map((r) => r.branchId) }, n.branchId));
-  if (!recipients.length) return;
-  await tx
-    .insert(notifications)
-    .values(recipients.map((membershipId) => ({ tenantId, membershipId, kind: n.kind, dedupeKey: n.dedupeKey, data: n.data ?? {} })))
-    .onConflictDoNothing();
-}
-
-export function listNotifications(actor: Membership) {
-  return inTenant(actor, (tx) => tx.select().from(notifications).where(eq(notifications.membershipId, actor.membershipId)).orderBy(desc(notifications.createdAt)).limit(50));
-}
-
-export async function unreadCount(actor: Membership) {
-  const [row] = await inTenant(actor, (tx) =>
-    tx.select({ n: count() }).from(notifications).where(and(eq(notifications.membershipId, actor.membershipId), isNull(notifications.readAt))),
-  );
-  return row.n;
-}
-
-export function markAllRead(actor: Membership) {
-  return inTenant(actor, (tx) =>
-    tx.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.membershipId, actor.membershipId), isNull(notifications.readAt))),
-  );
-}
+// Customer reminders through the outbox (PRD I-2, I-3). What the seller has to do today is on the
+// store's start page (reports.ts dueList).
 
 // Customer reminder rules: days from today to the due date (D-1, D, D+1, D+7).
 const RULES = [
@@ -62,42 +27,22 @@ function renderReminder(rule: string, p: Record<string, string>) {
   return `${formatDate(p.dueDate)} dagi ${formatUzs(p.amount)} soʻm toʻlov kechikmoqda. Iltimos, toʻlovni amalga oshiring. ${tail}`;
 }
 
-type JobTotals = { tenants: number; notifications: number; queued: number; sent: number; failed: number; errors: number };
+type JobTotals = { tenants: number; queued: number; sent: number; failed: number; errors: number };
 
 async function dailyForTenant(tx: Tx, tenantId: string, today: string, totals: JobTotals) {
-  const [tenant] = await tx.select({ name: tenants.name, status: tenants.status }).from(tenants).where(eq(tenants.id, tenantId));
-  if (!tenant || tenant.status === "suspended") return;
+  // A closed store has no active member and sends nothing.
+  const [tenant] = await tx.select({ name: tenants.name }).from(tenants).innerJoin(memberships, eq(memberships.tenantId, tenants.id)).where(and(eq(tenants.id, tenantId), eq(memberships.status, "active")));
+  if (!tenant) return;
   totals.tenants++;
+  // Only with the store's reminders on, a working channel and the customer's consent.
+  const settings = await loadSettings(tx);
+  if (!settings.reminders || !customerMessagingEnabled()) return;
   const open = await tx
-    .select({ id: scheduleItems.id, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, paid: itemPaid, branchId: agreements.branchId, number: agreements.number, customerId: agreements.customerId, consent: customers.consent })
+    .select({ id: scheduleItems.id, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, paid: itemPaid, number: agreements.number, customerId: agreements.customerId, consent: customers.consent })
     .from(scheduleItems)
     .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
     .innerJoin(customers, eq(customers.id, agreements.customerId))
     .where(and(eq(agreements.status, "active"), lte(scheduleItems.dueDate, addDays(today, 1)), sql`${itemPaid} < ${scheduleItems.amount}`));
-
-  // Staff: what is due today and what is overdue, one notice per branch and day.
-  const byBranch = new Map<string, { due: number; dueAmount: bigint; late: number; lateAmount: bigint }>();
-  for (const i of open) {
-    const b = byBranch.get(i.branchId) ?? { due: 0, dueAmount: 0n, late: 0, lateAmount: 0n };
-    if (i.dueDate === today) {
-      b.due++;
-      b.dueAmount += i.amount - i.paid;
-    }
-    if (i.dueDate < today) {
-      b.late++;
-      b.lateAmount += i.amount - i.paid;
-    }
-    byBranch.set(i.branchId, b);
-  }
-  for (const [branchId, b] of byBranch) {
-    if (b.due) await notify(tx, tenantId, { branchId, kind: "dueToday", dedupeKey: `dueToday:${branchId}:${today}`, data: { count: b.due, amount: b.dueAmount.toString() } });
-    if (b.late) await notify(tx, tenantId, { branchId, kind: "overdue", dedupeKey: `overdue:${branchId}:${today}`, data: { count: b.late, amount: b.lateAmount.toString() } });
-    totals.notifications += Number(!!b.due) + Number(!!b.late);
-  }
-
-  // Customers: only with the store's reminders on, a working channel and the customer's consent.
-  const settings = await loadSettings(tx);
-  if (!settings.reminders || !customerMessagingEnabled()) return;
   for (const i of open) {
     const rule = RULES.find((r) => addDays(today, r.days) === i.dueDate)?.rule;
     const channel = i.consent.telegram ? "telegram" : i.consent.sms ? "sms" : null;
@@ -157,7 +102,7 @@ async function dispatchOutbox(tenantId: string, totals: JobTotals) {
 // The daily job (cron → /api/jobs/daily). Safe to run more than once a day: every row it writes
 // has a dedupe key. One tenant's failure does not stop the others.
 export async function runDailyJob(today = businessDate()) {
-  const totals: JobTotals = { tenants: 0, notifications: 0, queued: 0, sent: 0, failed: 0, errors: 0 };
+  const totals: JobTotals = { tenants: 0, queued: 0, sent: 0, failed: 0, errors: 0 };
   const tenantIds = (await db.selectDistinct({ id: tenantSlugs.tenantId }).from(tenantSlugs)).map((r) => r.id);
   for (const tenantId of tenantIds) {
     try {

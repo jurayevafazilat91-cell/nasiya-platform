@@ -14,7 +14,7 @@ export const auditLogs = pgTable(
     tenantId: uuid("tenant_id").references(() => tenants.id),
     actorUserId: text("actor_user_id"),
     actorKind: text("actor_kind", { enum: ACTOR_KINDS }).notNull().default("user"),
-    branchId: uuid("branch_id"),
+    branchId: uuid("branch_id"), // null since D-029; part of the hash, so older rows keep it
     action: text("action").notNull(),
     objectType: text("object_type").notNull(),
     objectId: text("object_id"),

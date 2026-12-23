@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   agreements,
-  branches,
   customers,
   paymentReversals,
   payments,
@@ -11,13 +11,12 @@ import {
   saleItems,
   saleReturns,
   sales,
-  scheduleItems,
-  user,
 } from "@/db/schema";
 import { addDays, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime } from "@/lib/dates";
 import { sum } from "@/lib/money";
-import { agreementOverdue, agreementPaid, itemPaid, paidOf } from "@/server/services/agreements";
-import { audit, ensure, inScope, inTenant, outer } from "@/server/services/context";
+import { agreementOverdue, agreementPaid, nextDue, paidOf } from "@/server/services/agreements";
+import { audit, inTenant, outer } from "@/server/services/context";
+import type { Tx } from "@/server/db";
 import type { Membership } from "@/server/services/tenancy";
 
 // Reports (PRD J). Every figure is computed from the ledger tables at request time, so a report
@@ -38,14 +37,16 @@ function days(from: string, to: string) {
   return out;
 }
 
+const owed = inArray(agreements.status, ["active", "disputed"]);
+
 // Open debt by agreement, with the age of its oldest overdue item (PRD J-3).
 // shortcut: computed per agreement in one query and summed here; fine for thousands of agreements,
 // a nightly snapshot table would be the upgrade for much larger stores.
-async function openDebt(tx: Parameters<Parameters<typeof inTenant>[1]>[0], actor: Membership, today: string) {
+async function openDebt(tx: Tx, today: string) {
   const rows = await tx
     .select({ id: agreements.id, total: agreements.total, paid: agreementPaid, overdue: agreementOverdue(today), oldest: oldestOverdue(today) })
     .from(agreements)
-    .where(and(inScope(actor, agreements.branchId), inArray(agreements.status, ["active", "disputed"])));
+    .where(owed);
   const aging = { d1_7: 0n, d8_30: 0n, d31: 0n };
   for (const r of rows) {
     if (!r.oldest || r.overdue <= 0n) continue;
@@ -58,63 +59,87 @@ async function openDebt(tx: Parameters<Parameters<typeof inTenant>[1]>[0], actor
     receivable: sum(rows.map((r) => r.total - r.paid)),
     overdue: sum(rows.map((r) => r.overdue)),
     overdueAgreements: rows.filter((r) => r.overdue > 0n).length,
-    activeAgreements: rows.length,
+    activeAgreements: rows.filter((r) => r.total > r.paid).length,
+    agreements: rows.length, // with those already paid off
     aging,
   };
 }
 
-// The store overview (PRD B-1): today, the last 7 days and debt.
+// The four figures and the week of the store's start page (PRD B-1).
 export async function dashboard(actor: Membership) {
-  ensure(actor, "report.full");
   const today = businessDate();
   const weekStart = addDays(today, -6);
   const week = dayRange(weekStart, today);
-  const todayRange = dayRange(today, today);
+  const { start, end } = dayRange(today, today);
+  const isToday = (column: AnyPgColumn) => and(gte(column, start), lt(column, end));
+  // Money in or out today, all of it and the part in cash.
+  const money = (amount: AnyPgColumn, method: AnyPgColumn) => ({ total: sumOf(amount), cash: sql<string>`coalesce(sum(${amount}) filter (where ${method} = 'cash'), 0)`.mapWith(big) });
   return inTenant(actor, async (tx) => {
     const saleDay = dayOf(sales.createdAt);
     const byDay = await tx
       .select({ day: saleDay, total: sumOf(sales.total), count: sql<number>`count(*)::int` })
       .from(sales)
-      .where(and(inScope(actor, sales.branchId), ne(sales.status, "cancelled"), gte(sales.createdAt, week.start), lt(sales.createdAt, week.end)))
+      .where(and(ne(sales.status, "cancelled"), gte(sales.createdAt, week.start), lt(sales.createdAt, week.end)))
       .groupBy(saleDay);
-    const [collected] = await tx
-      .select({ total: sumOf(payments.amount) })
-      .from(payments)
-      .where(and(inScope(actor, payments.branchId), ne(payments.method, "credit"), gte(payments.receivedAt, todayRange.start), lt(payments.receivedAt, todayRange.end)));
-    const [reversedToday] = await tx
-      .select({ total: sumOf(payments.amount) })
+    const [paid] = await tx.select(money(payments.amount, payments.method)).from(payments).where(and(ne(payments.method, "credit"), isToday(payments.receivedAt)));
+    const [reversed] = await tx
+      .select(money(payments.amount, payments.method))
       .from(paymentReversals)
       .innerJoin(payments, eq(payments.id, paymentReversals.paymentId))
-      .where(and(inScope(actor, payments.branchId), ne(payments.method, "credit"), gte(paymentReversals.createdAt, todayRange.start), lt(paymentReversals.createdAt, todayRange.end)));
-    const [due] = await tx
-      .select({ total: sumOf(sql`${scheduleItems.amount} - ${itemPaid}`) })
-      .from(scheduleItems)
-      .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
-      .where(and(inScope(actor, agreements.branchId), inArray(agreements.status, ["active", "disputed"]), eq(scheduleItems.dueDate, today)));
-    const [pending] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(agreements)
-      .where(and(inScope(actor, agreements.branchId), eq(agreements.status, "pending")));
+      .where(and(ne(payments.method, "credit"), isToday(paymentReversals.createdAt)));
+    // Instalment sales have no method: their money comes in as payments.
+    const [sold] = await tx.select(money(sales.total, sales.method)).from(sales).where(isToday(sales.createdAt));
+    const [returned] = await tx.select(money(saleReturns.amount, saleReturns.method)).from(saleReturns).where(isToday(saleReturns.createdAt));
+    const [refunded] = await tx.select(money(refunds.amount, refunds.method)).from(refunds).where(isToday(refunds.createdAt));
+    const [pending] = await tx.select({ n: sql<number>`count(*)::int` }).from(agreements).where(eq(agreements.status, "pending"));
     const todaySales = byDay.find((d) => d.day === today);
     return {
       today,
       salesTotal: todaySales?.total ?? 0n,
       salesCount: todaySales?.count ?? 0,
-      collected: collected.total - reversedToday.total,
-      dueToday: due.total,
+      collected: paid.total - reversed.total,
+      // Negative when more cash was handed back than taken in.
+      cash: sold.cash + paid.cash - reversed.cash - returned.cash - refunded.cash,
       pendingAgreements: pending.n,
       week: days(weekStart, today).map((d) => ({ day: d, total: byDay.find((x) => x.day === d)?.total ?? 0n })),
-      ...(await openDebt(tx, actor, today)),
+      ...(await openDebt(tx, today)),
     };
   });
 }
 
+export const DUE_AHEAD = 3;
+
+// Who has to pay: one row per agreement with money due up to three days ahead, the longest overdue
+// first. The amount is everything due up to today or, when nothing is due yet, the next instalment.
+export async function dueList(actor: Membership, limit = 8) {
+  const today = businessDate();
+  const rows = await inTenant(actor, (tx) =>
+    tx
+      .select({
+        id: agreements.id,
+        number: agreements.number,
+        disputed: sql<boolean>`${agreements.status} = 'disputed'`,
+        customerId: agreements.customerId,
+        customerName: customers.fullName,
+        phone: customers.phone,
+        amount: agreementOverdue(sql`greatest(${today}::date, ${nextDue}) + 1`),
+        dueDate: sql<string>`${nextDue}::text`,
+        matches: sql<number>`count(*) over ()::int`,
+      })
+      .from(agreements)
+      .innerJoin(customers, eq(customers.id, agreements.customerId))
+      .where(and(owed, sql`${nextDue} <= ${addDays(today, DUE_AHEAD)}`))
+      .orderBy(nextDue, agreements.number)
+      .limit(limit),
+  );
+  return { total: rows[0]?.matches ?? 0, items: rows.map((r) => ({ ...r, days: daysBetween(r.dueDate, today) })) };
+}
+export type DueItem = Awaited<ReturnType<typeof dueList>>["items"][number];
+
 export async function salesReport(actor: Membership, from: string, to: string) {
-  ensure(actor, "report.full");
   const { start, end } = dayRange(from, to);
-  const showCost = actor.permissions.has("cost.view");
   return inTenant(actor, async (tx) => {
-    const inRange = and(inScope(actor, sales.branchId), ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end));
+    const inRange = and(ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end));
     const saleDay = dayOf(sales.createdAt);
     const [totals] = await tx
       .select({ count: sql<number>`count(*)::int`, subtotal: sumOf(sales.subtotal), discount: sumOf(sales.discount), total: sumOf(sales.total) })
@@ -123,17 +148,9 @@ export async function salesReport(actor: Membership, from: string, to: string) {
     const [returned] = await tx
       .select({ total: sumOf(saleReturns.amount) })
       .from(saleReturns)
-      .innerJoin(sales, eq(sales.id, saleReturns.saleId))
-      .where(and(inScope(actor, sales.branchId), gte(saleReturns.createdAt, start), lt(saleReturns.createdAt, end)));
+      .where(and(gte(saleReturns.createdAt, start), lt(saleReturns.createdAt, end)));
     const byDay = await tx.select({ day: saleDay, total: sumOf(sales.total) }).from(sales).where(inRange).groupBy(saleDay);
     const byType = await tx.select({ type: sales.type, count: sql<number>`count(*)::int`, total: sumOf(sales.total) }).from(sales).where(inRange).groupBy(sales.type);
-    const bySeller = await tx
-      .select({ name: user.name, count: sql<number>`count(*)::int`, total: sumOf(sales.total) })
-      .from(sales)
-      .innerJoin(user, eq(user.id, sales.sellerId))
-      .where(inRange)
-      .groupBy(user.name)
-      .orderBy(desc(sumOf(sales.total)));
     const lineRange = and(inRange, sql`${saleItems.returnId} is null`);
     const topProducts = await tx
       .select({
@@ -151,92 +168,65 @@ export async function salesReport(actor: Membership, from: string, to: string) {
       .groupBy(products.name, productVariants.name)
       .orderBy(desc(sumOf(saleItems.lineTotal)))
       .limit(20);
-    const margin = sum(topProducts.map((p) => p.margin));
-    const [allMargin] = showCost
-      ? await tx
-          .select({ total: sql<string>`coalesce(sum(${saleItems.lineTotal} - ${saleItems.qty} * ${saleItems.unitCost}), 0)`.mapWith(big) })
-          .from(saleItems)
-          .innerJoin(sales, eq(sales.id, saleItems.saleId))
-          .where(lineRange)
-      : [{ total: margin }];
+    const [margin] = await tx
+      .select({ total: sql<string>`coalesce(sum(${saleItems.lineTotal} - ${saleItems.qty} * ${saleItems.unitCost}), 0)`.mapWith(big) })
+      .from(saleItems)
+      .innerJoin(sales, eq(sales.id, saleItems.saleId))
+      .where(lineRange);
     return {
       ...totals,
       returned: returned.total,
       net: totals.total - returned.total,
-      margin: showCost ? allMargin.total : null,
+      margin: margin.total,
       byDay: days(from, to).map((d) => ({ day: d, total: byDay.find((x) => x.day === d)?.total ?? 0n })),
       byType,
-      bySeller,
-      topProducts: topProducts.map((p) => ({ ...p, margin: showCost ? p.margin : null })),
+      topProducts,
     };
   });
 }
 
-// Money in and out (cash basis): what a cashier may see with report.view (PRD J-2). A payment
-// counts on the day it was received and its reversal on the day it was reversed, as in the till,
-// so a past day's report never changes.
+// Money in and out (cash basis, PRD J-2). A payment counts on the day it was received and its
+// reversal on the day it was reversed, so a past day's report never changes.
 export async function collectionsReport(actor: Membership, from: string, to: string) {
-  ensure(actor, "report.view", "report.full");
   const { start, end } = dayRange(from, to);
   return inTenant(actor, async (tx) => {
-    const inRange = and(inScope(actor, payments.branchId), gte(payments.receivedAt, start), lt(payments.receivedAt, end));
+    const inRange = and(gte(payments.receivedAt, start), lt(payments.receivedAt, end));
     const byMethod = await tx.select({ method: payments.method, count: sql<number>`count(*)::int`, total: sumOf(payments.amount) }).from(payments).where(inRange).groupBy(payments.method);
-    const byCashier = await tx
-      .select({ name: user.name, count: sql<number>`count(*)::int`, total: sumOf(payments.amount) })
-      .from(payments)
-      .innerJoin(user, eq(user.id, payments.cashierId))
-      .where(and(inRange, ne(payments.method, "credit")))
-      .groupBy(user.name);
     const [reversed] = await tx
       .select({ count: sql<number>`count(*)::int`, total: sumOf(payments.amount) })
       .from(paymentReversals)
       .innerJoin(payments, eq(payments.id, paymentReversals.paymentId))
-      .where(and(inScope(actor, payments.branchId), ne(payments.method, "credit"), gte(paymentReversals.createdAt, start), lt(paymentReversals.createdAt, end)));
+      .where(and(ne(payments.method, "credit"), gte(paymentReversals.createdAt, start), lt(paymentReversals.createdAt, end)));
     const [refunded] = await tx
       .select({ total: sumOf(refunds.amount) })
       .from(refunds)
-      .where(and(inScope(actor, refunds.branchId), gte(refunds.createdAt, start), lt(refunds.createdAt, end)));
+      .where(and(gte(refunds.createdAt, start), lt(refunds.createdAt, end)));
     const cashSales = await tx
       .select({ method: sales.method, total: sumOf(sales.total) })
       .from(sales)
-      .where(and(inScope(actor, sales.branchId), eq(sales.type, "cash"), ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end)))
+      .where(and(eq(sales.type, "cash"), ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end)))
       .groupBy(sales.method);
     const money = byMethod.filter((m) => m.method !== "credit");
-    return { byMethod, byCashier, reversed, refunded: refunded.total, cashSales, total: sum(money.map((m) => m.total)) - reversed.total };
+    return { byMethod, reversed, refunded: refunded.total, cashSales, total: sum(money.map((m) => m.total)) - reversed.total };
   });
 }
 
 export async function receivablesReport(actor: Membership) {
-  ensure(actor, "report.full");
   const today = businessDate();
   return inTenant(actor, async (tx) => {
-    const debt = await openDebt(tx, actor, today);
+    const debt = await openDebt(tx, today);
     const worst = await tx
       .select({ id: agreements.id, number: agreements.number, customerName: customers.fullName, overdue: agreementOverdue(today), oldest: oldestOverdue(today) })
       .from(agreements)
       .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(and(inScope(actor, agreements.branchId), inArray(agreements.status, ["active", "disputed"]), sql`${agreementOverdue(today)} > 0`))
+      .where(and(owed, sql`${agreementOverdue(today)} > 0`))
       .orderBy(desc(agreementOverdue(today)))
       .limit(50);
     return { ...debt, worst: worst.map((w) => ({ ...w, daysLate: w.oldest ? daysBetween(w.oldest, today) : 0 })) };
   });
 }
 
-// PQ-294 monitor (COMPLIANCE_RESEARCH): how many agreements carried each warning.
-export async function pq294Report(actor: Membership, from: string, to: string) {
-  ensure(actor, "report.full");
-  const { start, end } = dayRange(from, to);
-  return inTenant(actor, async (tx) => {
-    const rows = await tx
-      .select({ warnings: agreements.warnings, explained: agreements.warningsExplained, status: agreements.status })
-      .from(agreements)
-      .where(and(inScope(actor, agreements.branchId), ne(agreements.status, "cancelled"), gte(agreements.createdAt, start), lt(agreements.createdAt, end)));
-    const count = (w: string) => rows.filter((r) => r.warnings.includes(w)).length;
-    return { total: rows.length, withWarnings: rows.filter((r) => r.warnings.length > 0).length, term: count("term"), priceCap: count("priceCap"), markupCap: count("markupCap") };
-  });
-}
-
-// CSV export (PRD J-5), owner only, recorded in the audit log.
+// CSV export (PRD J-5), recorded in the audit log.
 export const EXPORTS = ["sales", "payments", "agreements"] as const;
 export type ExportKind = (typeof EXPORTS)[number];
 
@@ -250,27 +240,24 @@ const cell = (v: unknown) => {
 const toCsv = (rows: unknown[][]) => `\uFEFF${rows.map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
 
 export async function exportCsv(actor: Membership, kind: ExportKind, from: string, to: string) {
-  ensure(actor, "export.data");
   const { start, end } = dayRange(from, to);
   return inTenant(actor, async (tx) => {
     let rows: unknown[][];
     if (kind === "sales") {
       const data = await tx
-        .select({ number: sales.number, createdAt: sales.createdAt, type: sales.type, status: sales.status, branch: branches.name, seller: user.name, customer: customers.fullName, subtotal: sales.subtotal, discount: sales.discount, total: sales.total, method: sales.method })
+        .select({ number: sales.number, createdAt: sales.createdAt, type: sales.type, status: sales.status, customer: customers.fullName, subtotal: sales.subtotal, discount: sales.discount, total: sales.total, method: sales.method })
         .from(sales)
-        .innerJoin(branches, eq(branches.id, sales.branchId))
-        .leftJoin(user, eq(user.id, sales.sellerId))
         .leftJoin(customers, eq(customers.id, sales.customerId))
-        .where(and(inScope(actor, sales.branchId), gte(sales.createdAt, start), lt(sales.createdAt, end)))
+        .where(and(gte(sales.createdAt, start), lt(sales.createdAt, end)))
         .orderBy(sales.number);
-      rows = [["number", "date", "type", "status", "branch", "seller", "customer", "subtotal", "discount", "total", "method"], ...data.map((d) => [d.number, formatDateTime(d.createdAt), d.type, d.status, d.branch, d.seller, d.customer, d.subtotal, d.discount, d.total, d.method])];
+      rows = [["number", "date", "type", "status", "customer", "subtotal", "discount", "total", "method"], ...data.map((d) => [d.number, formatDateTime(d.createdAt), d.type, d.status, d.customer, d.subtotal, d.discount, d.total, d.method])];
     } else if (kind === "payments") {
       const data = await tx
         .select({ number: payments.number, receivedAt: payments.receivedAt, agreement: agreements.number, customer: customers.fullName, amount: payments.amount, method: payments.method, reference: payments.reference, reversed: sql<boolean>`not ${notReversed}` })
         .from(payments)
         .innerJoin(agreements, eq(agreements.id, payments.agreementId))
         .innerJoin(customers, eq(customers.id, payments.customerId))
-        .where(and(inScope(actor, payments.branchId), gte(payments.receivedAt, start), lt(payments.receivedAt, end)))
+        .where(and(gte(payments.receivedAt, start), lt(payments.receivedAt, end)))
         .orderBy(payments.number);
       rows = [["number", "date", "agreement", "customer", "amount", "method", "reference", "reversed"], ...data.map((d) => [d.number, formatDateTime(d.receivedAt), d.agreement, d.customer, d.amount, d.method, d.reference, d.reversed ? "yes" : "no"])];
     } else {
@@ -279,7 +266,7 @@ export async function exportCsv(actor: Membership, kind: ExportKind, from: strin
         .select({ number: agreements.number, createdAt: agreements.createdAt, status: agreements.status, customer: customers.fullName, cashPrice: agreements.cashPrice, markup: agreements.markup, total: agreements.total, count: agreements.installmentsCount, paid: agreementPaid, overdue: agreementOverdue(today), warnings: agreements.warnings })
         .from(agreements)
         .innerJoin(customers, eq(customers.id, agreements.customerId))
-        .where(and(inScope(actor, agreements.branchId), gte(agreements.createdAt, start), lt(agreements.createdAt, end)))
+        .where(and(gte(agreements.createdAt, start), lt(agreements.createdAt, end)))
         .orderBy(agreements.number);
       rows = [
         ["number", "date", "status", "customer", "cash_price", "markup", "total", "installments", "paid", "remaining", "overdue", "pq294_warnings"],

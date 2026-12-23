@@ -11,7 +11,7 @@ export function failed(e: unknown, values?: FormState["values"]): FormState {
   throw e;
 }
 
-// Detail pages: a record that does not exist (or is not this member's to see) is a 404 page.
+// Detail pages: a record that does not exist is a 404 page.
 export async function found<T>(read: Promise<T>): Promise<T> {
   try {
     return await read;

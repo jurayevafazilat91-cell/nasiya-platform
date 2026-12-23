@@ -34,7 +34,7 @@ const MODULES = [
   { key: "credit", Icon: FileText },
   { key: "payments", Icon: Banknote },
   { key: "customers", Icon: Users },
-  { key: "cash", Icon: Wallet },
+  { key: "products", Icon: Smartphone },
   { key: "reports", Icon: ChartNoAxesColumn },
 ] as const;
 
@@ -42,7 +42,7 @@ const MODULES = [
 const sectionLight = "bg-[linear-gradient(#111015,#1a191e_160px,#16151a_60%,#111015)] lg:bg-[radial-gradient(60%_190px_at_50%_190px,#33313f,transparent),linear-gradient(#111015,#1d1c22_190px,#1a191e_45%,#141318_75%,#111015)]";
 
 export default async function Home() {
-  const [t, nav, session] = await Promise.all([getTranslations("home"), getTranslations("nav"), getSession()]);
+  const [t, session] = await Promise.all([getTranslations("home"), getSession()]);
   const action = { href: session ? "/app" : "/sign-up", label: session ? t("ctaSignedIn") : t("cta") };
   return (
     <>
@@ -182,13 +182,10 @@ export default async function Home() {
             {t("start.title")}
           </h2>
           <p data-reveal="" className="mx-auto mt-4 max-w-xl [--reveal-delay:80ms] text-[15px] font-light text-soft text-balance lg:mt-6 lg:text-xl">{t("start.text")}</p>
-          <div data-reveal="" className="mt-7 flex flex-wrap items-center justify-center gap-3 [--reveal-delay:140ms] lg:mt-9">
+          <div data-reveal="" className="mt-7 [--reveal-delay:140ms] lg:mt-9">
             <Link href={action.href} className="btn-violet h-11 px-5 text-base lg:text-lg">
               {action.label}
               <ArrowUpRight aria-hidden className="size-4.5" />
-            </Link>
-            <Link href="/pricing" className="btn h-11 rounded-full px-5 text-base font-light lg:text-lg">
-              {nav("pricing")}
             </Link>
           </div>
         </div>

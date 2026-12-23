@@ -12,8 +12,6 @@ const schema = z.object({
   AUTH_EMAIL_VERIFICATION: z.enum(["on", "off"]).default("on"),
   // Bearer token of the daily job (/api/jobs/daily); without it the endpoint is off.
   CRON_SECRET: z.string().min(32).optional(),
-  // Comma-separated emails of platform admins (/platform), DECISIONS D-024.
-  PLATFORM_ADMIN_EMAILS: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

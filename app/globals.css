@@ -415,9 +415,41 @@ body {
   }
 }
 
-/* The store is a work tool opened all day: its pages, tables and charts appear at once. */
-.store :is(.reveal, .stagger-item, .bar-grow, .bar-tip) {
+/* The store is a work tool opened all day: its pages, tables and charts appear at once. Only the
+   dashboard has an entrance, once per browser session (components/first-visit.tsx), over in 0.9 s;
+   after that it fades in. */
+.store :is(.reveal, .stagger-item, .bar-grow, .bar-tip):not(.first-visit *) {
   animation: none;
+}
+.revisit {
+  animation: fade 150ms ease;
+}
+.first-visit .bar-grow {
+  animation-duration: 0.4s;
+}
+.first-visit .bar-tip {
+  animation-delay: 600ms;
+}
+
+/* A digit with the two before it above, so it rolls up into place. */
+.roll {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .first-visit .roll {
+    animation: roll 0.6s var(--ease-out) backwards;
+  }
+  .first-visit .roll::before {
+    content: attr(data-from) / "";
+    position: absolute;
+    inset: auto 0 100%;
+    white-space: pre;
+  }
+}
+@keyframes roll {
+  from {
+    transform: translateY(200%);
+  }
 }
 
 /* The contract is a sheet of paper on screen too. */

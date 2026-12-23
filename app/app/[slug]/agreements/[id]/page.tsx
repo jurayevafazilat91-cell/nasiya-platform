@@ -6,21 +6,20 @@ import { Field, Form, Select, Submit, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, InfoTile, table } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatUzs } from "@/lib/money";
 import { found } from "@/server/actions";
-import type { Permission } from "@/server/authz/permissions";
-import { requireAny } from "@/server/auth/session";
-import { AGREEMENT_READERS, getAgreement } from "@/server/services/agreements";
+import { requireMember } from "@/server/auth/session";
+import { getAgreement } from "@/server/services/agreements";
 import { confirmAgreementAction, recordPaymentAction, setDisputedAction } from "../actions";
 
 const ITEM_TONE = { paid: "green", partially_paid: "blue", overdue: "pink", due: "amber", upcoming: "gray" } as const;
 
 export default async function AgreementPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const member = await requireAny(slug, ...AGREEMENT_READERS);
+  const member = await requireMember(slug);
   const [t, c, data] = await Promise.all([getTranslations("agreements"), getTranslations("common"), found(getAgreement(member, id))]);
   const { agreement: a } = data;
   const base = `/app/${slug}`;
-  const can = (p: Permission) => member.permissions.has(p);
   const open = a.status === "active" || a.status === "disputed";
   // Suggested amount: what is overdue, else the next open item.
   const next = data.schedule.find((i) => i.paid < i.amount);
@@ -90,7 +89,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
 
           <Card>
             <CardHeader title={t("schedule")} subtitle={t("scheduleLead", { count: a.installmentsCount })} />
-            <div className={table.wrap}>
+            <div tabIndex={0} role="region" aria-label={t("schedule")} className={table.wrap}>
               <table className={table.table}>
                 <thead>
                   <tr>
@@ -131,12 +130,11 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                     <th className={table.th}>№</th>
                     <th className={table.th}>{t("date")}</th>
                     <th className={table.th}>{t("method")}</th>
-                    <th className={table.th}>{t("cashier")}</th>
                     <th className={`${table.th} text-right`}>{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.payments.length === 0 && <EmptyRow colSpan={5}>{t("noPayments")}</EmptyRow>}
+                  {data.payments.length === 0 && <EmptyRow colSpan={4}>{t("noPayments")}</EmptyRow>}
                   {data.payments.map((p) => (
                     <tr key={p.id} className={table.row}>
                       <td className={table.td}>
@@ -147,7 +145,6 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                       </td>
                       <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(p.receivedAt)}</td>
                       <td className={table.td}>{c(`methods.${p.method}`)}</td>
-                      <td className={table.td}>{p.cashierName}</td>
                       <td className={`${table.td} text-right ${p.reversed ? "text-faint line-through" : ""}`}>
                         <Uzs value={p.amount} strong />
                       </td>
@@ -160,7 +157,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
         </div>
 
         <div className="space-y-4">
-          {a.status === "pending" && can("agreement.confirm") && (
+          {a.status === "pending" && (
             <Card className="border border-brand-400/40">
               <CardHeader title={t("confirm")} subtitle={t("confirmLead")} />
               <Form action={confirmAgreementAction.bind(null, slug, a.id)}>
@@ -169,12 +166,12 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
               </Form>
             </Card>
           )}
-          {open && can("payment.record") && data.remaining > 0n && (
+          {open && data.remaining > 0n && (
             <Card>
               <CardHeader title={t("pay")} subtitle={t("payLead")} />
               <Form action={recordPaymentAction.bind(null, slug, a.id)}>
                 <input type="hidden" name="idempotencyKey" value={randomUUID()} />
-                <Field name="amount" label={t("amount")} inputMode="numeric" defaultValue={suggested.toString()} />
+                <Field name="amount" label={t("amount")} inputMode="numeric" defaultValue={formatUzs(suggested)} />
                 <Select name="method" label={t("method")} options={["cash", "card", "transfer", "credit"].map((m) => ({ value: m, label: c(`methods.${m}`) }))} />
                 <Field name="reference" label={t("reference")} hint={t("referenceHint")} />
                 <Field name="note" label={t("note")} />
@@ -182,7 +179,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
               </Form>
             </Card>
           )}
-          {open && can("agreement.cancel") && (
+          {open && (
             <Card>
               <CardHeader title={t("dispute")} subtitle={t("disputeLead")} />
               <Form action={setDisputedAction.bind(null, slug, a.id, a.status === "active")}>
@@ -197,8 +194,6 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                 [
                   [t("count"), a.installmentsCount],
                   [t("firstDue"), formatDate(a.firstDueDate)],
-                  [t("branch"), data.branchName],
-                  [t("createdBy"), data.creatorName ?? "—"],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3">

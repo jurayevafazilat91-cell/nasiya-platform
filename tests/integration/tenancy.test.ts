@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditLogs, branches, memberships, tenants } from "@/db/schema";
-import { SELLER } from "@/server/authz/permissions";
+import { auditLogs, memberships, tenants } from "@/db/schema";
 import { withContext } from "@/server/db";
 import {
   createTenantForOwner,
@@ -14,23 +13,20 @@ import { adminQuery, createTenant, createUser, expectPgError, uniqueSlug } from 
 const countRows = async () =>
   (
     await adminQuery<{ n: number }>(
-      `select (select count(*) from tenants) + (select count(*) from branches)
-            + (select count(*) from memberships) + (select count(*) from tenant_slugs) as n`,
+      `select (select count(*) from tenants) + (select count(*) from memberships) + (select count(*) from tenant_slugs) as n`,
     )
   )[0].n;
 
 describe("createTenantForOwner (sign-up, PRD A-2)", () => {
-  it("creates the tenant, slug, first branch and the creator's membership", async () => {
+  it("creates the tenant, slug and the creator's membership", async () => {
     const { tenantId, userId, slug } = await createTenant();
 
     const created = await withContext({ tenantId }, async (tx) => ({
       tenants: await tx.select().from(tenants),
-      branches: await tx.select().from(branches),
       memberships: await tx.select().from(memberships),
       audit: await tx.select().from(auditLogs),
     }));
-    expect(created.tenants).toMatchObject([{ id: tenantId, name: `Store ${slug}`, status: "active" }]);
-    expect(created.branches).toMatchObject([{ name: "Main", isActive: true }]);
+    expect(created.tenants).toMatchObject([{ id: tenantId, name: `Store ${slug}` }]);
     expect(created.memberships).toMatchObject([{ userId, status: "active" }]);
     expect(created.audit).toMatchObject([{ action: "tenant.create", actorUserId: userId, objectId: tenantId }]);
     expect(await isSlugTaken(slug)).toBe(true);
@@ -39,9 +35,9 @@ describe("createTenantForOwner (sign-up, PRD A-2)", () => {
   it("writes nothing when any step fails", async () => {
     const before = await countRows();
     const slug = uniqueSlug();
-    // The membership insert fails (no such user) after tenant, slug and branch were inserted.
+    // The membership insert fails (no such user) after tenant and slug were inserted.
     await expectPgError(
-      createTenantForOwner({ userId: "missing-user", storeName: "Broken", slug, branchName: "Main" }),
+      createTenantForOwner({ userId: "missing-user", storeName: "Broken", slug }),
       "23503",
     );
     expect(await countRows()).toBe(before);
@@ -52,7 +48,7 @@ describe("createTenantForOwner (sign-up, PRD A-2)", () => {
     const first = await createTenant();
     const userId = await createUser();
     await expect(
-      createTenantForOwner({ userId, storeName: "Copycat", slug: first.slug, branchName: "Main" }),
+      createTenantForOwner({ userId, storeName: "Copycat", slug: first.slug }),
     ).rejects.toBeInstanceOf(SlugTakenError);
     expect((await getMembership(first.userId, first.slug))?.tenant.name).toBe(`Store ${first.slug}`);
     expect(await listMyTenants(userId)).toEqual([]);
@@ -60,11 +56,17 @@ describe("createTenantForOwner (sign-up, PRD A-2)", () => {
 });
 
 describe("memberships", () => {
-  it("gives every member the seller role", async () => {
+  it("gives the store one seller: a second active member is refused, a removed one gets nothing", async () => {
     const { userId, slug, tenantId } = await createTenant();
-    const membership = await getMembership(userId, slug);
-    expect(membership?.tenant).toMatchObject({ id: tenantId, slug });
-    expect(membership?.permissions).toBe(SELLER);
+    expect(await getMembership(userId, slug)).toEqual({ tenant: { id: tenantId, name: `Store ${slug}`, slug }, userId });
+    const second = await createUser();
+    await expectPgError(
+      withContext({ tenantId }, (tx) => tx.insert(memberships).values({ tenantId, userId: second })),
+      "23505",
+    );
+    await withContext({ tenantId }, (tx) => tx.insert(memberships).values({ tenantId, userId: second, status: "removed" }));
+    expect(await getMembership(second, slug)).toBeNull();
+    expect(await listMyTenants(second)).toEqual([]);
   });
 
   it("hides tenants the user does not belong to, and unknown slugs", async () => {

@@ -2,17 +2,16 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { LocalePicker, Logo } from "@/components/top-bar";
 
-// Foot of the public pages (landing, plans).
+// Foot of the landing page.
 export async function SiteFooter() {
   const [t, nav] = await Promise.all([getTranslations("footer"), getTranslations("nav")]);
   const groups = [
     {
       title: t("product"),
       links: [
-        { href: "/#how", label: t("how") },
+        { href: "/#how", label: nav("how") },
         { href: "/#features", label: nav("features") },
         { href: "/#benefits", label: nav("benefits") },
-        { href: "/pricing", label: nav("pricing") },
       ],
     },
     {
@@ -20,7 +19,6 @@ export async function SiteFooter() {
       links: [
         { href: "/sign-up", label: nav("signUp") },
         { href: "/sign-in", label: nav("signIn") },
-        { href: "/sign-in/staff", label: nav("staff") },
       ],
     },
   ];

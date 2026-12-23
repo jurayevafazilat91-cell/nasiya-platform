@@ -1,25 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { branches, productVariants, scheduleItems } from "@/db/schema";
+import { productVariants, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
-import { env } from "@/lib/env";
 import { withContext } from "@/server/db";
-import { confirmAgreement, getAgreement, listAgreements } from "@/server/services/agreements";
-import { createBranch } from "@/server/services/branches";
-import { closeSession, openSession } from "@/server/services/cash";
+import { confirmAgreement, getAgreement, listAgreements, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
 import { createCustomer, getCustomer, mergeCustomers } from "@/server/services/customers";
-import { listNotifications, runDailyJob } from "@/server/services/notifications";
 import { getPayment, recordPayment, refundCredit, reversePayment } from "@/server/services/payments";
-import { issuePortalLink, portalView, revokePortalLinks, storefront, verifyPortal } from "@/server/services/portal";
+import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
+import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
-import { collectionsReport, dashboard, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
-import { isPlatformAdmin } from "@/server/services/platform";
+import { collectionsReport, dashboard, dueList, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
-import { actor, addMember, adminQuery, createTenant, expectPgError } from "../helpers";
+import { actor, adminQuery, createTenant, expectPgError } from "../helpers";
 
 // Synthetic data only. Covers the financial invariants of docs/TEST_PLAN.md (FI-1…FI-10).
 
@@ -39,7 +35,6 @@ async function rejects(promise: Promise<unknown>, code: string) {
 
 let t: Awaited<ReturnType<typeof createTenant>>;
 let owner: Actor;
-let branchId: string;
 let phoneVariant: string;
 let cableVariant: string;
 let customerId: string;
@@ -52,7 +47,6 @@ async function variantOf(productId: string) {
 
 const installment = (terms: Partial<{ markup: bigint; downPayment: bigint; count: number; firstDue: string }> = {}) =>
   completeSale(owner, {
-    branchId,
     customerId,
     type: "installment",
     lines: [{ variantId: phoneVariant, serial: imei(), qty: 1, discount: 0n }],
@@ -63,7 +57,6 @@ const installment = (terms: Partial<{ markup: bigint; downPayment: bigint; count
 beforeAll(async () => {
   t = await createTenant();
   owner = await actor(t.userId, t.slug);
-  [{ id: branchId }] = await withContext({ tenantId: t.tenantId }, (tx) => tx.select({ id: branches.id }).from(branches));
   const phone = await createProduct(
     owner,
     { name: "Phone X", brand: "Acme", category: "Phones", isSerialized: true, warrantyMonths: 12 },
@@ -72,14 +65,13 @@ beforeAll(async () => {
   phoneVariant = await variantOf(phone.id);
   const cable = await createProduct(owner, { name: "Cable", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "CB-1", barcode: "4780000000017", price: 50_000n, cost: 20_000n });
   cableVariant = await variantOf(cable.id);
-  await openSession(owner, { branchId, openingFloat: 100_000n });
   const c = await createCustomer(owner, { fullName: "Test Customer", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: true, sms: false } });
   customerId = (c as { id: string }).id;
 });
 
 describe("cash sales", () => {
   const sell = (line: { variantId: string; serial?: string; qty?: number; discount?: bigint }, method: "cash" | "card" = "card") =>
-    completeSale(owner, { branchId, type: "cash", method, lines: [{ qty: 1, discount: 0n, ...line }], idempotencyKey: key() });
+    completeSale(owner, { type: "cash", method, lines: [{ qty: 1, discount: 0n, ...line }], idempotencyKey: key() });
 
   it("finds products by name, SKU or barcode", async () => {
     for (const q of ["phone", "px-128"]) expect(await searchForSale(owner, q)).toMatchObject([{ variantId: phoneVariant, isSerialized: true, price: "3000000" }]);
@@ -93,7 +85,7 @@ describe("cash sales", () => {
     await rejects(sell({ variantId: phoneVariant, serial: "490154203237519" }), "imeiInvalid"); // wrong check digit
     const code = imei();
     await rejects(
-      completeSale(owner, { branchId, type: "cash", method: "card", lines: [code, ` ${code}`].map((serial) => ({ variantId: phoneVariant, serial, qty: 1, discount: 0n })), idempotencyKey: key() }),
+      completeSale(owner, { type: "cash", method: "card", lines: [code, ` ${code}`].map((serial) => ({ variantId: phoneVariant, serial, qty: 1, discount: 0n })), idempotencyKey: key() }),
       "serialRepeated",
     );
     const phone = await getSale(owner, (await sell({ variantId: phoneVariant, serial: ` ${code} ` })).id);
@@ -105,7 +97,7 @@ describe("cash sales", () => {
   });
 
   it("sells once per idempotency key (FI-8)", async () => {
-    const input = { branchId, type: "cash" as const, method: "cash" as const, lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() };
+    const input = { type: "cash" as const, method: "cash" as const, lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() };
     const [a, b] = await Promise.all([completeSale(owner, input), completeSale(owner, input)]);
     expect(a.id).toBe(b.id);
     expect([a.replay, b.replay].sort()).toEqual([false, true]);
@@ -119,10 +111,9 @@ describe("cash sales", () => {
     await updateStoreSettings(owner, { ...(await getStoreSettings(owner)), name: "Test Store", discountLimitPercent: 100 });
   });
 
-  it("records a fully discounted sale without moving money", async () => {
+  it("records a fully discounted sale", async () => {
     const sale = await sell({ variantId: cableVariant, discount: 50_000n }, "cash");
-    const [row] = await adminQuery<{ total: string; moves: string }>("select s.total, (select count(*) from cash_movements m where m.ref_id = s.id) as moves from sales s where s.id = $1", [sale.id]);
-    expect(row).toEqual({ total: "0", moves: "0" });
+    expect((await getSale(owner, sale.id)).sale.total).toBe(0n);
   });
 
   it("returns whole lines of a cash sale once", async () => {
@@ -154,6 +145,7 @@ describe("installment agreements and payments", () => {
     // The printed hash can be recomputed from the snapshot as the database returns it.
     const [stored] = await adminQuery<{ terms_snapshot: unknown; terms_hash: string }>("select terms_snapshot, terms_hash from installment_agreements where id = $1", [agreementId]);
     expect(termsHash(stored.terms_snapshot)).toBe(stored.terms_hash);
+    expect(stored.terms_snapshot).not.toHaveProperty("branch");
   });
 
   it("takes payments only after confirmation, with warnings explained", async () => {
@@ -183,14 +175,14 @@ describe("installment agreements and payments", () => {
     expect(a.paid).toBe(2_100_000n);
     expect(a.schedule.map((i) => i.status)).toEqual(["paid", "paid", "partially_paid", "upcoming"]);
     expect((await getCustomer(owner, customerId)).credit).toBe(0n);
-    await rejects(refundCredit(owner, { customerId, branchId, amount: 1n, method: "cash", reason: "test", idempotencyKey: key() }), "creditInsufficient");
+    await rejects(refundCredit(owner, { customerId, amount: 1n, method: "cash", reason: "test", idempotencyKey: key() }), "creditInsufficient");
   });
 
   it("refunds credit and refuses to overpay from credit", async () => {
     await recordPayment(owner, { agreementId, amount: 2_400_000n, method: "card", idempotencyKey: key() }); // 1 500 000 open → 900 000 credit
     expect((await getCustomer(owner, customerId)).credit).toBe(900_000n);
     // A resubmitted refund (same key) pays out once (FI-8).
-    const refund = { customerId, branchId, amount: 400_000n, method: "cash" as const, reason: "Customer asked", idempotencyKey: key() };
+    const refund = { customerId, amount: 400_000n, method: "cash" as const, reason: "Customer asked", idempotencyKey: key() };
     const [r1, r2] = await Promise.all([refundCredit(owner, refund), refundCredit(owner, refund)]);
     expect(r1.id).toBe(r2.id);
     expect([r1.replay, r2.replay].sort()).toEqual([false, true]);
@@ -229,8 +221,8 @@ describe("installment agreements and payments", () => {
   });
 });
 
-describe("notifications, cash close, customers", () => {
-  it("notifies overdue once per day and sends consented reminders", async () => {
+describe("reminders, customers, reports", () => {
+  it("sends consented reminders once", async () => {
     const settings = await getStoreSettings(owner);
     await updateStoreSettings(owner, { ...settings, name: "Test Store", reminders: true });
     const firstDue = addMonthsClamped(today, 1);
@@ -239,20 +231,9 @@ describe("notifications, cash close, customers", () => {
     const day = addDays(firstDue, 1);
     await runDailyJob(day);
     await runDailyJob(day);
-    const overdue = (await listNotifications(owner)).filter((n) => n.kind === "overdue" && n.dedupeKey.endsWith(day));
-    expect(overdue).toHaveLength(1);
     const queued = await adminQuery<{ status: string; template_key: string }>("select status, template_key from notification_outbox where tenant_id = $1", [t.tenantId]);
     expect(queued.length).toBeGreaterThan(0);
     expect(queued.every((q) => q.template_key === "late1" && q.status === "sent")).toBe(true);
-  });
-
-  it("closes the till with the expected amount and flags a difference", async () => {
-    const [s] = await adminQuery<{ id: string }>("select id from cash_sessions where tenant_id = $1 and closed_at is null", [t.tenantId]);
-    const result = await closeSession(owner, s.id, 0n, null);
-    expect(result.expected > 100_000n).toBe(true);
-    expect((await listNotifications(owner)).some((n) => n.kind === "cashDifference")).toBe(true);
-    // No open till: cash is refused.
-    await rejects(completeSale(owner, { branchId, type: "cash", method: "cash", lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() }), "noCashSession");
   });
 
   it("merges a duplicate customer with their agreements and credit", async () => {
@@ -290,15 +271,19 @@ describe("notifications, cash close, customers", () => {
     expect(csv.csv.split("\r\n").length).toBeGreaterThan(2);
     expect(csv.csv).toContain(",'=Test Customer");
     expect(csv.csv).not.toMatch(/,=Test/);
-    const nobody = { ...owner, permissions: new Set<never>() };
-    await rejects(exportCsv(nobody, "sales", today, today), "forbidden");
-    await rejects(dashboard(nobody), "forbidden");
   });
 
-  it("enforces the plan's branch limit", async () => {
-    await createBranch(owner, "Second");
-    await createBranch(owner, "Third");
-    await rejects(createBranch(owner, "Fourth"), "planLimit");
+  it("warns above 250 times the store's own BHM", async () => {
+    const settings = await getStoreSettings(owner);
+    expect(settings.bhm).toBe(440_000);
+    const warnings = async () => {
+      const sale = await installment({ markup: 0n, count: 2 });
+      return (await getAgreement(owner, sale.agreementId!)).agreement.warnings;
+    };
+    expect(await warnings()).toEqual([]);
+    await updateStoreSettings(owner, { ...settings, name: "Test Store", bhm: 11_999 }); // 250 × 11 999 < 3 000 000
+    expect(await warnings()).toEqual(["priceCap"]);
+    await updateStoreSettings(owner, { ...settings, name: "Test Store" });
   });
 });
 
@@ -311,16 +296,9 @@ describe("tenant isolation of the ledger (FI-10)", () => {
     await rejects(recordPayment(stranger, { agreementId: a.id, amount: 1n, method: "card", idempotencyKey: key() }), "notFound");
     expect(await listAgreements(stranger)).toEqual([]);
   });
-
-  it("keeps branch-scoped staff to their branches", async () => {
-    const [other] = await adminQuery<{ id: string }>("select id from branches where tenant_id = $1 and id <> $2 limit 1", [t.tenantId, branchId]);
-    const seller = await actor(await addMember(t.tenantId, [other.id]), t.slug);
-    const [a] = await listAgreements(owner);
-    await rejects(getAgreement(seller, a.id), "notFound");
-  });
 });
 
-describe("customer portal and storefront", () => {
+describe("customer portal", () => {
   it("opens with the phone check, locks after five misses and ends on revoke", async () => {
     const { path } = await issuePortalLink(owner, customerId);
     const [, , slug, token] = path.split("/");
@@ -332,12 +310,6 @@ describe("customer portal and storefront", () => {
     expect(view?.agreements.length).toBeGreaterThan(0);
     expect(JSON.stringify(view, (_, v) => (typeof v === "bigint" ? v.toString() : v))).not.toMatch(/cost|notes|998900000001/);
     expect(await portalView(slug, token, `${ok.cookie}x`)).toBeNull();
-    // A suspended store's portal is closed too.
-    const [{ status }] = await adminQuery<{ status: string }>("select status from tenants where id = $1", [t.tenantId]);
-    await adminQuery("update tenants set status = 'suspended' where id = $1", [t.tenantId]);
-    expect(await portalView(slug, token, ok.cookie)).toBeNull();
-    expect(await verifyPortal(slug, token, "0001")).toEqual({ ok: false, error: "invalid" });
-    await adminQuery("update tenants set status = $2 where id = $1", [t.tenantId, status]);
     const other = await createTenant();
     expect(await verifyPortal(other.slug, token, "0001")).toEqual({ ok: false, error: "invalid" });
     for (let i = 0; i < 4; i++) await verifyPortal(slug, token, "9999");
@@ -351,25 +323,91 @@ describe("customer portal and storefront", () => {
     expect(await portalView(slug, token, ok.cookie)).toBeNull();
     expect(await verifyPortal(slug, token, "0001")).toEqual({ ok: false, error: "invalid" });
   });
+});
 
-  it("makes only a verified admin email a platform admin", () => {
-    const was = env.PLATFORM_ADMIN_EMAILS;
-    env.PLATFORM_ADMIN_EMAILS = "Admin@Example.test, ops@example.test";
-    try {
-      expect(isPlatformAdmin({ email: "admin@example.test", emailVerified: true })).toBe(true);
-      expect(isPlatformAdmin({ email: "admin@example.test", emailVerified: false })).toBe(false);
-      expect(isPlatformAdmin({ email: "seller@example.test", emailVerified: true })).toBe(false);
-    } finally {
-      env.PLATFORM_ADMIN_EMAILS = was;
+describe("today at a glance (PRD B-1)", () => {
+  let store: Actor;
+  let variant: string;
+  let person: string;
+
+  // An agreement whose instalments fall on the given days from today (moved there after the sale,
+  // because a sale's first instalment is always in the future).
+  async function due(days: number[], { confirm = true } = {}) {
+    const sale = await completeSale(store, {
+      customerId: person,
+      type: "installment",
+      lines: [{ variantId: variant, qty: 1, discount: 0n }],
+      idempotencyKey: key(),
+      terms: { markup: 0n, downPayment: 0n, count: days.length, firstDue: addDays(today, 5), downMethod: "cash" },
+    });
+    if (confirm) await confirmAgreement(store, sale.agreementId!, false);
+    for (const [i, d] of days.entries()) {
+      await adminQuery("update installment_schedule_items set due_date = $3 where agreement_id = $1 and seq = $2", [sale.agreementId, i + 1, addDays(today, d)]);
     }
+    return sale.agreementId!;
+  }
+  const pay = (agreementId: string, amount: bigint, method: "cash" | "card" = "card") => recordPayment(store, { agreementId, amount, method, idempotencyKey: key() });
+  const listed = async () => (await dueList(store)).items.map((i) => [i.id, i.amount, i.days]);
+
+  beforeAll(async () => {
+    const own = await createTenant();
+    store = await actor(own.userId, own.slug);
+    const product = await createProduct(store, { name: "Kettle", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "K-1", barcode: null, price: 300_000n, cost: 200_000n });
+    [{ id: variant }] = await withContext({ tenantId: own.tenantId }, (tx) => tx.select({ id: productVariants.id }).from(productVariants).where(eq(productVariants.productId, product.id)));
+    person = ((await createCustomer(store, { fullName: "Due Customer", phone: "998900000077", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string }).id;
   });
 
-  it("shows the storefront only when the store turns it on", async () => {
-    expect(await storefront(t.slug)).toBeNull();
-    const settings = await getStoreSettings(owner);
-    await updateStoreSettings(owner, { ...settings, name: "Test Store", storefront: true });
-    const shop = await storefront(t.slug);
-    expect(shop?.items.map((i) => i.name)).toContain("Phone X");
-    expect(JSON.stringify(shop, (_, v) => (typeof v === "bigint" ? v.toString() : v))).not.toMatch(/cost/i);
+  it("is empty for a new store", async () => {
+    expect(await dueList(store)).toEqual({ total: 0, items: [] });
+    expect(await dashboard(store)).toMatchObject({ salesTotal: 0n, collected: 0n, cash: 0n, receivable: 0n, overdue: 0n, pendingAgreements: 0 });
+  });
+
+  it("counts cash in and out, also below zero", async () => {
+    const line = { variantId: variant, qty: 1, discount: 0n };
+    const sale = await completeSale(store, { type: "cash", method: "cash", lines: [line], idempotencyKey: key() });
+    await completeSale(store, { type: "cash", method: "card", lines: [line], idempotencyKey: key() });
+    expect((await dashboard(store)).cash).toBe(300_000n);
+
+    const agreement = await due([40]);
+    const cash = await pay(agreement, 100_000n, "cash");
+    await pay(agreement, 50_000n, "card");
+    expect(await dashboard(store)).toMatchObject({ cash: 400_000n, collected: 150_000n });
+    await reversePayment(store, cash.id, "Mistake");
+    expect(await dashboard(store)).toMatchObject({ cash: 300_000n, collected: 50_000n });
+
+    // Yesterday's sale comes back today: more cash goes out than came in.
+    await adminQuery("update sales set created_at = created_at - interval '1 day' where id = $1", [sale.id]);
+    const [item] = (await getSale(store, sale.id)).lines;
+    await returnSaleLines(store, sale.id, [item.id], "Faulty");
+    expect((await dashboard(store)).cash).toBe(-300_000n);
+
+    // Credit handed back in cash.
+    await pay(agreement, 350_000n, "card"); // 250 000 open → 100 000 credit
+    await refundCredit(store, { customerId: person, amount: 100_000n, method: "cash", reason: "Asked", idempotencyKey: key() });
+    expect((await dashboard(store)).cash).toBe(-400_000n);
+  });
+
+  it("lists who has to pay: one row per agreement, the longest overdue first", async () => {
+    const late = await due([-40, -10, 20]);
+    await pay(late, 30_000n);
+    const todays = await due([0, 30]);
+    const soon = await due([3, 33]);
+    await due([4]); // more than three days ahead
+    await due([-5], { confirm: false }); // takes no payments yet
+    expect(await listed()).toEqual([
+      [late, 170_000n, 40], // two late instalments of 100 000 less the part paid
+      [todays, 150_000n, 0],
+      [soon, 150_000n, -3],
+    ]);
+    expect(await dueList(store, 1)).toMatchObject({ total: 3, items: [{ customerName: "Due Customer", phone: "998900000077", disputed: false }] });
+    expect(await dashboard(store)).toMatchObject({ overdue: 170_000n, overdueAgreements: 1, pendingAgreements: 1 });
+
+    await setDisputed(store, late, true);
+    expect((await dueList(store)).items[0]).toMatchObject({ id: late, disputed: true });
+    // The oldest instalment is paid: the second one leads.
+    await pay(late, 70_000n);
+    expect((await listed())[0]).toEqual([late, 100_000n, 10]);
+    await pay(late, 100_000n);
+    expect((await listed()).map((r) => r[0])).toEqual([todays, soon]);
   });
 });

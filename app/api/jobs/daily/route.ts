@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
-import { runDailyJob } from "@/server/services/notifications";
+import { runDailyJob } from "@/server/services/reminders";
 
-// Daily notifications and reminders (PRD H-1, H-4), called by a scheduler with
+// Daily customer reminders (PRD H-1, H-4), called by a scheduler with
 // "Authorization: Bearer <CRON_SECRET>". Without CRON_SECRET the endpoint does not exist.
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
