@@ -23,7 +23,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029);
 
 | Table | Key columns | Constraints / indexes |
 |---|---|---|
-| `customers` | tenant_id, id, full_name, phone_e164, phone2_e164, address, notes, merged_into_id, consent jsonb, created_by | index (tenant_id, phone_e164); trigram index on full_name (`pg_trgm`); `merged_into_id` same tenant |
+| `customers` | tenant_id, id, full_name, phone_e164, phone2_e164, address, notes, merged_into_id, removed_at (deleted by the seller, kept for its sales), consent jsonb, created_by | index (tenant_id, phone_e164); trigram index on full_name (`pg_trgm`); `merged_into_id` same tenant |
 | `customer_merges` | tenant_id, id, from_customer_id, into_customer_id, actor_id, created_at | audit of merges |
 
 ## Catalog

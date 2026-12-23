@@ -8,7 +8,7 @@ import { withContext } from "@/server/db";
 import { confirmAgreement, getAgreement, listAgreements, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
-import { createCustomer, getCustomer, mergeCustomers } from "@/server/services/customers";
+import { createCustomer, deleteCustomer, getCustomer, listCustomers, mergeCustomers } from "@/server/services/customers";
 import { getPayment, recordPayment, refundCredit, reversePayment } from "@/server/services/payments";
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
@@ -45,9 +45,9 @@ async function variantOf(productId: string) {
   return v.id;
 }
 
-const installment = (terms: Partial<{ markup: bigint; downPayment: bigint; count: number; firstDue: string }> = {}) =>
+const installment = ({ customerId: buyer = customerId, ...terms }: Partial<{ customerId: string; markup: bigint; downPayment: bigint; count: number; firstDue: string }> = {}) =>
   completeSale(owner, {
-    customerId,
+    customerId: buyer,
     type: "installment",
     lines: [{ variantId: phoneVariant, serial: imei(), qty: 1, discount: 0n }],
     idempotencyKey: key(),
@@ -242,6 +242,42 @@ describe("reminders, customers, reports", () => {
     expect((await getCustomer(owner, dup.id)).credit).toBe(500_000n);
     expect((await listAgreements(owner)).every((a) => a.customerId === dup.id)).toBe(true);
     customerId = dup.id;
+  });
+
+  it("deletes a customer: erased without sales, hidden with them, refused while money is open", async () => {
+    const add = async (phone: string) => ((await createCustomer(owner, { fullName: "To Delete", phone, phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string }).id;
+    const listed = async (id: string) => (await listCustomers(owner)).some((c) => c.id === id);
+
+    const unused = await add("998900000077");
+    await issuePortalLink(owner, unused);
+    expect(await deleteCustomer(owner, unused)).toEqual({ erased: true });
+    await rejects(getCustomer(owner, unused), "notFound");
+
+    const buyer = await add("998900000077"); // the phone is free again
+    const sale = await completeSale(owner, { customerId: buyer, type: "cash", method: "cash", lines: [{ variantId: cableVariant, serial: null, qty: 1, discount: 0n }], idempotencyKey: key() });
+    const { path } = await issuePortalLink(owner, buyer);
+    expect(await deleteCustomer(owner, buyer)).toEqual({ erased: false });
+    expect(await listed(buyer)).toBe(false);
+    expect((await getSale(owner, sale.id)).customerName).toBe("To Delete");
+    expect((await verifyPortal(t.slug, path.split("/").at(-1)!, "0077")).ok).toBe(false);
+    await rejects(completeSale(owner, { customerId: buyer, type: "cash", method: "cash", lines: [{ variantId: cableVariant, serial: null, qty: 1, discount: 0n }], idempotencyKey: key() }), "notFound");
+    await rejects(deleteCustomer(owner, buyer), "notFound");
+
+    const debtor = await add("998900000077");
+    const { id: saleId, agreementId } = await installment({ customerId: debtor, downPayment: 0n });
+    await rejects(deleteCustomer(owner, debtor), "customerHasDebt");
+    await confirmAgreement(owner, agreementId!, true);
+    await rejects(deleteCustomer(owner, debtor), "customerHasDebt");
+    await recordPayment(owner, { agreementId: agreementId!, amount: 3_700_000n, method: "cash", idempotencyKey: key() });
+    await rejects(deleteCustomer(owner, debtor), "customerHasCredit");
+    await refundCredit(owner, { customerId: debtor, amount: 100_000n, method: "cash", reason: "test", idempotencyKey: key() });
+    expect(await deleteCustomer(owner, debtor)).toEqual({ erased: false });
+    expect((await getSale(owner, saleId)).customerName).toBe("To Delete");
+
+    const other = await createTenant();
+    const kept = await add("998900000078");
+    await rejects(deleteCustomer(await actor(other.userId, other.slug), kept), "notFound");
+    expect(await listed(kept)).toBe(true);
   });
 
   it("reports agree with the ledger", async () => {

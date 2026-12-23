@@ -67,6 +67,10 @@ Payment → reverse → reason → reversal record; schedule statuses recompute.
 
 Customer card → merge → name the profile that stays → confirm. Agreements, payments and credit move; the merged profile's links are revoked; audit with both IDs.
 
+Deleting: customer card → tick the confirmation → delete. Without sales the profile is erased; with sales it is hidden from lists and search (`customers.removed_at`) and its links are revoked, while receipts, contracts and reports keep it.
+
+Fail: open agreement or money on the balance → refused with the reason.
+
 ## 11. Customer link (H-1…H-4)
 
 Customer card → create link → customer opens `/p/{slug}/{token}` → last 4 digits of their phone → remaining balance, next due date, schedule, payments, store contacts.

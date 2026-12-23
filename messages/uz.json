@@ -289,7 +289,10 @@
     "bhm": "BHM ni soʻmda kiriting.",
     "warningsExplained": "Belgini qoʻying.",
     "serialRequired": "IMEI yoki seriya raqamini kiriting.",
-    "serialRepeated": "Bitta IMEI yoki seriya raqami savatga ikki marta kiritilgan."
+    "serialRepeated": "Bitta IMEI yoki seriya raqami savatga ikki marta kiritilgan.",
+    "deleteNotConfirmed": "Oʻchirishni tasdiqlash uchun belgini qoʻying.",
+    "customerHasDebt": "Bu mijozda ochiq nasiya bor. Avval uni yoping yoki bekor qiling.",
+    "customerHasCredit": "Mijoz balansida pul bor. Avval uni qaytaring."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -454,7 +457,13 @@
     "mergeLead": "Bu profildagi hamma narsa tanlangan profilga oʻtadi. Bu amal qaytarilmaydi.",
     "mergeInto": "Asosiy profil ID si",
     "mergeIntoHint": "Asosiy mijoz sahifasi manzilidagi ID.",
-    "mergeSubmit": "Birlashtirish"
+    "mergeSubmit": "Birlashtirish",
+    "removed": "Oʻchirilgan",
+    "delete": "Mijozni oʻchirish",
+    "deleteLead": "Bu mijozda savdo yoʻq, profil butunlay oʻchadi. Bu amal qaytarilmaydi.",
+    "deleteLeadSales": "Mijoz roʻyxat va qidiruvdan yoʻqoladi, qayta tiklab boʻlmaydi. Cheklari va shartnomalari hisobotda qoladi.",
+    "deleteConfirm": "Ha, bu mijoz oʻchirilsin",
+    "deleteSubmit": "Oʻchirish"
   },
   "agreements": {
     "title": "Nasiya shartnomalari",

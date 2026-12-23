@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { agreements, customers, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants } from "@/db/schema";
 import { addMonthsClamped, businessDate, dayRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, serialLabel } from "@/lib/imei";
@@ -8,6 +8,7 @@ import { sum } from "@/lib/money";
 import type { Tx } from "@/server/db";
 import { agreementPaid } from "@/server/services/agreements";
 import { audit, inTenant, LIST_LIMIT, lockKey, nextNumber, requireId, ServiceError } from "@/server/services/context";
+import { liveCustomer } from "@/server/services/customers";
 import { insertPayment } from "@/server/services/payments";
 import { loadSettings, pq294Rules } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
@@ -151,7 +152,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
     let customer: typeof customers.$inferSelect | undefined;
     if (input.customerId) {
       requireId(input.customerId);
-      [customer] = await tx.select().from(customers).where(and(eq(customers.id, input.customerId), isNull(customers.mergedIntoId)));
+      [customer] = await tx.select().from(customers).where(and(eq(customers.id, input.customerId), liveCustomer)).for("share");
       if (!customer) throw new ServiceError("notFound");
     }
     const cash = input.type === "cash";

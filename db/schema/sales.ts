@@ -18,6 +18,8 @@ export const customers = pgTable(
     consent: jsonb("consent").$type<{ telegram?: boolean; sms?: boolean }>().notNull().default({}),
     // A merged profile is a tombstone pointing at the profile that survived (PRD D-3).
     mergedIntoId: uuid("merged_into_id"),
+    // Set when the seller deletes a customer who has sales: hidden, but receipts keep their name.
+    removedAt: timestamp("removed_at", { withTimezone: true }),
     createdBy: userRef("created_by"),
     createdAt: createdAt(),
   },

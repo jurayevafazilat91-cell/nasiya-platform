@@ -6,7 +6,7 @@ import { customerInput, type FormState, mergeInput, parseForm, refundInput } fro
 import { attempt, failed } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { ServiceError } from "@/server/services/context";
-import { createCustomer, mergeCustomers, updateCustomer } from "@/server/services/customers";
+import { createCustomer, deleteCustomer, mergeCustomers, updateCustomer } from "@/server/services/customers";
 import { refundCredit } from "@/server/services/payments";
 import { issuePortalLink, revokePortalLinks } from "@/server/services/portal";
 
@@ -55,6 +55,18 @@ export async function mergeCustomerAction(slug: string, fromId: string, _prev: F
   }
   revalidatePath(`/app/${slug}`, "layout");
   redirect(`/app/${slug}/customers/${parsed.data.intoId}`);
+}
+
+export async function deleteCustomerAction(slug: string, id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireMember(slug);
+  if (formData.get("confirm") !== "on") return { error: "deleteNotConfirmed" };
+  try {
+    await deleteCustomer(actor, id);
+  } catch (e) {
+    return failed(e);
+  }
+  revalidatePath(`/app/${slug}`, "layout");
+  redirect(`/app/${slug}/customers`);
 }
 
 export async function refundCreditAction(slug: string, customerId: string, _prev: FormState, formData: FormData): Promise<FormState> {

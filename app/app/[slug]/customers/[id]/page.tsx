@@ -12,7 +12,7 @@ import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getCustomer } from "@/server/services/customers";
-import { issuePortalAction, mergeCustomerAction, refundCreditAction, revokePortalAction, updateCustomerAction } from "../actions";
+import { deleteCustomerAction, issuePortalAction, mergeCustomerAction, refundCreditAction, revokePortalAction, updateCustomerAction } from "../actions";
 
 export default async function CustomerPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -23,7 +23,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <PageHero title={customer.fullName} breadcrumb={[{ href: `${base}/customers`, label: t("title") }]} lead={formatPhone(customer.phone)} />
+      <PageHero title={customer.fullName} breadcrumb={[{ href: `${base}/customers`, label: t("title") }]} lead={formatPhone(customer.phone)} badge={customer.removedAt && <Badge tone="gray">{t("removed")}</Badge>} />
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Card>
@@ -42,7 +42,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
 
           <Card>
             <CardHeader title={a("title")} />
-            <div className={table.wrap}>
+            <div tabIndex={0} role="region" aria-label={a("title")} className={table.wrap}>
               <table className={table.table}>
                 <thead>
                   <tr>
@@ -101,13 +101,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
         </div>
 
         <div className="space-y-4">
-          <Card>
-            <CardHeader title={t("portal")} subtitle={t("portalLead")} />
-            <PortalLink action={issuePortalAction.bind(null, slug, customer.id)} />
-            <Form action={revokePortalAction.bind(null, slug, customer.id)} className="mt-3">
-              <Submit compact>{t("portalRevoke")}</Submit>
-            </Form>
-          </Card>
+          {!customer.removedAt && (
+            <Card>
+              <CardHeader title={t("portal")} subtitle={t("portalLead")} />
+              <PortalLink action={issuePortalAction.bind(null, slug, customer.id)} />
+              <Form action={revokePortalAction.bind(null, slug, customer.id)} className="mt-3">
+                <Submit compact>{t("portalRevoke")}</Submit>
+              </Form>
+            </Card>
+          )}
           {customer.credit > 0n && (
             <Card>
               <CardHeader title={t("refund")} subtitle={t("refundLead")} />
@@ -120,26 +122,37 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
               </Form>
             </Card>
           )}
-          <Card>
-            <CardHeader title={t("edit")} />
-            <Form action={updateCustomerAction.bind(null, slug, customer.id)}>
-              <Field name="fullName" label={t("fullName")} defaultValue={customer.fullName} />
-              <Field name="phone" label={t("phone")} type="tel" inputMode="tel" defaultValue={customer.phone} />
-              <Field name="phone2" label={t("phone2")} type="tel" inputMode="tel" defaultValue={customer.phone2 ?? ""} />
-              <Field name="address" label={t("address")} defaultValue={customer.address ?? ""} />
-              <TextArea name="notes" label={t("notes")} defaultValue={customer.notes ?? ""} />
-              <Toggle name="consentTelegram" label={t("consentTelegram")} defaultChecked={!!customer.consent.telegram} />
-              <Toggle name="consentSms" label={t("consentSms")} defaultChecked={!!customer.consent.sms} />
-              <Submit>{c("save")}</Submit>
-            </Form>
-          </Card>
-          <Card>
-            <CardHeader title={t("merge")} subtitle={t("mergeLead")} />
-            <Form action={mergeCustomerAction.bind(null, slug, customer.id)}>
-              <Field name="intoId" label={t("mergeInto")} hint={t("mergeIntoHint")} />
-              <Submit compact>{t("mergeSubmit")}</Submit>
-            </Form>
-          </Card>
+          {!customer.removedAt && (
+            <>
+              <Card>
+                <CardHeader title={t("edit")} />
+                <Form action={updateCustomerAction.bind(null, slug, customer.id)}>
+                  <Field name="fullName" label={t("fullName")} defaultValue={customer.fullName} />
+                  <Field name="phone" label={t("phone")} type="tel" inputMode="tel" defaultValue={customer.phone} />
+                  <Field name="phone2" label={t("phone2")} type="tel" inputMode="tel" defaultValue={customer.phone2 ?? ""} />
+                  <Field name="address" label={t("address")} defaultValue={customer.address ?? ""} />
+                  <TextArea name="notes" label={t("notes")} defaultValue={customer.notes ?? ""} />
+                  <Toggle name="consentTelegram" label={t("consentTelegram")} defaultChecked={!!customer.consent.telegram} />
+                  <Toggle name="consentSms" label={t("consentSms")} defaultChecked={!!customer.consent.sms} />
+                  <Submit>{c("save")}</Submit>
+                </Form>
+              </Card>
+              <Card>
+                <CardHeader title={t("merge")} subtitle={t("mergeLead")} />
+                <Form action={mergeCustomerAction.bind(null, slug, customer.id)}>
+                  <Field name="intoId" label={t("mergeInto")} hint={t("mergeIntoHint")} />
+                  <Submit compact>{t("mergeSubmit")}</Submit>
+                </Form>
+              </Card>
+              <Card>
+                <CardHeader title={t("delete")} subtitle={t(customer.sales.length > 0 ? "deleteLeadSales" : "deleteLead")} />
+                <Form action={deleteCustomerAction.bind(null, slug, customer.id)}>
+                  <Toggle name="confirm" label={t("deleteConfirm")} />
+                  <Submit compact>{t("deleteSubmit")}</Submit>
+                </Form>
+              </Card>
+            </>
+          )}
         </div>
       </div>
     </>

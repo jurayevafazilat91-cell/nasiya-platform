@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { db, withContext } from "@/server/db";
 import { customerAgreements, scheduleOf } from "@/server/services/agreements";
 import { audit, inTenant, outer, requireId, ServiceError } from "@/server/services/context";
+import { liveCustomer } from "@/server/services/customers";
 import { loadSettings } from "@/server/services/settings";
 import type { Membership } from "@/server/services/tenancy";
 
@@ -23,7 +24,7 @@ export const PORTAL_DAYS = 30;
 export async function issuePortalLink(actor: Membership, customerId: string) {
   requireId(customerId);
   return inTenant(actor, async (tx) => {
-    const [c] = await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), isNull(customers.mergedIntoId)));
+    const [c] = await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), liveCustomer));
     if (!c) throw new ServiceError("notFound");
     await tx.update(portalTokens).set({ revokedAt: new Date() }).where(and(eq(portalTokens.customerId, customerId), isNull(portalTokens.revokedAt)));
     const token = randomBytes(16).toString("base64url");

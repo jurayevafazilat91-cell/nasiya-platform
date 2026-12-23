@@ -17,6 +17,9 @@ export type CustomerInput = {
   consent: { telegram: boolean; sms: boolean };
 };
 
+// A profile in use: neither merged into another one nor deleted by the seller.
+export const liveCustomer = and(isNull(customers.mergedIntoId), isNull(customers.removedAt));
+
 export async function listCustomers(actor: Membership, filter: { q?: string } = {}) {
   return inTenant(actor, (tx) => {
     const q = filter.q?.trim();
@@ -31,7 +34,7 @@ export async function listCustomers(actor: Membership, filter: { q?: string } = 
         openAgreements: sql<number>`(select count(*)::int from installment_agreements a where a.customer_id = ${outer(customers.id)} and a.status in ('pending', 'active', 'disputed'))`,
       })
       .from(customers)
-      .where(and(isNull(customers.mergedIntoId), match))
+      .where(and(liveCustomer, match))
       .orderBy(desc(customers.createdAt))
       .limit(200);
   });
@@ -66,7 +69,7 @@ async function findDuplicates(tx: Tx, phones: string[], exceptId?: string) {
   const rows = await tx
     .select({ id: customers.id, fullName: customers.fullName, phone: customers.phone })
     .from(customers)
-    .where(and(isNull(customers.mergedIntoId), or(inArray(customers.phone, phones), inArray(customers.phone2, phones))));
+    .where(and(liveCustomer, or(inArray(customers.phone, phones), inArray(customers.phone2, phones))));
   return rows.filter((r) => r.id !== exceptId);
 }
 
@@ -87,7 +90,7 @@ export async function updateCustomer(actor: Membership, id: string, input: Custo
   requireId(id);
   return inTenant(actor, async (tx) => {
     const [before] = await tx.select().from(customers).where(eq(customers.id, id)).for("update");
-    if (!before || before.mergedIntoId) throw new ServiceError("notFound");
+    if (!before || before.mergedIntoId || before.removedAt) throw new ServiceError("notFound");
     await tx.update(customers).set(input).where(eq(customers.id, id));
     const changed = (Object.keys(input) as (keyof CustomerInput)[]).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(input[k]));
     await audit(tx, actor, { action: "customer.update", objectType: "customer", objectId: id, diff: { changed } });
@@ -100,7 +103,7 @@ export async function duplicateGroups(actor: Membership) {
     const rows = await tx
       .select({ id: customers.id, fullName: customers.fullName, phone: customers.phone, createdAt: customers.createdAt })
       .from(customers)
-      .where(and(isNull(customers.mergedIntoId), sql`${customers.phone} in (select phone from customers where merged_into_id is null group by phone having count(*) > 1)`))
+      .where(and(liveCustomer, sql`${customers.phone} in (select phone from customers where merged_into_id is null and removed_at is null group by phone having count(*) > 1)`))
       .orderBy(asc(customers.phone), asc(customers.createdAt));
     const groups = new Map<string, typeof rows>();
     for (const r of rows) groups.set(r.phone, [...(groups.get(r.phone) ?? []), r]);
@@ -116,7 +119,7 @@ export async function mergeCustomers(actor: Membership, fromId: string, intoId: 
   return inTenant(actor, async (tx) => {
     // Lock both profiles in a fixed order so two opposite merges cannot deadlock.
     const both = await tx.select().from(customers).where(inArray(customers.id, [fromId, intoId].sort())).orderBy(asc(customers.id)).for("update");
-    if (both.length !== 2 || both.some((c) => c.mergedIntoId)) throw new ServiceError("notFound");
+    if (both.length !== 2 || both.some((c) => c.mergedIntoId || c.removedAt)) throw new ServiceError("notFound");
     // A portal link of the merged profile must not open the surviving one's agreements.
     await tx.update(portalTokens).set({ revokedAt: new Date() }).where(and(eq(portalTokens.customerId, fromId), isNull(portalTokens.revokedAt)));
     const moved: Record<string, number> = {};
@@ -127,5 +130,31 @@ export async function mergeCustomers(actor: Membership, fromId: string, intoId: 
     await tx.update(customers).set({ mergedIntoId: intoId }).where(eq(customers.id, fromId));
     await audit(tx, actor, { action: "customer.merge", objectType: "customer", objectId: intoId, diff: { from: fromId, into: intoId, moved } });
     return moved;
+  });
+}
+
+// The seller deletes a customer. Without sales the profile is erased; otherwise it is only hidden,
+// because receipts, contracts and reports keep pointing at it. Refused while money is open.
+export async function deleteCustomer(actor: Membership, id: string) {
+  requireId(id);
+  return inTenant(actor, async (tx) => {
+    // The lock makes a sale to this customer wait (sales.ts locks the profile it sells to).
+    const [c] = await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, id), liveCustomer)).for("update");
+    if (!c) throw new ServiceError("notFound");
+    if ((await customerAgreements(tx, id)).some((a) => a.view !== "completed")) throw new ServiceError("customerHasDebt");
+    if ((await creditBalance(tx, id)) !== 0n) throw new ServiceError("customerHasCredit");
+    // Agreements, payments, credit and refunds all start with a sale.
+    const [sale] = await tx.select({ id: sales.id }).from(sales).where(eq(sales.customerId, id)).limit(1);
+    const [merged] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.mergedIntoId, id)).limit(1);
+    const erased = !sale && !merged;
+    if (erased) {
+      await tx.delete(portalTokens).where(eq(portalTokens.customerId, id));
+      await tx.delete(customers).where(eq(customers.id, id));
+    } else {
+      await tx.update(portalTokens).set({ revokedAt: new Date() }).where(and(eq(portalTokens.customerId, id), isNull(portalTokens.revokedAt)));
+      await tx.update(customers).set({ removedAt: new Date() }).where(eq(customers.id, id));
+    }
+    await audit(tx, actor, { action: "customer.delete", objectType: "customer", objectId: id, diff: { erased } });
+    return { erased };
   });
 }
