@@ -39,7 +39,7 @@ Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DEC
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm run lint` / `typecheck` | ESLint, `tsc --noEmit` |
+| `npm run lint` / `typecheck` | ESLint, `next typegen && tsc --noEmit` |
 | `npm test` | Unit and integration tests; resets the `nasiya_test` schema first |
 | `npm run db:generate` | Generate a migration from `db/schema` (review it before applying) |
 | `npm run db:migrate` | Apply migrations as the owner role (`-- --test` for the test database) |
