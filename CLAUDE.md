@@ -3,6 +3,12 @@
 - **Blast Radius:** Before editing any symbol, run `graphify callers` or `affected`.
 - **Sync:** Run `graphify update .` after structural edits.
 
+## Cloud threads (Claude Project)
+- First command of a thread: `bash scripts/cloud-setup.sh`. It installs dependencies, starts PostgreSQL, writes `.env.local`, applies migrations and builds the graphify graph.
+- Prefix Node and graphify commands with `PATH=/opt/node24/bin:$HOME/.local/bin:$PATH`. After a pause run the script again: it starts PostgreSQL and skips what is done.
+- Before calling work done: `npm run lint && npm run typecheck && npm test && npm run build`.
+- PostgreSQL is 16 in the cloud; CI and Render run 18.
+
 <!-- Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md, so import it. -->
 @AGENTS.md
 
