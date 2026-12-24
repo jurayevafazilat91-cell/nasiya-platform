@@ -57,3 +57,14 @@ jobs:
       # Fails on high or critical. The known moderate esbuild advisory (via drizzle-kit, never run in
       # production) is tracked in docs/RISKS_AND_OPEN_QUESTIONS.md (R13).
       - run: npm audit --omit=dev --audit-level=high
+
+  # Claude cloud threads start with this script (docs/CLAUDE_PROJECT.md): Ubuntu 24.04, root, PostgreSQL 16.
+  cloud-setup:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo env PATH="$PATH" CLAUDE_CODE_REMOTE=true bash scripts/cloud-setup.sh
+      - run: sudo env PATH="$PATH" npm test

@@ -22,6 +22,8 @@ npm run dev                # http://localhost:3000
 
 In development, emails (password reset links) are written to `.local/mail/` and customer reminders to `.local/outbox/` instead of being sent.
 
+In a Claude Project (cloud) the setup is `bash scripts/cloud-setup.sh`; see [docs/CLAUDE_PROJECT.md](docs/CLAUDE_PROJECT.md).
+
 ### Daily job
 
 Customer payment reminders are produced by one endpoint, called once a day (e.g. 09:00 Tashkent) by any scheduler:
