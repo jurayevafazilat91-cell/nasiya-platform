@@ -18,7 +18,7 @@ async function auditAuthEvent(action: string, userId: string | null) {
   await db.insert(auditLogs).values({ tenantId: null, actorUserId: userId, action, objectType: "user", objectId: userId });
 }
 
-// shortcut: off until the live site has its mailbox (D-032); on before any real data (gate G1).
+// On for the live site (wrangler.jsonc, D-032); off where there is no mailbox.
 const verifyEmail = env.NODE_ENV === "production" && env.AUTH_EMAIL_VERIFICATION === "on";
 
 // Identity and sessions only (DECISIONS D-004). Tenants and memberships are our own tables.

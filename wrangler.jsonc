@@ -11,11 +11,11 @@
   "triggers": { "crons": ["0 4 * * *"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "AppServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppServer"] }],
-  // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`.
+  // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`, SMTP_URL from `npm run email:setup`.
   "vars": {
     "BETTER_AUTH_URL": "https://nasiya-platform.nasiya-uz.workers.dev",
-    // No email provider yet: synthetic data only (gate G1).
-    "AUTH_EMAIL_VERIFICATION": "off"
+    // Needs SMTP_URL: without it nobody could confirm an address and sign up.
+    "AUTH_EMAIL_VERIFICATION": "on"
   },
   "observability": { "enabled": true }
 }
