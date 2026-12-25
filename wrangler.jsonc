@@ -11,7 +11,8 @@
   "triggers": { "crons": ["0 4 * * *"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "AppServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppServer"] }],
-  // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`, SMTP_URL from `npm run email:setup`.
+  // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`, SMTP_URL from `npm run email:setup`,
+  // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from `npm run google:setup`.
   "vars": {
     "BETTER_AUTH_URL": "https://nasiya-platform.nasiya-uz.workers.dev",
     // Needs SMTP_URL: without it nobody could confirm an address and sign up.

@@ -18,6 +18,7 @@ export function ChangePasswordForm() {
       newPassword: parsed.data.password,
       revokeOtherSessions: true,
     });
+    if (error?.code === "CREDENTIAL_ACCOUNT_NOT_FOUND") return { error: "noPassword" }; // came with Google
     if (error) return { error: error.status === 429 ? "tooManyRequests" : "wrongPassword" };
     return { notice: "changePassword.done" };
   }

@@ -12,6 +12,9 @@ const schema = z.object({
   AUTH_EMAIL_VERIFICATION: z.enum(["on", "off"]).default("on"),
   // The mailbox that sends sign-up and password letters, smtps://user:password@host (`npm run email:setup`).
   SMTP_URL: z.url({ protocol: /^smtps$/ }).optional(),
+  // Sign-in with Google (`npm run google:setup`); without both the button says it is not connected.
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   // Bearer token of the daily job (/api/jobs/daily); without it the endpoint is off.
   CRON_SECRET: z.string().min(32).optional(),
 });
