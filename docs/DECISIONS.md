@@ -253,5 +253,5 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **Why Gmail.** Without a domain of our own it is the only free way whose letters are signed by the domain they come from (gmail.com) and leave from Google's servers. Resend and Cloudflare do not write to strangers without a domain; Brevo replaces the sender with an address at brevosend.com and adds its logo; free domains have a bad name with spam filters.
 - **How.** `server/adapters/smtp.ts` speaks SMTP over `node:tls` to port 465, about 40 lines, no new dependency. Checked on 2026-12-25 from Cloudflare's network: Gmail answers in 135 ms.
 - **A separate account**, used for nothing else: its address is visible in every letter, and an app password opens the whole mailbox. Google advises against app passwords in general; the alternative, OAuth, needs a Google Cloud project and stops on a password change just the same.
-- **Limits.** About 500 letters a day. Sign-up, password reset and a repeated link are limited to 5 an hour per client.
+- **Limits.** About 500 letters a day. Sign-up, password reset and a repeated link are limited to 10 an hour per client.
 - **Way up.** A domain (a .uz one costs 35 000 soʻm a year) and Resend: another `SMTP_URL` and a sender address of its own.
