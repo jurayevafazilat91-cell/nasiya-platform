@@ -9,7 +9,7 @@ Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated
 | G1 — Legal sign-off on personal data (Art. 27¹ LRU-547 as amended 2026, database registration, cross-border transfer) | Any real customer data | Written opinion from qualified Uzbek counsel; update [COMPLIANCE_RESEARCH.md](COMPLIANCE_RESEARCH.md) |
 | G2 — Legal reading of PQ-294 for retailer-managed installments | Marketing claims of compliance; enabling caps as hard blocks | Counsel opinion on clauses 3(ж), 3(к), 4, 6(б) |
 | G3 — Hosting plans allow commercial use | Pilot with real stores | Re-read Vercel/Neon/Cloudflare terms; choose paid plans if needed |
-| G4 — Backup and restore drill passed | Pilot | Restore a nightly dump into a clean database and compare row counts/checksums |
+| G4 — Backup and restore drill passed | Pilot | Passed on synthetic data 2026-12-25 (DEPLOYMENT_AND_OPERATIONS, "Restore drill log"); repeat before the first real store |
 
 ## Risk register
 
@@ -21,7 +21,7 @@ Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated
 | R4 | Telegram notifications transfer personal data abroad | Medium | Medium | Opt-in only; minimal message content; counsel review before enabling |
 | R5 | Drizzle ORM is pre-1.0 | Medium | Medium | Pin versions; review SQL migrations; integration tests |
 | R6 | RLS tenant context leaks across pooled connections | Low | High | `set_config(..., true)` inside each transaction; automated test against the real pooler |
-| R7 | Free tiers mistaken for production reliability (Neon Free keeps 6 h history, 1 snapshot) | High | High | Nightly encrypted dump to object storage; paid plan for pilot; G4 |
+| R7 | Free tiers mistaken for production reliability (Neon Free keeps 6 h history, 1 snapshot) | High | High | Nightly encrypted dump to R2 (D-031), up to a day of work can be lost; paid Neon plan for the pilot; G4 |
 | R8 | Our receipts mistaken for fiscal receipts | Medium | Medium | Label "not a fiscal receipt"; check online cash-register rules |
 | R9 | Concurrent sales oversell the same unit | Medium | High | Row locks / conditional updates; concurrency tests |
 | R10 | Cross-tenant data exposure through an unscoped query | Low | Critical | Composite FKs, RLS, server-derived tenant context, isolation tests per module |

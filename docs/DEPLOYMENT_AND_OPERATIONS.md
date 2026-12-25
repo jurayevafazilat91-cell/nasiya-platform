@@ -1,6 +1,6 @@
 # Deployment and Operations
 
-Status: 2026-12-25. The live site, a **synthetic-data demo**, runs on Cloudflare Workers + Neon (D-030). The pilot parts below (backups, monitoring) are still a plan.
+Status: 2026-12-25. The live site, a **synthetic-data demo**, runs on Cloudflare Workers + Neon (D-030). Backups run every night (D-031); monitoring below is still a plan.
 
 ## Live site (D-030)
 
@@ -50,9 +50,19 @@ Upgrade triggers: DB > 70% of plan storage; compute-hour spend > budget; need fo
 
 ## Backups and restore
 
-- Nightly `pg_dump --format=custom` by a scheduled GitHub Actions workflow → encrypted → private R2 bucket; keep 30 daily + 12 monthly.
-- Provider history/PITR is a second layer, not the backup.
-- Monthly restore drill into a clean database: run migrations check, compare row counts and ledger totals; record result here.
+- **Every night** at 22:17 UTC (03:17 in Tashkent) `.github/workflows/backup.yml` dumps the live database as `nasiya_backup` (may only read, bypasses RLS: with any other role the dump fails), encrypts it with `backup/public-cert.pem` and sends it to the Worker `nasiya-backup` (`backup/worker.ts`), which can only add to the private EU bucket `nasiya-backup`. By hand: `gh workflow run backup.yml`.
+- **Kept:** `daily/` 35 days, `monthly/` (the first of each month) 400 days, by the bucket's lifecycle rules.
+- **The key** that opens a backup is `.local/backup/backup-key.pem` on the owner's computer and a copy the owner keeps elsewhere. It is nowhere else: without it every backup is useless.
+- GitHub e-mails when a run fails. It also turns schedules off after 60 days without a commit: `gh workflow enable backup.yml`.
+- Neon's own 6 hours of history are for a mistake noticed at once, not a backup.
+
+**Drill**, monthly and before the first real store: `gh run view --log` of the last backup shows its key; `npm run backup:restore -- daily/<key>` restores it into the local cluster, compares every table with the live database by content, and drops the copy. Write the result below.
+
+**Real loss:**
+
+1. In Neon's SQL editor, as `neondb_owner`: `CREATE DATABASE nasiya_2`, then in that database `GRANT ALL ON SCHEMA public TO nasiya_owner` and `GRANT CREATE ON DATABASE nasiya_2 TO nasiya_owner`.
+2. `RESTORE_TO=<address in .local/neon-owner.url with /nasiya_2> npm run backup:restore -- daily/<key>`. It restores everything or nothing, and refuses a database that is not empty.
+3. Give the same address to `npm run cloudflare:secrets`: the site moves to the restored database, everybody signs in again. Then change `NEON_OWNER_URL` and `BACKUP_DATABASE_URL` in the GitHub environment `live`, and `.local/neon-owner.url`.
 
 ## Release process
 
@@ -71,4 +81,5 @@ Upgrade triggers: DB > 70% of plan storage; compute-hour spend > budget; need fo
 
 | Date | Backup | Result | Notes |
 |---|---|---|---|
-| — | — | Not run | |
+| 2026-12-25 | Live, still empty (`daily/2026-12-25T120504.cms`) | 49 of 49 tables equal | Local drill |
+| 2026-12-25 | Neon branch `trial` with test stores, 281 rows | 49 of 49 tables equal | Local drill, and steps 1–2 of "Real loss" into a new Neon database; step 3 was not tried |

@@ -240,3 +240,10 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **Trial on the live platform, 2026-12-25:** sign-up, store, product, customer, sale 6 × 500 000, payment 700 000 = 500 000 + 200 000; then 200 requests by 5 and 200 by 20 at a time, none failed, median 0.3 s and 0.5 s, 95 % within 0.5 s and 0.8 s, measured from Uzbekistan.
 - **What had to be fixed.** `pg` sends a query as five packets, and its Cloudflare socket cannot join them, which cost about 50 ms per query (`server/join-packets.ts`, node-postgres #3850). An object never moves from the city it was first opened in, so the name `a1` in `worker/index.ts` is one that landed in Frankfurt, next to the database.
 - **Rejected:** PBKDF2 to fit into 10 ms (weaker, and pages do not fit anyway); staying on Render with a Neon database (kept as the way back).
+
+## D-031 — Nightly encrypted backup in R2 (2026-12-25, requested by the owner)
+
+- **Encrypted for one key.** GitHub has only the public certificate; the private key is with the owner. A leak of GitHub or Cloudflare shows nobody's data. The price: a lost key loses the backups.
+- **A small Worker in front of the bucket** instead of an R2 token in GitHub: it can only add, so a stolen secret cannot read or delete backups, and the owner had no token to make. Limit: 100 MB per dump (0.2 MB today).
+- **A role of its own**, `nasiya_backup`: `pg_read_all_data` and BYPASSRLS, read-only. The schema owner cannot make a full dump, because RLS is forced on it too.
+- **Found by the drill:** a dump of Neon does not restore on other PostgreSQL as it is (column option `pg_attver`, default privileges of `cloud_admin`). `scripts/restore-backup.ts` takes these lines out.

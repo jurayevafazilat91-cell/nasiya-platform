@@ -21,6 +21,7 @@
     "i18n": "node scripts/i18n.mjs",
     "shots": "tsx --conditions=react-server scripts/shots.mts",
     "release": "tsx scripts/release.ts",
+    "backup:restore": "tsx scripts/restore-backup.ts",
     "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts"
   },
   "dependencies": {
