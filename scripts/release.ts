@@ -1,6 +1,6 @@
 // npm run release: puts the merged code on the live site (docs/DEPLOYMENT_AND_OPERATIONS.md, "Release").
-// Builds, applies the migrations, deploys. Needs `npx wrangler login` and the schema owner's address of the
-// live database, in NEON_OWNER_URL or .local/neon-owner.url. `-- --build` only builds and checks the package.
+// CI runs it after every merge. Builds, applies the migrations, deploys. By hand it needs `npx wrangler login`
+// and the schema owner's address of the live database, in NEON_OWNER_URL or .local/neon-owner.url. `-- --build` only builds and checks the package.
 import { execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +13,8 @@ const git = (args: string) => execSync(`git ${args}`, { encoding: "utf8" }).trim
 
 function build() {
   const links = process.platform === "win32" ? { NODE_OPTIONS: "--import ./scripts/windows-links.mjs" } : {};
-  const placeholders = { DATABASE_URL: "postgres://build@localhost/none", BETTER_AUTH_SECRET: "only-for-the-build-0000000000000000", BETTER_AUTH_URL: "http://localhost:3000" };
+  // The build runs the code of every package, so it does not get the keys of the live site.
+  const placeholders = { CLOUDFLARE_API_TOKEN: undefined, NEON_OWNER_URL: undefined, DATABASE_URL: "postgres://build@localhost/none", BETTER_AUTH_SECRET: "only-for-the-build-0000000000000000", BETTER_AUTH_URL: "http://localhost:3000" };
   try {
     execSync(`npx opennextjs-cloudflare build > ${LOG} 2>&1`, { env: { ...process.env, ...placeholders, ...links } });
   } catch {

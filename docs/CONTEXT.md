@@ -44,7 +44,7 @@ A write goes: server action → `requireMember(slug)` → zod → service inside
 | `npm run check` | lint, typecheck, tests, build; prints failures only. `-- --quick` leaves out the build |
 | `npm run i18n -- get <text>` / `set <key> "<uz>" "<ru>"` | read or write interface text in both languages |
 | `npm run shots -- home app app/pos` | one picture per page: desktop and phone, uz and ru, with a synthetic store |
-| `npm run release` | build, migrate and deploy what is merged, on the owner's computer ("Release" in DEPLOYMENT_AND_OPERATIONS) |
+| `npm run release` | build, migrate and deploy what is merged; CI does it after every merge ("Release" in DEPLOYMENT_AND_OPERATIONS) |
 | `npm run db:local -- start` | local PostgreSQL (port 5433); in the cloud `scripts/cloud-setup.sh` does this |
 
 ## What to read, and only when needed
