@@ -171,13 +171,18 @@
     "checkEmail": "Emailingizga havola yubordik. Uni bossangiz, tizimga kirasiz. Xat koʻrinmasa, Spam papkasini ham qarang."
   },
   "signIn": {
-    "title": "Tizimga kirish",
+    "title": "Xush kelibsiz",
     "email": "Email",
     "password": "Parol",
     "submit": "Kirish",
     "forgot": "Parolni unutdingizmi?",
-    "noAccount": "Hisobingiz yoʻqmi?",
-    "resetDone": "Parol yangilandi. Yangi parol bilan kiring."
+    "noAccount": "Hali doʻkon ochmadingizmi?",
+    "resetDone": "Parol yangilandi. Yangi parol bilan kiring.",
+    "lead": "Nasiya boshqaruv paneliga kiring",
+    "remember": "Eslab qolish",
+    "or": "yoki",
+    "showPassword": "Parolni koʻrsatish",
+    "socialSoon": "{provider} orqali kirish hali ulanmagan. Email va parol yozing."
   },
   "reset": {
     "requestTitle": "Parolni tiklash",

@@ -255,3 +255,11 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **A separate account**, used for nothing else: its address is visible in every letter, and an app password opens the whole mailbox. Google advises against app passwords in general; the alternative, OAuth, needs a Google Cloud project and stops on a password change just the same.
 - **Limits.** About 500 letters a day. Sign-up, password reset and a repeated link are limited to 10 an hour per client.
 - **Way up.** A domain (a .uz one costs 35 000 soʻm a year) and Resend: another `SMTP_URL` and a sender address of its own.
+
+## D-033 — Sign-in pages on moving silk (2026-12-25, requested by the owner with two pictures)
+
+- **What.** `/sign-in`, `/sign-up` and `/reset-password` are one pane of dark glass over the owner's picture of silk. The top bar gave way to the logo and the language switch, as in the picture. "Remember me" is ticked at first, because that is how sign-in worked before: 7 days, or until the browser closes when unticked.
+- **How it moves.** `components/silk-scene.ts` treats the picture as a height field on a grid of about 5 000 points: travelling waves, ripples from the pointer, and a gust on arrival and between sign-in and sign-up. A moving eye and a moving light make it look solid.
+- **No three.js here.** The owner's browsers often have WebGL switched off (D-028). The arithmetic is therefore ordinary code, and only the last step has two versions: a small WebGL 2 shader, or the processor at a lower resolution and every second frame, which lowers its resolution further if it is too slow. No new dependency.
+- **At rest.** The still picture (43 KB) comes with the page; reduced motion, no JavaScript or a failed download leave it there, lit.
+- **Google and Apple** are in the picture but not connected: the buttons say so. Google needs a client of its own from Google Cloud, Apple a paid developer account.
