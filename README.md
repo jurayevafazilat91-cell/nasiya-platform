@@ -1,6 +1,6 @@
 # Nasiya Platform
 
-Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements and payments, with each store's data isolated. Working name; see [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
+Multi-tenant SaaS for electronics retailers in Uzbekistan that sell on store-managed installments (nasiya): sales, installment agreements and payments, with each store's data isolated. Working name. Start with [docs/CONTEXT.md](docs/CONTEXT.md).
 
 **Status:** one seller per store who can do everything (D-029): start page with today's work, point of sale (cash and installment sales), agreements with PQ-294 checks and a printable contract, payments with allocation, credit, reversal and reconciliation, customers, catalogue, reports with CSV export, settings, customer reminders and the customer's own link. Synthetic data only (gate G1).
 
@@ -39,7 +39,9 @@ Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DEC
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
+| `npm run check` | Lint, typecheck, tests and build with a short result (`-- --quick`: no build) |
 | `npm run lint` / `typecheck` | ESLint, `next typegen && tsc --noEmit` |
+| `npm run i18n` / `shots` | Interface text in both languages / pictures of pages (see `scripts/`) |
 | `npm test` | Unit and integration tests; resets the `nasiya_test` schema first |
 | `npm run db:generate` | Generate a migration from `db/schema` (review it before applying) |
 | `npm run db:migrate` | Apply migrations as the owner role (`-- --test` for the test database) |

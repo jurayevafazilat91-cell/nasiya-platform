@@ -1,4 +1,4 @@
-// Small pure helpers for the store overview (docs/superpowers/specs/2026-12-21-integrate-redesign-design.md).
+// Small pure helpers for the store overview (docs/archive/superpowers/specs/2026-12-21-integrate-redesign-design.md).
 
 // Session cookie of the dashboard's entrance. Kept here because a server component that imports a
 // constant from a "use client" file gets a reference, not the value.

@@ -1,0 +1,63 @@
+# Context: the project as it is today
+
+Read this first. It replaces the outdated parts of every other document. Update it in the same pull request that makes a line here untrue; keep it under 100 lines.
+
+## What it is
+
+Nasiya Platform: installment ("nasiya") sales and debt tracking for electronics stores in Uzbekistan. **One store has one seller, who can do everything in it.** There are no roles, staff accounts, branches, stock keeping, cash shifts, storefront, plans or platform administration (D-027, D-029); code and documents that mention them are history.
+
+- **Goal:** a pilot with 1–3 real stores. No store is found yet, so there is no deadline.
+- **Now:** a demo with synthetic data on Render's free plan: https://nasiya-platform-sjk8.onrender.com. Its database stops on 2027-01-20.
+- **Next:** move to Cloudflare + Neon, both free, after a small trial proves it.
+- **Before real data:** gate G1 (counsel on personal data), nightly backup with a restore drill, an email provider, a rollback that was tried once. See [RISKS_AND_OPEN_QUESTIONS](RISKS_AND_OPEN_QUESTIONS.md).
+
+## Where things are
+
+| Looking for | Place |
+|---|---|
+| Pages and their server actions | `app/app/[slug]/<module>/` (`page.tsx`, `actions.ts`) |
+| Customer's own page | `app/p/[slug]/[token]/` |
+| Business logic, the only code that writes | `server/services/` |
+| Who may open a store | `requireMember` in `server/auth/session.ts` |
+| Tenant transaction (RLS) | `withContext` in `server/db.ts`, `inTenant` in `server/services/context.ts` |
+| Money, dates, instalment math | `lib/money.ts`, `lib/dates.ts`, `lib/installments.ts` |
+| Form parsing and input schemas | `lib/validation.ts` |
+| Tables and migrations | `db/schema/`, `db/migrations/` |
+| Interface text | `messages/uz.json`, `messages/ru.json`: use `npm run i18n`, do not open them whole |
+
+A write goes: server action → `requireMember(slug)` → zod → service inside `inTenant` → audit row in the same transaction. An expected refusal is a `ServiceError` whose code is a key in the `errors` messages.
+
+## Rules that must hold
+
+- Money is `bigint` whole soʻm, computed on the server only. No floating point.
+- Business dates are `Asia/Tashkent` (`businessDate()`); monthly due dates clamp to the month's end.
+- Payments and the audit log are never edited or deleted: correct them with a reversal.
+- A payment covers the oldest instalment first; the excess is customer credit. No automatic late fees.
+- Sales, payments and refunds take an idempotency key.
+- A new table needs `tenant_id`, forced RLS, composite foreign keys and grants for `nasiya_app` in the same migration.
+- Terms of a confirmed agreement never change. Receipts say they are not fiscal.
+- Synthetic data only, everywhere. The repository is public: no real names, phone numbers, emails or secrets.
+
+## Commands
+
+| Command | Use |
+|---|---|
+| `npm run check` | lint, typecheck, tests, build; prints failures only. `-- --quick` leaves out the build |
+| `npm run i18n -- get <text>` / `set <key> "<uz>" "<ru>"` | read or write interface text in both languages |
+| `npm run shots -- home app app/pos` | one picture per page: desktop and phone, uz and ru, with a synthetic store |
+| `npm run db:local -- start` | local PostgreSQL (port 5433); in the cloud `scripts/cloud-setup.sh` does this |
+
+## What to read, and only when needed
+
+| Task | Document |
+|---|---|
+| Behaviour of a screen | the matching section of [USER_FLOWS](USER_FLOWS.md) |
+| Tables, instalment and allocation algorithms | [DATA_MODEL](DATA_MODEL.md) |
+| Why something is the way it is | one entry of [DECISIONS](DECISIONS.md) (`graphify section "D-029"`) |
+| Isolation, auth, audit | [SECURITY](SECURITY.md) |
+| Money invariants the tests cover | [TEST_PLAN](TEST_PLAN.md) |
+| Hosting and release | [DEPLOYMENT_AND_OPERATIONS](DEPLOYMENT_AND_OPERATIONS.md) |
+| Law (PQ-294, personal data) | [COMPLIANCE_RESEARCH](COMPLIANCE_RESEARCH.md) |
+
+[ARCHITECTURE](ARCHITECTURE.md) still names Vercel and R2 as hosting: that was the plan of 2026-12-21, not what runs.
+`docs/archive/` holds the original brief, requirements and finished plans. Do not read it unless asked; requirement IDs in code comments (`PRD D-5`) point there.

@@ -3,7 +3,7 @@
 Each entry: date, decision, alternatives considered, reason, status.
 Status values: `Approved` (owner approved), `Default` (from the master prompt, Section 1), `Pending` (needs owner or legal input).
 
-Source of truth for product scope: [`nasiya-platform-master-prompt.md`](../nasiya-platform-master-prompt.md).
+Source of truth for product scope: [`archive/master-prompt.md`](archive/master-prompt.md) (the original brief; later decisions replace it).
 
 ---
 
@@ -220,7 +220,7 @@ Replaces the role model of D-019, the stock parts of D-026 and `report.full` of 
 
 ## D-029 — One seller per store, one start page (2026-12-23, requested and approved by the owner: "Filyallar va hamma rollarni olib tashla faqat sotuvchi paneli qolsin va hamma imkoniyatlarni sotuvchiga ber!")
 
-Design: [spec](superpowers/specs/2026-12-23-one-seller-dashboard-design.md), [plan](superpowers/plans/2026-12-23-one-seller-dashboard.md). Replaces D-018 (staff accounts), D-019 (authorization), D-022 (tills) and D-024 (platform administration), the storefront and staff notifications of D-025, `report.full` of D-021, and the permission set and branch scope that D-027 had kept. Those entries stay as history.
+Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.md), [plan](archive/superpowers/plans/2026-12-23-one-seller-dashboard.md). Replaces D-018 (staff accounts), D-019 (authorization), D-022 (tills) and D-024 (platform administration), the storefront and staff notifications of D-025, `report.full` of D-021, and the permission set and branch scope that D-027 had kept. Those entries stay as history.
 
 - **One rule for access.** An active member of the store in the URL may do everything in it (`requireMember`); there are no permissions, roles or branch scopes in the code. A unique index allows one active member per store. Isolation between stores is unchanged: forced RLS, composite keys, the restricted app role.
 - **Consequence:** whoever knows the store's password can also reverse payments, refund, change settings and export. The audit log still records every action with its hash chain; only its page is gone.

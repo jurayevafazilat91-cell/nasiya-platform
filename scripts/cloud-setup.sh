@@ -30,7 +30,7 @@ fi
 npm run db:migrate
 
 # The code graph CLAUDE.md asks for. Work can go on without it, so a failure here does not stop the setup.
-if command -v graphify >/dev/null || uv tool install -q graphifyy; then
+if command -v graphify >/dev/null || uv tool install -q "graphifyy[sql]"; then
   graphify update . | tail -1 || true
 else
   echo "graphify could not be installed: use rg instead."
