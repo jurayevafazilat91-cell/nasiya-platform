@@ -22,6 +22,15 @@ async function auditAuthEvent(action: string, userId: string | null) {
 // On for the live site (wrangler.jsonc, D-032); off where there is no mailbox.
 const verifyEmail = env.NODE_ENV === "production" && env.AUTH_EMAIL_VERIFICATION === "on";
 
+// We only learn who the person is and never call Google again, so its tokens are not kept.
+const withoutTokens = async <T extends object>(data: T) => ({ data: { ...data, accessToken: null, refreshToken: null, idToken: null } });
+
+const google =
+  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, prompt: "select_account" as const }
+    : undefined;
+export const googleReady = Boolean(google);
+
 // Identity and sessions only (DECISIONS D-004). Tenants and memberships are our own tables.
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -30,6 +39,10 @@ export const auth = betterAuth({
     provider: "pg",
     schema: { user, session, account, verification, rateLimit },
   }),
+  // An existing account is joined to Google only if its email was confirmed here (Better Auth's default):
+  // otherwise whoever signed up first with somebody else's address would share the account.
+  socialProviders: google ? { google } : {},
+  databaseHooks: { account: { create: { before: withoutTokens }, update: { before: withoutTokens } } },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
@@ -79,6 +92,7 @@ export const auth = betterAuth({
         const userId = ctx.context.newSession?.user.id ?? null;
         await auditAuthEvent(userId ? "auth.sign_in" : "auth.sign_in_failed", userId);
       }
+      if (ctx.path === "/callback/:id" && ctx.context.newSession) await auditAuthEvent("auth.sign_in", ctx.context.newSession.user.id);
       // Runs after failures too (returned is then an APIError).
       if (ctx.path === "/change-password" && !isAPIError(ctx.context.returned)) {
         const userId = ctx.context.session?.user.id;

@@ -298,7 +298,10 @@
     "deleteNotConfirmed": "Oʻchirishni tasdiqlash uchun belgini qoʻying.",
     "customerHasDebt": "Bu mijozda ochiq nasiya bor. Avval uni yoping yoki bekor qiling.",
     "customerHasCredit": "Mijoz balansida pul bor. Avval uni qaytaring.",
-    "keyReused": "Bu amal allaqachon saqlangan, lekin boshqa maʼlumot bilan. Sahifani yangilang va oxirgi amallarni tekshiring."
+    "keyReused": "Bu amal allaqachon saqlangan, lekin boshqa maʼlumot bilan. Sahifani yangilang va oxirgi amallarni tekshiring.",
+    "googleNotLinked": "Bu email bilan hisob bor, lekin email hali tasdiqlanmagan. Parol bilan kiring va xatdagi tugmani bosing, keyin Google ham ishlaydi.",
+    "googleFailed": "Google orqali kirib boʻlmadi. Qayta urining yoki email va parol bilan kiring.",
+    "noPassword": "Siz Google orqali kirasiz, parolingiz hali yoʻq. Parol qoʻyish uchun chiqing va kirish sahifasida «Parolni unutdingizmi?»ni bosing."
   },
   "common": {
     "loading": "Yuklanmoqda…",

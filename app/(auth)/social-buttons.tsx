@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
 
 const PROVIDERS = [
   {
@@ -25,23 +26,34 @@ const PROVIDERS = [
   },
 ];
 
-// shortcut: the buttons only say that they are not connected; it takes keys from Google Cloud and a
-// paid Apple developer account, then `socialProviders` in server/auth/auth.ts.
-export function SocialButtons() {
-  const t = useTranslations("signIn");
-  const [asked, setAsked] = useState<string>();
+// shortcut: Apple only says that it is not connected; it takes a paid Apple developer account, then
+// `socialProviders` in server/auth/auth.ts. Google does the same where it has no keys.
+export function SocialButtons({ google }: { google: boolean }) {
+  const t = useTranslations();
+  const [note, setNote] = useState<string>();
+  const [leaving, setLeaving] = useState(false);
+
+  async function choose(name: string) {
+    if (name !== "Google" || !google) return setNote(t("signIn.socialSoon", { provider: name }));
+    setLeaving(true);
+    const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/app", errorCallbackURL: "/sign-in" });
+    if (!error) return; // the browser is on its way to Google
+    setLeaving(false);
+    setNote(t(error.status === 429 ? "errors.tooManyRequests" : "errors.googleFailed"));
+  }
+
   return (
     <div>
-      <p className="text-center text-sm text-dim">{t("or")}</p>
+      <p className="text-center text-sm text-dim">{t("signIn.or")}</p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {PROVIDERS.map(({ name, logo }) => (
-          <button key={name} type="button" onClick={() => setAsked(name)} className="press flex h-11 items-center justify-center gap-2 rounded-full border border-white/7 bg-[#16141c] text-sm font-semibold hover:border-white/15 hover:bg-[#1d1a25]">
+          <button key={name} type="button" disabled={leaving} onClick={() => choose(name)} className="press flex h-11 items-center justify-center gap-2 rounded-full border border-white/7 bg-[#16141c] text-sm font-semibold hover:border-white/15 hover:bg-[#1d1a25] disabled:cursor-wait disabled:opacity-60">
             {logo}
             {name}
           </button>
         ))}
       </div>
-      <div role="status">{asked && <p className="appear mt-3 text-center text-xs text-soft">{t("socialSoon", { provider: asked })}</p>}</div>
+      <div role="status">{note && <p className="appear mt-3 text-center text-xs text-soft">{note}</p>}</div>
     </div>
   );
 }

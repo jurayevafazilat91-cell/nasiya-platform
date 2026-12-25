@@ -262,4 +262,11 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **How it moves.** `components/silk-scene.ts` treats the picture as a height field on a grid of about 5 000 points: travelling waves, ripples from the pointer, and a gust on arrival and between sign-in and sign-up. A moving eye and a moving light make it look solid.
 - **No three.js here.** The owner's browsers often have WebGL switched off (D-028). The arithmetic is therefore ordinary code, and only the last step has two versions: a small WebGL 2 shader, or the processor at a lower resolution and every second frame, which lowers its resolution further if it is too slow. No new dependency.
 - **At rest.** The still picture (43 KB) comes with the page; reduced motion, no JavaScript or a failed download leave it there, lit.
-- **Google and Apple** are in the picture but not connected: the buttons say so. Google needs a client of its own from Google Cloud, Apple a paid developer account.
+- **Apple** is in the picture but not connected: the button says so. It needs a paid developer account. Google: D-034.
+
+## D-034 — Sign-in with Google (2026-12-25, approved by the owner: "Ha, ulaymiz")
+
+- **How.** Better Auth's Google provider, basic scopes only (email, name, photo). A new person lands on the form that opens a store. Google's tokens are not stored: we never call Google again.
+- **Joining accounts.** The same email as an existing account signs in to it only if that email was confirmed here. Otherwise somebody could sign up first with another person's address and share the account after that person comes with Google. The refusal says to sign in with the password.
+- **Without a password.** Such an account has none; "Forgot password" sets one.
+- **Keys** come from the owner's Google Cloud project through `npm run google:setup`; the code works without them and the button then says so.
