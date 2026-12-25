@@ -2,14 +2,17 @@ import { randomUUID } from "node:crypto";
 import type { Duplex } from "node:stream";
 import { connect } from "node:tls";
 
-export type Email = { to: string; subject: string; text: string };
+export type Email = { to: string; subject: string; text: string; html?: string };
 
 const base64 = (s: string) => Buffer.from(s).toString("base64");
+const part = (type: string, content: string) => [`Content-Type: text/${type}; charset=utf-8`, "Content-Transfer-Encoding: base64", "", ...(base64(content).match(/.{1,76}/g) ?? [])];
 
 // Subject and body travel as base64: any alphabet, no line too long, no line that starts with a dot.
-export function mimeMessage(from: string, { to, subject, text }: Email) {
+export function mimeMessage(from: string, { to, subject, text, html }: Email) {
   // An encoded word may have 75 characters: 11 letters of up to 4 bytes fit.
-  const words = (subject.match(/.{1,11}/gsu) ?? []).map((part) => `=?UTF-8?B?${base64(part)}?=`);
+  const words = (subject.match(/.{1,11}/gsu) ?? []).map((piece) => `=?UTF-8?B?${base64(piece)}?=`);
+  // Not a base64 letter, so it cannot appear inside a part.
+  const line = `--_${randomUUID()}`;
   return [
     `From: Nasiya Platform <${from}>`,
     `To: <${to}>`,
@@ -18,10 +21,7 @@ export function mimeMessage(from: string, { to, subject, text }: Email) {
     `Message-ID: <${randomUUID()}@${from.split("@")[1]}>`,
     "Auto-Submitted: auto-generated",
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    ...(base64(text).match(/.{1,76}/g) ?? []),
+    ...(html ? [`Content-Type: multipart/alternative;\r\n boundary="${line.slice(2)}"`, "", line, ...part("plain", text), line, ...part("html", html), `${line}--`] : part("plain", text)),
   ].join("\r\n");
 }
 
