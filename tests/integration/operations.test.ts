@@ -279,6 +279,11 @@ describe("reminders, customers, reports", () => {
     expect(queued.every((q) => q.template_key === "late1" && q.status === "sent")).toBe(true);
   });
 
+  it("finds a customer by either phone number", async () => {
+    const c = (await createCustomer(owner, { fullName: "Two Phones", phone: "998900000071", phone2: "998900000072", address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string };
+    for (const q of ["90 000 00 71", "+998 90 000 00 72"]) expect((await listCustomers(owner, { q })).map((x) => x.id), q).toEqual([c.id]);
+  });
+
   it("merges a duplicate customer with their agreements and credit", async () => {
     const dup = (await createCustomer(owner, { fullName: "Test Customer 2", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } }, true)) as { id: string };
     await mergeCustomers(owner, customerId, dup.id);

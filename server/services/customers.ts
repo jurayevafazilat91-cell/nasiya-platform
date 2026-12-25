@@ -24,7 +24,7 @@ export async function listCustomers(actor: Membership, filter: { q?: string } = 
   return inTenant(actor, (tx) => {
     const q = filter.q?.trim();
     const digits = q?.replace(/\D/g, "") ?? "";
-    const match = q ? or(ilike(customers.fullName, contains(q)), digits.length >= 4 ? sql`${customers.phone} like ${`%${digits}%`}` : undefined) : undefined;
+    const match = q ? or(ilike(customers.fullName, contains(q)), ...(digits.length >= 4 ? [ilike(customers.phone, `%${digits}%`), ilike(customers.phone2, `%${digits}%`)] : [])) : undefined;
     return tx
       .select({
         id: customers.id,
