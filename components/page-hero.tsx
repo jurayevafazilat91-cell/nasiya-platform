@@ -13,6 +13,7 @@ export async function PageHero({
   actions,
   children,
   lead,
+  leadBesideActions = false,
 }: {
   title: string;
   breadcrumb?: { href: string; label: string }[];
@@ -20,6 +21,8 @@ export async function PageHero({
   actions?: ReactNode;
   children?: ReactNode;
   lead?: string;
+  // On a phone, wrap the lead inside its own column instead of moving the actions below it.
+  leadBesideActions?: boolean;
 }) {
   const t = await getTranslations("common");
   return (
@@ -30,7 +33,7 @@ export async function PageHero({
       </Reveal>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 not-empty:mt-3">
         {(breadcrumb || lead) && (
-          <div className="min-w-0 max-w-3xl">
+          <div className={`min-w-0 max-w-3xl ${leadBesideActions ? "max-sm:flex-1" : ""}`}>
             {breadcrumb && (
               <nav aria-label={t("breadcrumb")}>
                 <ol className="flex flex-wrap items-center gap-1 text-sm text-dim">

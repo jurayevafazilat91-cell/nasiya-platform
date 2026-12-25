@@ -50,6 +50,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <PageHero
         title={t(`greeting.${greetingKey(now)}`, { name: member.user.name.trim().split(/\s+/)[0] })}
         lead={format.dateTime(now, { dateStyle: "full", timeZone: "Asia/Tashkent" })}
+        leadBesideActions
         actions={<HeroButton href={`${base}/pos`}>{t("newSale")}</HeroButton>}
       />
       <Stagger className="grid grid-cols-2 gap-3 xl:grid-cols-12">
