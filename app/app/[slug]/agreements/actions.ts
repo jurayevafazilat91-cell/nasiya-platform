@@ -7,6 +7,7 @@ import { attempt, failed } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { confirmAgreement, setDisputed } from "@/server/services/agreements";
 import { recordPayment } from "@/server/services/payments";
+import { remind } from "@/server/services/reminders";
 
 // Agreements and their payments (USER_FLOWS 6, 7).
 
@@ -35,4 +36,9 @@ export async function recordPaymentAction(slug: string, agreementId: string, _pr
   }
   revalidatePath(`/app/${slug}`, "layout");
   redirect(`/app/${slug}/payments/${id}`);
+}
+
+export async function remindAction(slug: string, agreementId: string): Promise<FormState> {
+  const actor = await requireMember(slug);
+  return attempt(slug, () => remind(actor, agreementId), { notice: "overview.reminded" });
 }

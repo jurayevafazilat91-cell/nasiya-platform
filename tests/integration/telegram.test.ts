@@ -6,7 +6,7 @@ import { confirmAgreement } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { createCustomer, getCustomer } from "@/server/services/customers";
 import { recordPayment } from "@/server/services/payments";
-import { runDailyJob } from "@/server/services/reminders";
+import { remind, runDailyJob } from "@/server/services/reminders";
 import { completeSale } from "@/server/services/sales";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
 import { botStatus, connectBot, disconnectBot, issueTelegramLink, unlinkTelegram } from "@/server/services/telegram";
@@ -161,6 +161,40 @@ describe("messages to the bot", () => {
     }
     expect((await getCustomer(a.owner, id)).telegramChatId).toBeNull();
     expect(await code(issueTelegramLink(b.owner, id))).toBe("notFound");
+  });
+});
+
+describe("a reminder sent by the seller", () => {
+  it("goes to the customer's chat once a day, and to nobody else's customer", async () => {
+    const store = await openStore();
+    const { id, agreementId } = await debtor(store, "Asked Customer");
+    expect(await code(remind(store.owner, agreementId))).toBe("telegramNotLinked");
+    secrets[store.token] = secretOf(store.token);
+    await start(store, ++chat, id);
+    expect(await code(remind(b.owner, agreementId))).toBe("notFound");
+
+    // Telegram is down: nothing is recorded, so the seller can press again.
+    refuse = (c) => (c.method === "sendMessage" ? { status: 502, description: "Bad Gateway" } : undefined);
+    expect(await code(remind(store.owner, agreementId))).toBe("telegramFailed");
+    refuse = () => undefined;
+    calls = [];
+    expect(await code(remind(store.owner, agreementId))).toBe("done");
+    expect(sent(store.token)).toHaveLength(1);
+    expect(sent(store.token)[0].chat_id).toBe(chat);
+    expect(plain(sent(store.token)[0].text)).toMatch(/^Eslatma: \d\d\.\d\d\.\d{4} kuni 300 000 soʻm toʻlov muddati\. Shartnoma №\d+\./);
+    expect(await code(remind(store.owner, agreementId))).toBe("alreadyReminded");
+    expect(sent(store.token)).toHaveLength(1);
+    expect(await outboxOf(store)).toEqual([{ status: "sent", attempts: 1 }]);
+  });
+
+  it("forgets a customer who blocked the bot", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    const { id, agreementId } = await debtor(store, "Blocked Us");
+    await start(store, ++chat, id);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 403, description: "Forbidden: bot was blocked by the user" } : undefined);
+    expect(await code(remind(store.owner, agreementId))).toBe("telegramNotLinked");
+    expect((await getCustomer(store.owner, id)).telegramChatId).toBeNull();
   });
 });
 

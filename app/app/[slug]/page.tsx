@@ -9,31 +9,26 @@ import { FirstVisit } from "@/components/first-visit";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Card, CardHeader } from "@/components/ui";
-import { dayChange, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
+import { calendarRows, dayChange, DUE_AHEAD, DUE_BACK, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
 import { addDays, addMonthsClamped, formatDate, formatDateTime } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { formatPhone } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
-import { LIST_LIMIT } from "@/server/services/context";
 import { listPayments } from "@/server/services/payments";
-import { DUE_AHEAD, dashboard, dueCalendar, dueList } from "@/server/services/reports";
+import { dashboard, dueCalendar } from "@/server/services/reports";
 import { listSales } from "@/server/services/sales";
-import { DueCalendar } from "./due-calendar";
-import { DueList } from "./due-list";
 import { DueViews } from "./due-views";
 
-const DUE_ROWS = 8;
 const RECENT = 5;
 
 // Today's work (PRD B-1): four figures, who has to pay, the week and the latest operations.
-export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ due?: string }> }) {
-  const [{ slug }, { due: dueParam }, jar] = await Promise.all([params, searchParams, cookies()]);
+export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
+  const [{ slug }, jar] = await Promise.all([params, cookies()]);
   const member = await requireMember(slug);
-  const [t, format, d, due, calendar] = await Promise.all([
+  const [t, format, d, calendar] = await Promise.all([
     getTranslations("overview"),
     getFormatter(),
     dashboard(member),
-    dueList(member, dueParam === "all" ? LIST_LIMIT : DUE_ROWS),
     dueCalendar(member),
   ]);
   const week = { from: d.week[0].day, to: d.today, limit: RECENT };
@@ -44,7 +39,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const report = (tab: string) => `${base}/reports?${new URLSearchParams({ tab, from: d.today, to: d.today })}`;
   // Before the first sale "−100%" would only say that the day is young.
   const change = d.salesCount > 0 ? dayChange(d.week.at(-2)!.total, d.salesTotal) : null;
-  const calm = due.total === 0;
+  const calm = calendarRows(calendar.agreements, addDays(calendar.today, -DUE_BACK), calendar.today).every((r) => r.main.state === "paid");
   const started = d.agreements + d.pendingAgreements > 0;
   const recent = [
     ...sales.map((s) => ({ href: `${base}/sales/${s.id}`, title: s.customerName ?? t("walkIn"), kind: t("sale", { number: s.number }), at: s.createdAt, amount: s.total, icon: <ShoppingCart aria-hidden className="size-4" /> })),
@@ -95,39 +90,18 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           <Card id="due" className="flex h-full flex-col">
             {d.agreements > 0 ? (
               <DueViews
-                title={t("due")}
-                subtitle={calm ? t("allPaidLead", { days: DUE_AHEAD }) : t("dueLead", { count: due.total, days: DUE_AHEAD })}
-                initial={dueParam === "all" || jar.get(DUE_VIEW_COOKIE)?.value === "list" ? "list" : "calendar"}
-                calendar={
-                  <DueCalendar
-                    slug={slug}
-                    from={calendar.from}
-                    to={calendar.to}
-                    today={calendar.today}
-                    lead={DUE_AHEAD}
-                    items={calendar.items.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))}
-                    months={[0, 1, 2, 3].map((n) => {
-                      const day = addMonthsClamped(calendar.from, n);
-                      const name = format.dateTime(new Date(day), { month: "long", timeZone: "UTC" });
-                      return { day, label: `${name[0].toUpperCase()}${name.slice(1)} ${day.slice(0, 4)}` };
-                    })}
-                    weekdays={[0, 1, 2, 3, 4, 5, 6].map((n) => format.dateTime(new Date(addDays(calendar.from, n)), { weekday: "short", timeZone: "UTC" }))}
-                  />
-                }
-                list={
-                  calm ? (
-                    <Nothing icon={<CircleCheck aria-hidden className="size-6" />} tone="bg-up/10 text-up" title={t("allPaid")} />
-                  ) : (
-                    <>
-                      <DueList slug={slug} items={due.items.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))} />
-                      {due.total > due.items.length && (
-                        <Link href={`${base}?due=all`} scroll={false} className="btn mt-4 self-center">
-                          {t("showAll", { count: due.total })}
-                        </Link>
-                      )}
-                    </>
-                  )
-                }
+                slug={slug}
+                store={member.tenant.name}
+                initial={jar.get(DUE_VIEW_COOKIE)?.value === "list" ? "list" : "calendar"}
+                {...calendar}
+                agreements={calendar.agreements.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))}
+                months={[0, 1, 2, 3].map((n) => {
+                  const day = addMonthsClamped(calendar.from, n);
+                  const name = format.dateTime(new Date(day), { month: "long", timeZone: "UTC" });
+                  return { day, label: `${name[0].toUpperCase()}${name.slice(1)} ${day.slice(0, 4)}` };
+                })}
+                weekdays={[0, 1, 2, 3, 4, 5, 6].map((n) => format.dateTime(new Date(addDays(calendar.from, n)), { weekday: "short", timeZone: "UTC" }).slice(0, 2))}
+                empty={<Nothing icon={<CircleCheck aria-hidden className="size-6" />} tone="bg-up/10 text-up" title={t("allPaid")} />}
               >
                 {pending}
               </DueViews>

@@ -290,3 +290,16 @@ Replaces the last line of D-025: reminders now have a real channel.
 - **Dark, not white** as in the picture: the rest of the store is dark (D-027).
 - **Order.** Debts take the first lanes and paid bars fill the gaps, because only eight lanes show until "show all" is pressed.
 - shortcut: four months and 2 000 instalments are loaded at once; load month by month for a larger store.
+
+## D-037 — A row per agreement, a board and a card with actions (2026-12-26, requested by the owner with two pictures)
+
+Replaces the bars and the list of D-036; the place on the page, the cookie and the dark look stay.
+
+- **What.** The calendar has a row per agreement instead of packed lanes, the list became a board of three columns, and one card below both shows the payment that is pressed, with a call, a reminder and the payment form.
+- **What a bar means now.** Late: from the due day to today. Coming: from today to the due day. Paid: the day the money came in, not the day it was due, because the board says when somebody paid.
+- **Four days ahead, not three**, so that the fifteen days of the calendar and the columns of the list hold the same agreements and the counts on the buttons agree.
+- **The pressed date widens.** That is how the picture's "press a date to see full names" was read: today is wider there.
+- **Sorted by urgency.** The picture has no order; here the longest overdue is first, as before.
+- **"Eslatma"** sends only after the seller has seen the text, and at most once a day per agreement (`notification_outbox`, key `{agreement}:manual:{day}`). Without the bot it opens the seller's own SMS app or copies the text: we have no SMS provider.
+- **Motion.** The store stays still by itself (D-027); these views move only in answer to a press, for at most 0.4 s, and every movement can be turned back halfway.
+- **The card sticks to the bottom of the window**, so pressing a bar at the top of a long list is answered in sight.

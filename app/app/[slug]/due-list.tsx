@@ -1,109 +1,132 @@
 "use client";
 
-import { Phone } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { Uzs } from "@/components/data";
-import { Field, Form, Select, Submit } from "@/components/form";
-import { EASE_OUT } from "@/components/motion";
-import { Badge } from "@/components/ui";
-import { formatUzs } from "@/lib/money";
-import type { DueItem } from "@/server/services/reports";
-import { recordPaymentAction } from "./agreements/actions";
+import type { MouseEvent, ReactNode } from "react";
+import { EASE_OUT, SPRING } from "@/components/motion";
+import { DUE_AHEAD, type DueState } from "@/lib/dashboard";
+import { formatDate } from "@/lib/dates";
+import { formatUzs, sum } from "@/lib/money";
+import { Mark, type Picked, type Row, STATE, StateBadge, useStateLabel } from "./due-state";
 
-type Row = Pick<DueItem, "id" | "number" | "disputed" | "customerName" | "phone" | "amount" | "days"> & { phoneText: string; paid?: boolean };
+const COLUMNS: DueState[][] = [["overdue"], ["due"], ["upcoming", "paid"]];
+const CARDS = 6; // in a column, until "more" is pressed
+const GLIDE = { duration: 0.3, ease: EASE_OUT };
 
-// How a payment stands today, in words and as the badge's colour.
-export function useDueLabel() {
+// Who has to pay as a board: late, today, then the coming ones with those who have just paid. States that
+// are switched off leave, and the rest take their room.
+export function DueList({ rows, states, today, all, picked, empty, onPick, onAll }: { rows: Row[]; states: DueState[]; today: string; all: boolean; picked?: Picked; empty: ReactNode; onPick: (picked: Picked, e: MouseEvent) => void; onAll: () => void }) {
   const t = useTranslations("overview");
-  const a = useTranslations("agreements");
-  return ({ days, paid }: Pick<Row, "days" | "paid">) => {
-    if (paid) return { tone: "green", text: a("itemStatus.paid") } as const;
-    if (days > 0) return { tone: "pink", text: t("late", { days }) } as const;
-    return { tone: days === 0 ? "amber" : "gray", text: t(days === 0 ? "today" : days === -1 ? "tomorrow" : "inDays", { days: -days }) } as const;
+  const status = useTranslations("agreements.itemStatus");
+  const views = useTranslations("agreements.views");
+  const labelOf = useStateLabel(today);
+  const about: Record<DueState, [title: string, lead: string]> = {
+    overdue: [status("overdue"), t("overdueLead")],
+    due: [`${status("due")} · ${formatDate(today).slice(0, 5)}`, t("todayLead")],
+    upcoming: [status("upcoming"), t("upcomingLead", { days: DUE_AHEAD })],
+    paid: [t("paidTitle"), t("paidLead")],
   };
-}
-
-// Who has to pay, longest overdue first. "Payment" opens the form in the row with the amount due
-// filled in; the receipt follows (USER_FLOWS 7).
-export function DueList({ slug, items }: { slug: string; items: Row[] }) {
-  const t = useTranslations("overview");
-  const a = useTranslations("agreements");
-  const c = useTranslations("common");
-  const labelOf = useDueLabel();
-  // One key per opened form: a second tap on submit cannot record a second payment.
-  const [open, setOpen] = useState<{ id: string; key: string } | null>(null);
+  const calm = rows.every((r) => r.main.state === "paid") && !states.length;
+  const columns = COLUMNS.map((column) => column.filter((s) => (calm ? s === "paid" && rows.length > 0 : !states.length || states.includes(s))));
+  const single = columns.filter((c) => c.length).length === 1;
+  let n = 0; // cards appear in the order they are read
 
   return (
-    <ul className="divide-y divide-line">
-      {items.map((i) => {
-        const isOpen = open?.id === i.id;
-        const label = labelOf(i);
-        return (
-          <li key={i.id} className="py-1 first:pt-0 last:pb-0">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto_auto]">
-              <span className="min-w-0 leading-tight">
-                <Link href={`/app/${slug}/agreements/${i.id}`} className="-mt-2 block truncate rounded pt-2 text-[15px] font-medium hover:underline">
-                  {i.customerName}
-                </Link>
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-dim">
-                  <a href={`tel:+${i.phone}`} className="-mt-0.5 -mb-2.5 inline-flex items-center gap-1.5 rounded pt-0.5 pb-2.5 whitespace-nowrap tabular-nums transition-colors hover:text-white">
-                    <Phone aria-hidden className="size-3" />
-                    {i.phoneText}
-                  </a>
-                  <span>№{i.number}</span>
-                </span>
-              </span>
-              <span className="flex flex-wrap justify-end gap-1.5 sm:order-none sm:justify-start max-sm:order-3 max-sm:justify-start">
-                <Badge tone={label.tone}>{label.text}</Badge>
-                {i.disputed && <Badge tone="amber">{a("views.disputed")}</Badge>}
-              </span>
-              <span className="text-right text-[15px] max-sm:order-2">
-                <Uzs value={i.amount} strong />
-              </span>
-              {!i.paid && (
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-label={`${isOpen ? t("payClose") : t("pay")}: ${i.customerName}, №${i.number}`}
-                  onClick={() => setOpen(isOpen ? null : { id: i.id, key: crypto.randomUUID() })}
-                  className="btn min-h-10 min-w-24 max-sm:order-4 max-sm:justify-self-end"
-                >
-                  {isOpen ? t("payClose") : t("pay")}
-                </button>
-              )}
-            </div>
-            {/* Height follows the current frame, so closing halfway through opening just turns back. */}
-            <AnimatePresence initial={false}>
-              {isOpen && (
-                <motion.div
-                  key={open.key}
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
-                  className="overflow-hidden"
-                >
-                  <div className="mb-2 rounded-xl bg-inset p-4">
-                    <Form action={recordPaymentAction.bind(null, slug, i.id)} className="space-y-4">
-                      <input type="hidden" name="idempotencyKey" value={open.key} />
-                      <input type="hidden" name="reference" value="" />
-                      <input type="hidden" name="note" value="" />
-                      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-                        <Field name="amount" label={a("amount")} inputMode="numeric" defaultValue={formatUzs(i.amount)} />
-                        <Select name="method" label={a("method")} options={["cash", "card", "transfer"].map((m) => ({ value: m, label: c(`methods.${m}`) }))} />
-                      </div>
-                      <Submit>{a("paySubmit")}</Submit>
-                    </Form>
-                  </div>
+    <div className="@container">
+      {calm && empty}
+      <div className="grid items-start gap-3 @lg:grid-flow-col @lg:[grid-auto-columns:minmax(0,1fr)]">
+        <AnimatePresence initial={false} mode="popLayout">
+          {columns.map(
+            (column, i) =>
+              column.length > 0 && (
+                <motion.div key={i} layout="position" exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={GLIDE} className="grid min-w-0 gap-3">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {column.map((state) => {
+                      const mine = rows.filter((r) => r.main.state === state);
+                      const shown = all ? mine : mine.slice(0, CARDS);
+                      return (
+                        <motion.section
+                          key={state}
+                          layout
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                          transition={GLIDE}
+                          style={{ borderRadius: 14 }}
+                          className={`border bg-canvas p-2 ${state === "due" ? STATE.due.line : "border-line"}`}
+                        >
+                          <motion.header layout="position" transition={GLIDE} className="@container mb-2 border-b border-line px-1.5 pt-1 pb-2">
+                            <span className="flex items-baseline gap-2">
+                              <span aria-hidden className={`size-2 shrink-0 -translate-y-px rounded-full ${STATE[state].dot}`} />
+                              <h3 className="min-w-0 flex-1 text-sm leading-tight font-semibold tracking-normal">
+                                {about[state][0]} ({mine.length})
+                              </h3>
+                              <span className={`text-xs font-medium whitespace-nowrap tabular-nums ${STATE[state].sum}`}>
+                                {formatUzs(sum(mine.map((r) => r.main.amount)))}
+                                <span className="hidden text-[10px] opacity-80 @[14rem]:inline"> UZS</span>
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block pl-4 text-[11px] leading-snug text-dim text-pretty">{about[state][1]}</span>
+                          </motion.header>
+                          {mine.length === 0 && <p className="py-5 text-center text-xs text-dim">{t("nobody")}</p>}
+                          <ul className={`grid gap-2 ${single ? "@sm:grid-cols-2 @lg:grid-cols-3" : ""}`}>
+                            {shown.map((row) => {
+                              const { main } = row;
+                              const label = labelOf(main);
+                              const isPicked = picked?.id === row.id;
+                              return (
+                                <motion.li key={row.id} layout="position" transition={GLIDE} className="card-in @container min-w-0" style={{ animationDelay: `${Math.round(160 * (1 - 0.8 ** n++))}ms` }}>
+                                  <button
+                                    type="button"
+                                    aria-pressed={isPicked}
+                                    onClick={(e) => onPick({ id: row.id, seq: main.seq }, e)}
+                                    className={`press relative block w-full rounded-xl border bg-raised p-2.5 text-left [--press:0.985] hover:brightness-120 ${STATE[state].line}`}
+                                  >
+                                    {isPicked && <motion.span aria-hidden layoutId="ring-list" transition={SPRING} className="absolute -inset-px" style={{ borderRadius: 12, boxShadow: "inset 0 0 0 2px #ffffff" }} />}
+                                    <span className="flex items-start gap-2">
+                                      <Mark name={row.customerName} state={state} className="size-8 text-[11px]" />
+                                      <span className="min-w-0 flex-1 leading-tight">
+                                        <span title={row.customerName} className="block truncate text-[13px] font-semibold">
+                                          {row.customerName}
+                                        </span>
+                                        <span className="mt-0.5 block truncate text-[11px] text-dim">
+                                          №{row.number} · {row.disputed && <span className="text-warn">{views("disputed")} · </span>}
+                                          {row.product}
+                                        </span>
+                                      </span>
+                                      <StateBadge state={state} className="hidden @[15.5rem]:inline-block">
+                                        {label}
+                                      </StateBadge>
+                                    </span>
+                                    <span className="mt-2 flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line pt-1.5">
+                                      <span className="hidden text-[11px] text-dim tabular-nums @[15.5rem]:inline">{main.paidOn ? t("paidOn", { date: formatDate(main.paidOn) }) : t("deadline", { date: formatDate(main.dueDate) })}</span>
+                                      {/* In a narrow column the badge comes down here, so the name has room. */}
+                                      <StateBadge state={state} className="inline-block @[15.5rem]:hidden">
+                                        {label}
+                                      </StateBadge>
+                                      <span className="ml-auto text-[13px] font-semibold whitespace-nowrap tabular-nums">
+                                        {formatUzs(main.amount)} <span className="text-[10px]">UZS</span>
+                                      </span>
+                                    </span>
+                                  </button>
+                                </motion.li>
+                              );
+                            })}
+                          </ul>
+                          {shown.length < mine.length && (
+                            <button type="button" onClick={onAll} className="press mt-2 min-h-9 w-full rounded-lg text-xs font-medium text-dim hover:bg-inset hover:text-white">
+                              {t("more", { count: mine.length - shown.length })}
+                            </button>
+                          )}
+                        </motion.section>
+                      );
+                    })}
+                  </AnimatePresence>
                 </motion.div>
-              )}
-            </AnimatePresence>
-          </li>
-        );
-      })}
-    </ul>
+              ),
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }

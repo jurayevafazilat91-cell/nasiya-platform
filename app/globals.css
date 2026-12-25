@@ -29,6 +29,11 @@
   --color-warn: #f0a35e;
   --color-down: #f2696b;
 
+  /* Who has to pay: late, today, coming (the owner's pictures of 2026-12-26). */
+  --color-late: #bb1523;
+  --color-today: #ffb95f;
+  --color-ahead: #5d36f6;
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --animate-shimmer: shimmer 1.4s linear infinite;
@@ -339,11 +344,20 @@ body {
   }
 }
 .bar-draw {
-  animation: bar-draw 0.45s var(--ease-out) backwards;
+  animation: bar-draw 0.4s var(--ease-out) backwards;
 }
-/* The days a payment is late. */
-.late-stripes {
-  background: repeating-linear-gradient(115deg, rgb(0 0 0 / 0.16) 0 10px, transparent 10px 20px);
+/* The fifteen days: the one that is pressed takes room from the others. Everything in the calendar inherits
+   these columns, so one transition moves it all. */
+.day-columns {
+  transition: grid-template-columns 300ms var(--ease-in-out);
+}
+.card-in {
+  --enter-y: 10px;
+  animation: enter 0.3s var(--ease-out) backwards;
+}
+/* Opened by a press, not with the page: no waiting for the rest of the page. */
+.switched {
+  --draw-from: 0ms;
 }
 .calendar-scroll {
   scroll-behavior: smooth;
@@ -447,11 +461,13 @@ body {
   }
   .bar-grow,
   .bar-draw,
+  .card-in,
   .bar-tip,
   .animate-shimmer {
     animation: none;
   }
-  .auth-card {
+  .auth-card,
+  .day-columns {
     transition: none;
   }
   .appear,
@@ -474,8 +490,9 @@ body {
 
 /* The store is a work tool opened all day: its pages, tables and charts appear at once. Only the
    dashboard has an entrance, once per browser session (components/first-visit.tsx), over in 0.9 s;
-   after that it fades in. */
-.store :is(.reveal, .stagger-item, .bar-grow, .bar-draw, .bar-tip):not(.first-visit *) {
+   after that it fades in. The calendar and the list of payments also enter when the seller switches
+   between them (`.switched`). */
+.store :is(.reveal, .stagger-item, .bar-grow, .bar-draw, .card-in, .bar-tip):not(.first-visit *, .switched *) {
   animation: none;
 }
 .revisit {
