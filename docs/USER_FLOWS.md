@@ -2,7 +2,7 @@
 
 Updated on 2026-12-23 for one seller per store ([DECISIONS](DECISIONS.md) D-029). Sections 3, 4 and 12 (stock, transfers, cash shifts) were removed; the other numbers did not change, because code comments refer to them.
 
-Requirement IDs refer to [PRD.md](PRD.md). "Fail:" lines are the failure paths that must be handled and tested.
+Requirement IDs refer to [PRD.md](archive/PRD.md). "Fail:" lines are the failure paths that must be handled and tested.
 
 ## 0. Today's work (B-1)
 

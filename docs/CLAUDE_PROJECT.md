@@ -1,48 +1,61 @@
 # Claude Project "Nasiya-platform"
 
-How this repository is used from a Claude Project (claude.ai/code → Projects). Threads clone the default branch `platform/foundation` from GitHub, so **what is pushed is what the project knows**; nothing has to be uploaded by hand. Never upload `.env.local` or `.local/` (passwords, database files). `node_modules`, `.next` and `graphify-out` are rebuilt by `scripts/cloud-setup.sh`.
+How this repository is used from the owner's Claude Project (claude.ai/code → Projects). A coordinator splits the work into threads; each cloud thread clones the default branch `platform/foundation`, so **what is merged is what the project knows**. Never upload `.env.local` or `.local/` (passwords, database files).
+
+## What a cloud thread loads
+
+| From the repository | In a cloud thread |
+|---|---|
+| `CLAUDE.md`, skills and agents in `.claude/` | yes |
+| Hooks, permissions and `env` in `.claude/settings.json`, `.mcp.json` | no ([docs](https://code.claude.com/docs/en/claude-projects.md)) |
+
+So the hooks in `.claude/hooks/` help on the owner's computer only. For cloud threads the same guarantee comes from CI: `platform/foundation` accepts a pull request only when its checks are green.
 
 ## Settings
 
 | Setting | Value |
 |---|---|
-| Repositories in every thread | `jurayevafazilat91-cell/nasiya-platform` |
-| Cloud environment | Default (no variables, secrets or setup script needed) |
-| Your computer | the local `onlineshop` folder, for tasks that need the local database |
-| Initial goal | Nasiya Platform’ni sinov (demo) holatidan haqiqiy doʻkonlar ishlatadigan pilotgacha olib chiqish |
+| General → Coordinator | Sonnet 5.6 |
+| General → Threads | Opus 5.6, high. Lighter steps go to the agents in `.claude/agents/` |
+| Memory → Initial goal | Nasiya Platform’ni sinov (demo) holatidan haqiqiy doʻkonlar ishlatadigan pilotgacha olib chiqish |
+| Environment → Repositories in every thread | `jurayevafazilat91-cell/nasiya-platform` |
+| Environment → Cloud environment | Default (no variables, secrets or setup script needed) |
+| Environment → Your computer | the local `onlineshop` folder |
+| Scheduled task | Monday morning, Sonnet 5.6: site, CI, `npm audit`, database expiry |
 
 ## Project instructions
 
 Paste into **Project settings → General → Project instructions**. Rules about the code stay in `CLAUDE.md`.
 
 ```text
-This project develops Nasiya Platform: installment sales and debt tracking for electronics stores in Uzbekistan. One store has one seller who can do everything. The code is in the nasiya-platform repository.
+This project develops Nasiya Platform: installment sales and debt tracking for electronics stores in Uzbekistan. The code is in the nasiya-platform repository.
 
-Language
-- Talk to the owner in Uzbek (Latin), in plain words. Code, identifiers, commits and technical docs are in English. Interface text goes to both messages/uz.json and messages/ru.json.
+Owner
+- Talk to the owner in Uzbek (Latin), in plain words, briefly. The owner is new to Projects: when a click or a setting is needed, say exactly where it is.
+- A big or unclear task: ask 2-4 multiple-choice questions with a recommended answer, then a short plan, then the work. A clear task starts right away.
 
-Start
-- Follow CLAUDE.md; in a cloud thread begin with its "Cloud threads" section.
-- Before changing behaviour read docs/DECISIONS.md (start at D-029, the latest model) and the matching section of docs/USER_FLOWS.md. docs/DATA_MODEL.md describes the tables, docs/SECURITY.md the tenant isolation.
+Coordinator
+- Run one thread at a time. One task is one thread; a new task gets a fresh thread, not a follow-up in an old one.
+- Answer small questions yourself. Do not start a thread for something that takes one or two steps.
+- Match the model to the task. Hard and medium work (money, access, database, new features, unclear bugs): Opus 5.6, high. Light, clearly specified work (text, styling, documents, one test): Sonnet 5.6, high. Lookups and status checks: Haiku 5.5, medium.
+- Give a thread the goal, the page or file, and what done looks like. Do not paste documents it can read itself.
 
-Work
-- Branch from platform/foundation. One task, one pull request to platform/foundation. Keep the change as small as the task allows and add no dependency without asking.
-- Money is bigint soʻm and is computed on the server only. Tenant data is read only through withContext()/inTenant(). Payments and the audit log are corrected with new records, never edited or deleted.
-- A new table needs forced RLS and grants for nasiya_app in the same migration.
-- Synthetic data only, in tests and screenshots too. The repository is public: no real names, phone numbers, e-mails or secrets.
+Threads
+- Start with CLAUDE.md, section "Cloud threads", then docs/CONTEXT.md.
+- Finish with the skills tekshir and chiqar: when the checks pass, merge and deploy without asking.
+- Always ask first before deleting or rewriting data, anything that costs money, new access or secrets, and changes to CI, branch protection or this project's settings.
+- If something you need is missing, say exactly what in your first message and stop. Do not guess.
+- Synthetic data only, in tests and screenshots too. The repository is public: no real names, phone numbers, emails or secrets.
+- End with what is live now, what was checked, and what was not.
 
-Before calling work done
-- Run npm run lint, npm run typecheck, npm test and npm run build, and paste the summary lines.
-- For a visible change open the page in a browser at desktop and phone width, in uz and ru, and attach a screenshot.
-- Say what was not checked.
-
-Ask the owner first
-- Merging, deploying to Render, changing CI, deleting data or files, a migration the previous build cannot run on, anything that costs money.
-- If something you need is missing (access, a secret, a decision), say exactly what in your first message and stop. Do not guess.
+Memory
+- Save decisions of the owner and pitfalls that cost time, one line each. Do not save what the repository already says.
 ```
 
 ## Good first messages
 
-- "docs/RISKS_AND_OPEN_QUESTIONS.md dagi ochiq savollarni oʻqib, pilotgacha nima qolganini tartib bilan yozib ber. Hech narsani oʻzgartirma."
-- "Mijoz kartasida … xatosi bor (rasm ilova qilingan). Sababini top, test yoz va tuzat."
-- "Har dushanba npm audit va CI holatini tekshirib, qisqa hisobot ber." (scheduled task)
+What is needed, on which page, and what done looks like:
+
+- "Mijoz kartasida telefon raqami notoʻgʻri koʻrsatilyapti (rasm ilova qilingan). Sababini top, test yoz, tuzat va chiqar."
+- "Hisobotlar sahifasiga oylik filtr qoʻsh. Tayyor deganda: oy tanlansa, uchala jadval ham shu oyni koʻrsatadi."
+- "Pilotgacha nima qolganini tartib bilan yozib ber. Hech narsani oʻzgartirma."

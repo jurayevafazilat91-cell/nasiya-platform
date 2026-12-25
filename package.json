@@ -16,7 +16,10 @@
     "test:watch": "vitest",
     "db:local": "node scripts/local-db.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "check": "node scripts/check.mjs",
+    "i18n": "node scripts/i18n.mjs",
+    "shots": "tsx --conditions=react-server scripts/shots.mts"
   },
   "dependencies": {
     "better-auth": "1.7.31",

@@ -1,10 +1,10 @@
 # Product Requirements (MVP)
 
-> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Requirements about those parts are history; read every remaining role as "seller".
+> **Changed on 2026-12-23 ([DECISIONS](../DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Requirements about those parts are history; read every remaining role as "seller".
 
-Status: Phase 0 draft for owner approval, 2026-12-21. Scope source: master prompt Section 4. Decisions: [DECISIONS.md](DECISIONS.md). Flows: [USER_FLOWS.md](USER_FLOWS.md). Data: [DATA_MODEL.md](DATA_MODEL.md).
+Status: Phase 0 draft for owner approval, 2026-12-21. Scope source: master prompt Section 4. Decisions: [DECISIONS.md](../DECISIONS.md). Flows: [USER_FLOWS.md](../USER_FLOWS.md). Data: [DATA_MODEL.md](../DATA_MODEL.md).
 
-Requirement IDs (`A-1`, `F-3`, …) are referenced by tests in [TEST_PLAN.md](TEST_PLAN.md).
+Requirement IDs (`A-1`, `F-3`, …) are referenced by tests in [TEST_PLAN.md](../TEST_PLAN.md).
 
 ## 1. Roles and permissions
 
@@ -75,7 +75,7 @@ Phase 2 implementation notes (DECISIONS D-018, D-019): branches and custom roles
 
 ### F. Installment agreements
 - **F-1** Created from a completed installment sale. Inputs: cash price (sale total), markup amount (≥ 0), down payment (0 … total), number of installments `n`, frequency (monthly in MVP), first due date.
-- **F-2** Server computes schedule ([DATA_MODEL.md](DATA_MODEL.md#schedule-algorithm)); `Σ installments = financed`; `down payment + financed = total`. A down payment equal to the total creates no agreement (the sale is simply paid); financed amounts below `n` UZS are rejected.
+- **F-2** Server computes schedule ([DATA_MODEL.md](../DATA_MODEL.md#schedule-algorithm)); `Σ installments = financed`; `down payment + financed = total`. A down payment equal to the total creates no agreement (the sale is simply paid); financed amounts below `n` UZS are rejected.
 - **F-3** Before confirmation the screen and the printed agreement show, in the same font size: cash price, markup, total, overpayment (amount and %), down payment, schedule (dates and amounts).
 - **F-4** PQ-294 checks, configurable per tenant, default **warning**: `n` > 12 months; price > 250 × BHM (BHM value in platform settings); annualized markup above threshold (default 50%). Warnings require explicit acknowledgement and are audited.
 - **F-5** Early repayment (full or partial) is always allowed with no penalty.
@@ -95,7 +95,7 @@ Phase 2 implementation notes (DECISIONS D-018, D-019): branches and custom roles
 - **G-9** Reconciliation view: recorded bank/card payments by date and method, with a "matched to statement" flag set manually.
 
 ### H. Customer portal
-- **H-1** Access per [D-005](DECISIONS.md#d-005--customer-portal-access-2026-12-21-approved--q4).
+- **H-1** Access per [D-005](../DECISIONS.md#d-005--customer-portal-access-2026-12-21-approved--q4).
 - **H-2** Shows store info, confirmed agreements, total/paid/remaining, schedule with status (upcoming, due, paid, partially paid, overdue, reversed, disputed), payments and receipts.
 - **H-3** Never shows staff notes, other customers, cost prices or internal labels.
 - **H-4** Staff can revoke and re-issue the link.
@@ -118,7 +118,7 @@ Phase 2 implementation notes (DECISIONS D-018, D-019): branches and custom roles
 
 ### K. Settings and audit
 - **K-1** Store profile, branches, staff, roles, numbering prefixes, rounding unit, discount limit, PQ-294 rule mode (warn/block), reminder rules, agreement templates (versioned).
-- **K-2** Audit log for actions listed in [SECURITY.md](SECURITY.md#audit).
+- **K-2** Audit log for actions listed in [SECURITY.md](../SECURITY.md#audit).
 
 ### Platform admin
 - **P-1** Tenants list (name, plan, status, usage counts), suspend/reactivate.
@@ -129,8 +129,8 @@ Phase 2 implementation notes (DECISIONS D-018, D-019): branches and custom roles
 
 | Area | Requirement |
 |---|---|
-| Correctness | Financial invariants in [TEST_PLAN.md](TEST_PLAN.md#financial-invariants) are automated and must pass |
-| Security | Tenant isolation enforced in DB (RLS + composite FKs) and server; see [SECURITY.md](SECURITY.md) |
+| Correctness | Financial invariants in [TEST_PLAN.md](../TEST_PLAN.md#financial-invariants) are automated and must pass |
+| Security | Tenant isolation enforced in DB (RLS + composite FKs) and server; see [SECURITY.md](../SECURITY.md) |
 | Performance | POS search < 300 ms p95 for 10k variants; sale completion < 1 s p95 (server) |
 | Availability | Best effort in pilot; nightly backups; documented restore |
 | Accessibility | WCAG 2.2 AA target: labels, keyboard, focus, contrast ≥ 4.5:1 |
@@ -146,8 +146,8 @@ Payment gateways, SMS, e-signature, fiscal integration, credit bureau, identity 
 ## 5. Release acceptance (MVP)
 
 1. A new owner can sign up, add a branch, a seller and a cashier, add products with IMEI units, sell for cash, sell on installment, record a partial payment, print a receipt and open the customer portal — in a browser, end to end.
-2. All tests in [TEST_PLAN.md](TEST_PLAN.md) pass, with the results table filled from real runs.
-3. Gates G1–G4 in [RISKS_AND_OPEN_QUESTIONS.md](RISKS_AND_OPEN_QUESTIONS.md) are closed before real customer data.
+2. All tests in [TEST_PLAN.md](../TEST_PLAN.md) pass, with the results table filled from real runs.
+3. Gates G1–G4 in [RISKS_AND_OPEN_QUESTIONS.md](../RISKS_AND_OPEN_QUESTIONS.md) are closed before real customer data.
 
 ## 6. Delivery roadmap
 

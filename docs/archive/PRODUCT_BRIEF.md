@@ -1,6 +1,6 @@
 # Product Brief
 
-> **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Read the parts below about them as the original plan.
+> **Changed on 2026-12-23 ([DECISIONS](../DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Read the parts below about them as the original plan.
 
 Working name: **Nasiya Platform** (final brand not chosen). Status: Phase 0, approved direction, no code yet.
 
@@ -45,7 +45,7 @@ A dependable operating system for electronics and appliance stores in Uzbekistan
 
 ## Business model
 
-SaaS subscription with Free/Starter, Pro and Business-style plans. Limits (branches, staff, active agreements, products) live in a plan table. Prices are not fixed yet ([RISKS_AND_OPEN_QUESTIONS.md](RISKS_AND_OPEN_QUESTIONS.md) Q-P1). Observed market range on 2026-12-21: 29,000–1,290,000 UZS/month ([COMPETITIVE_ANALYSIS.md](COMPETITIVE_ANALYSIS.md)).
+SaaS subscription with Free/Starter, Pro and Business-style plans. Limits (branches, staff, active agreements, products) live in a plan table. Prices are not fixed yet ([RISKS_AND_OPEN_QUESTIONS.md](../RISKS_AND_OPEN_QUESTIONS.md) Q-P1). Observed market range on 2026-12-21: 29,000–1,290,000 UZS/month ([COMPETITIVE_ANALYSIS.md](COMPETITIVE_ANALYSIS.md)).
 
 ## Key assumptions
 
@@ -56,4 +56,4 @@ SaaS subscription with Free/Starter, Pro and Business-style plans. Limits (branc
 | Most tenants are below the PQ-294 3(к) thresholds | Turnover monitor data in pilot |
 | Web on phone/tablet is good enough without native apps | Pilot usability sessions |
 
-See [DECISIONS.md](DECISIONS.md) for approved decisions and [PRD.md](PRD.md) for requirements.
+See [DECISIONS.md](../DECISIONS.md) for approved decisions and [PRD.md](PRD.md) for requirements.

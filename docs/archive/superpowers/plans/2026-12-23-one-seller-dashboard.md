@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16.5, React 19, Drizzle 0.45 + PostgreSQL 18 (forced RLS), Better Auth 1.7, next-intl, Tailwind 4, motion 15, vitest 5.
 
-**Spec:** [docs/superpowers/specs/2026-12-23-one-seller-dashboard-design.md](../specs/2026-12-23-one-seller-dashboard-design.md)
+**Spec:** [docs/archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.md](../specs/2026-12-23-one-seller-dashboard-design.md)
 
 ## Global Constraints
 

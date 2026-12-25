@@ -2,7 +2,7 @@
 
 > **Changed on 2026-12-23 ([DECISIONS](DECISIONS.md) D-027, D-029):** a store has one seller who can do everything. There are no roles, staff accounts, branches, cash shifts, stock keeping, storefront, plans or platform administration. Requirements and edge cases about those parts are history.
 
-Status: proposed, 2026-12-21. Requirement IDs from [PRD.md](PRD.md). Algorithms from [DATA_MODEL.md](DATA_MODEL.md).
+Status: proposed, 2026-12-21. Requirement IDs from [PRD.md](archive/PRD.md). Algorithms from [DATA_MODEL.md](DATA_MODEL.md).
 
 ## Layers
 

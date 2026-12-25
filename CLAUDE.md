@@ -1,24 +1,31 @@
-## GRAPHIFY PROTOCOL (MANDATORY)
-- **Query First:** Never blind-`Read` or `Grep` indexed files. Query `graphify` (`query`, `def`, `callers`, `callees`, `chain`) or MCP (`query_graph`, `affected`, `shortest_path`) first; read ONLY targeted `file:line` ranges.
-- **Blast Radius:** Before editing any symbol, run `graphify callers` or `affected`.
-- **Sync:** Run `graphify update .` after structural edits.
+# Nasiya Platform
+
+Read [docs/CONTEXT.md](docs/CONTEXT.md) before the first task of a session: what the product is today, where things are, the rules for money and tenant data, and which document to open for what. Documents in `docs/archive/` are history.
+
+## Working rules
+
+- Talk to the owner in Uzbek (Latin), in plain words. Code, commits and technical documents are in English.
+- A big or unclear task starts with 2–4 multiple-choice questions, then a short plan, then the work. A clear one starts right away.
+- One task per session or thread and one branch from `platform/foundation`. Change as little as the task allows; ask before adding a dependency.
+- Test new logic. Finished work goes through the skills: `tekshir` (check), `korinish` (look at pages), `matn` (text in uz and ru), `chiqar` (release). The owner allows merging and deploying without asking once the checks pass; `chiqar` lists the cases that still need a question.
+
+## Models and tokens
+
+- Hard and medium work: Opus, high effort. Light, clearly specified work: hand it to the agent `light-worker` (Sonnet, high). Running checks, reading logs, looking something up: `quick-worker` (Haiku, medium). Do a step of one or two calls yourself; an agent costs more than that.
+- Read line ranges, not whole files. Keep command output short (`npm run check` already does). Look at a picture once per change, not after every edit.
+
+## Finding code: graphify
+
+`graphify-out/graph.json` is a graph of the code, rebuilt locally and not committed. Ask it before searching or reading source, and tell subagents the same.
+
+- Exact: `graphify def NAME`, `callers NAME`, `callees NAME`, `importers FILE`, `tests NAME`, `outline FILE`, `chain FROM TO`. They answer with `file:line`; read only those lines. `callers` is already checked with rg.
+- Broad: `graphify query "<question>"`. One part of a document: `graphify section "<heading>"`.
+- Run `graphify callers NAME` before changing a function others use, and `graphify update .` after adding, moving or renaming code.
 
 ## Cloud threads (Claude Project)
-- First command of a thread: `bash scripts/cloud-setup.sh`. It installs dependencies, starts PostgreSQL, writes `.env.local`, applies migrations and builds the graphify graph.
-- Prefix Node and graphify commands with `PATH=/opt/node24/bin:$HOME/.local/bin:$PATH`. After a pause run the script again: it starts PostgreSQL and skips what is done.
-- Before calling work done: `npm run lint && npm run typecheck && npm test && npm run build`.
-- PostgreSQL is 16 in the cloud; CI and Render run 18.
 
-<!-- Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md, so import it. -->
+- First command: `bash scripts/cloud-setup.sh` (dependencies, PostgreSQL, `.env.local`, migrations, graph). After a pause run it again; it skips what is done.
+- Prefix Node and graphify commands with `PATH=/opt/node24/bin:$HOME/.local/bin:$PATH`.
+- PostgreSQL is 16 there; CI and the live site run 18.
+
 @AGENTS.md
-
-## graphify
-
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-Rules:
-- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

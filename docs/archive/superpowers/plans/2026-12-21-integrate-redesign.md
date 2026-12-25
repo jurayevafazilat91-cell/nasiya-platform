@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next 16.5, React 19.3, Tailwind 4.3, next-intl, `motion@15.0.3`, `lucide-react@1.94.0`, Mulish via `next/font/google`.
 
-**Spec:** `docs/superpowers/specs/2026-12-21-integrate-redesign-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-12-21-integrate-redesign-design.md`
 
 ## Global Constraints
 
