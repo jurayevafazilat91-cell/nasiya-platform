@@ -18,7 +18,7 @@ export function SignUpForm() {
     if (await checkSlugTaken(slug)) return { fieldErrors: { slug: "slugTaken" }, values: parsed.values };
 
     // Through /api/auth so the rate limiter applies.
-    const { data, error } = await authClient.signUp.email({ name, email, password });
+    const { data, error } = await authClient.signUp.email({ name, email, password, callbackURL: "/app" });
     if (error) return { error: error.status === 429 ? "tooManyRequests" : "signUpFailed", values: parsed.values };
     if (!data.token) return { notice: "signUp.checkEmail" }; // email verification required first
 

@@ -31,6 +31,20 @@ describe("Better Auth on our schema", () => {
     ]);
   });
 
+  it("lets one client ask for only a few letters an hour", async () => {
+    const ask = () =>
+      auth.handler(
+        new Request("http://localhost:3000/api/auth/request-password-reset", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:3000", "x-forwarded-for": "203.0.113.9" },
+          body: JSON.stringify({ email: "nobody@example.test", redirectTo: "/reset-password" }),
+        }),
+      );
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await ask()).status);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
   it("rate-limits sign-in over HTTP: 3 attempts per 10 seconds per client", async () => {
     const attempt = (ip: string) =>
       auth.handler(

@@ -10,7 +10,7 @@ import { db } from "@/server/db";
 
 // Not awaited, so response timing does not reveal whether an account exists.
 function sendInBackground(email: Email) {
-  sendEmail(email).catch(() => console.error("Email delivery failed"));
+  sendEmail(email).catch((e) => console.error("Email delivery failed:", e instanceof Error ? e.message : "unknown"));
 }
 
 // Sign-in and account security events belong to no tenant (tenant_id null).
@@ -18,8 +18,7 @@ async function auditAuthEvent(action: string, userId: string | null) {
   await db.insert(auditLogs).values({ tenantId: null, actorUserId: userId, action, objectType: "user", objectId: userId });
 }
 
-// shortcut: the Render demo (D-020) has no email provider, so verification is off there;
-// turn it back on with a provider before any real data (gate G1).
+// shortcut: off until the live site has its mailbox (D-032); on before any real data (gate G1).
 const verifyEmail = env.NODE_ENV === "production" && env.AUTH_EMAIL_VERIFICATION === "on";
 
 // Identity and sessions only (DECISIONS D-004). Tenants and memberships are our own tables.
@@ -46,16 +45,23 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: verifyEmail,
+    autoSignInAfterVerification: true, // the link leads to /app, where the store is created
     sendVerificationEmail: async ({ user, url }) =>
       sendInBackground({
         to: user.email,
         subject: "Emailni tasdiqlang / Подтвердите email",
-        text: `Emailni tasdiqlash uchun havola:\nСсылка для подтверждения email:\n\n${url}`,
+        text: `Emailni tasdiqlash uchun havola (1 soat amal qiladi):\nСсылка для подтверждения email (действует 1 час):\n\n${url}`,
       }),
   },
   // Applies to HTTP requests to /api/auth/* only, not to auth.api calls made on the server; so
   // sign-in, sign-up and password reset go through the client (lib/auth-client.ts).
-  rateLimit: { enabled: true, storage: "database" },
+  // These three send a letter to any address given, so an hour allows a client only a few: the free mailbox
+  // has some 500 letters a day, and nobody's inbox may be flooded through us.
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    customRules: Object.fromEntries(["/sign-up/email", "/request-password-reset", "/send-verification-email"].map((path) => [path, { window: 3600, max: 5 }])),
+  },
   // Cloudflare sets the first one itself, so a visitor cannot forge it. Without an address every visitor shares one limit.
   advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   hooks: {

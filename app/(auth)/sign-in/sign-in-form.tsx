@@ -14,9 +14,14 @@ export function SignInForm() {
     const parsed = parseForm(signInInput, formData);
     if (!parsed.ok) return parsed.state;
     const { error } = await authClient.signIn.email(parsed.data);
+    if (error?.status === 403) {
+      // Right password, but the address was never confirmed: the first link may be lost or too old.
+      const again = await authClient.sendVerificationEmail({ email: parsed.data.email, callbackURL: "/app" });
+      return { error: again.error ? "tooManyRequests" : "emailNotVerified", values: parsed.values };
+    }
     if (error) {
       // One message for a wrong email or password, so accounts cannot be discovered here.
-      const key = error.status === 429 ? "tooManyRequests" : error.status === 403 ? "emailNotVerified" : "invalidCredentials";
+      const key = error.status === 429 ? "tooManyRequests" : "invalidCredentials";
       return { error: key, values: parsed.values };
     }
     router.push("/app");

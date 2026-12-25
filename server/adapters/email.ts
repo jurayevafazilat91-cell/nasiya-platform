@@ -1,12 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { env } from "@/lib/env";
+import { deliver, type Email } from "@/server/adapters/smtp";
 
-export type Email = { to: string; subject: string; text: string };
+export type { Email };
 
-// Development and tests: each message becomes a file in .local/mail, so links and tokens never
-// reach logs. shortcut: no production provider yet; add one before the pilot (gate G1).
+// Production: the mail server of SMTP_URL (DECISIONS D-032). Development and tests: each message becomes
+// a file in .local/mail, so links and tokens never reach logs.
 export async function sendEmail(email: Email) {
+  if (env.SMTP_URL) return deliver(env.SMTP_URL, email);
   if (env.NODE_ENV === "production") throw new Error("No email provider is configured");
   const dir = join(process.cwd(), ".local", "mail");
   await mkdir(dir, { recursive: true });

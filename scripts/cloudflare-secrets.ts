@@ -3,16 +3,8 @@
 // Nothing is printed or written to disk. Running it again makes new secrets, which signs everybody out.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
 import { prepareDatabase } from "../db/prepare";
-
-function askHidden(question: string) {
-  process.stdout.write(question);
-  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
-  const lines = createInterface({ input: process.stdin, output: silent, terminal: process.stdin.isTTY });
-  return new Promise<string>((resolve) => lines.once("line", (line) => (lines.close(), console.log(), resolve(line.trim()))));
-}
+import { askHidden } from "./ask";
 
 async function main() {
   const answer = await askHidden("Neon connection string (postgresql://...), Enter: ");
