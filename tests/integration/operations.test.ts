@@ -13,7 +13,7 @@ import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment 
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
-import { collectionsReport, dashboard, dueList, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
+import { collectionsReport, dashboard, dueCalendar, dueList, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
 import { actor, adminQuery, createTenant, expectPgError } from "../helpers";
 
@@ -500,5 +500,37 @@ describe("today at a glance (PRD B-1)", () => {
     expect((await listed())[0]).toEqual([late, 100_000n, 10]);
     await pay(late, 100_000n);
     expect((await listed()).map((r) => r[0])).toEqual([todays, soon]);
+  });
+
+  it("puts payments on the calendar: what is due as one bar, each later and each paid one on its day", async () => {
+    const id = await due([-70, -10, -3, 20]); // four of 75 000
+    const bars = async (of = id) => (await dueCalendar(store)).items.filter((i) => i.id === of).map((i) => [i.amount, i.days, i.paid]);
+    expect(await bars()).toEqual([[225_000n, 70, false], [75_000n, -20, false]]);
+    await pay(id, 75_000n); // it was due before the calendar begins, so once paid it is not shown
+    expect(await bars()).toEqual([[150_000n, 10, false], [75_000n, -20, false]]);
+    await pay(id, 75_000n);
+    expect(await bars()).toEqual([[75_000n, 10, true], [75_000n, 3, false], [75_000n, -20, false]]);
+    await pay(id, 100_000n);
+    expect(await bars()).toEqual([[75_000n, 10, true], [75_000n, 3, true], [50_000n, -20, false]]);
+
+    expect(await bars(await due([0]))).toEqual([[300_000n, 0, false]]);
+    expect(await bars(await due([100]))).toEqual([]); // later than the calendar shows
+    expect(await bars(await due([5], { confirm: false }))).toEqual([]);
+
+    const c = await dueCalendar(store);
+    expect([c.from, c.to]).toEqual([addMonthsClamped(`${today.slice(0, 8)}01`, -1), addDays(addMonthsClamped(`${today.slice(0, 8)}01`, 3), -1)]);
+    expect(c.items.map((i) => i.dueDate)).toEqual(c.items.map((i) => i.dueDate).toSorted());
+  });
+
+  it("leaves a paid down payment off the calendar", async () => {
+    const sale = await completeSale(store, {
+      customerId: person,
+      type: "installment",
+      lines: [{ variantId: variant, qty: 1, discount: 0n }],
+      idempotencyKey: key(),
+      terms: { markup: 0n, downPayment: 100_000n, count: 1, firstDue: addDays(today, 5), downMethod: "cash" },
+    });
+    await confirmAgreement(store, sale.agreementId!, true);
+    expect((await dueCalendar(store)).items.filter((i) => i.id === sale.agreementId).map((i) => i.amount)).toEqual([200_000n]);
   });
 });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   agreements,
@@ -11,11 +11,12 @@ import {
   saleItems,
   saleReturns,
   sales,
+  scheduleItems,
 } from "@/db/schema";
-import { addDays, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime } from "@/lib/dates";
+import { addDays, addMonthsClamped, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime } from "@/lib/dates";
 import { sum } from "@/lib/money";
-import { agreementOverdue, agreementPaid, nextDue, paidOf } from "@/server/services/agreements";
-import { audit, inTenant, outer } from "@/server/services/context";
+import { agreementOverdue, agreementPaid, itemPaid, nextDue, paidOf } from "@/server/services/agreements";
+import { audit, inTenant, LIST_LIMIT, outer } from "@/server/services/context";
 import type { Tx } from "@/server/db";
 import type { Membership } from "@/server/services/tenancy";
 
@@ -133,6 +134,53 @@ export async function dueRows(tx: Tx, today: string, ahead: number, limit: numbe
 }
 export const dueList = (actor: Membership, limit = 8) => inTenant(actor, (tx) => dueRows(tx, businessDate(), DUE_AHEAD, limit));
 export type DueItem = Awaited<ReturnType<typeof dueList>>["items"][number];
+
+// The same debts on a calendar of four months, from the previous one. Everything an agreement owes up
+// to today is one bar, as in the list above; later and paid instalments have a bar each.
+// shortcut: the limit covers LIST_LIMIT agreements; load month by month for a larger store.
+export async function dueCalendar(actor: Membership) {
+  const today = businessDate();
+  const month = `${today.slice(0, 8)}01`;
+  const from = addMonthsClamped(month, -1);
+  const to = addDays(addMonthsClamped(month, 3), -1);
+  const open = gt(scheduleItems.amount, itemPaid);
+  const rows = await inTenant(actor, (tx) =>
+    tx
+      .select({
+        id: agreements.id,
+        number: agreements.number,
+        disputed: sql<boolean>`${agreements.status} = 'disputed'`,
+        customerName: customers.fullName,
+        phone: customers.phone,
+        dueDate: scheduleItems.dueDate,
+        amount: scheduleItems.amount,
+        received: itemPaid,
+      })
+      .from(scheduleItems)
+      .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
+      .innerJoin(customers, eq(customers.id, agreements.customerId))
+      // Item 0 is the down payment, taken at the sale: nothing to plan once it is paid.
+      .where(and(owed, lte(scheduleItems.dueDate, to), or(open, and(gte(scheduleItems.dueDate, from), gt(scheduleItems.seq, 0)))))
+      .orderBy(asc(scheduleItems.dueDate), agreements.number, scheduleItems.seq)
+      .limit(4 * LIST_LIMIT),
+  );
+  const items: (Omit<(typeof rows)[number], "received"> & { days: number; paid: boolean })[] = [];
+  const due = new Map<string, (typeof items)[number]>();
+  for (const { received, ...row } of rows) {
+    const left = row.amount - received;
+    const isDue = left > 0n && row.dueDate <= today;
+    const debt = isDue && due.get(row.id);
+    if (debt) {
+      debt.amount += left;
+      continue;
+    }
+    const item = { ...row, amount: left > 0n ? left : row.amount, days: daysBetween(row.dueDate, today), paid: left <= 0n };
+    if (isDue) due.set(row.id, item);
+    items.push(item);
+  }
+  return { from, to, today, items };
+}
+export type CalendarItem = Awaited<ReturnType<typeof dueCalendar>>["items"][number];
 
 export async function salesReport(actor: Membership, from: string, to: string) {
   const { start, end } = dayRange(from, to);

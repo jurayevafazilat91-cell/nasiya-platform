@@ -389,7 +389,16 @@
     "recentEmpty": "Операций пока нет.",
     "walkIn": "Покупатель",
     "sale": "Продажа {number}",
-    "payment": "Платёж {number}"
+    "payment": "Платёж {number}",
+    "views": {
+      "label": "Вид",
+      "calendar": "Календарь",
+      "list": "Список"
+    },
+    "month": "Месяц",
+    "earlier": "На неделю назад",
+    "later": "На неделю вперёд",
+    "dueOn": "Срок оплаты: {date}"
   },
   "products": {
     "title": "Товары",

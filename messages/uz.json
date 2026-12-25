@@ -389,7 +389,16 @@
     "recentEmpty": "Hali amal yoʻq.",
     "walkIn": "Xaridor",
     "sale": "Savdo {number}",
-    "payment": "Toʻlov {number}"
+    "payment": "Toʻlov {number}",
+    "views": {
+      "label": "Koʻrinish",
+      "calendar": "Taqvim",
+      "list": "Roʻyxat"
+    },
+    "month": "Oy",
+    "earlier": "Bir hafta orqaga",
+    "later": "Bir hafta oldinga",
+    "dueOn": "Toʻlov muddati: {date}"
   },
   "products": {
     "title": "Mahsulotlar",

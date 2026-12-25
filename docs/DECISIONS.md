@@ -282,3 +282,11 @@ Replaces the last line of D-025: reminders now have a real channel.
 - **Sending.** The job runs hourly from 09:00 to 13:00, so a failed message gets another try. One message per transaction, so nothing goes out twice. A reminder that is no longer true (paid, or written for yesterday) is cancelled.
 - **Personal data.** Telegram's servers see sums, dates, agreement numbers and the store's name; the seller's list also has customers' names. That is part of question R4 for counsel: synthetic data only until it is answered.
 - shortcut: 40 reminders per run for all stores together, because a free Worker may make 50 requests in one; raise it on Workers Paid.
+
+## D-036 — Payment calendar on the start page (2026-12-25, requested by the owner with a picture of a scheduler)
+
+- **What.** "Kimdan pul olish kerak" opens as a calendar: days across, a pill per payment with the customer's initials, name and sum, today as a lit column. The former list is one press away; the cookie `due-view` (a year, no personal data) keeps the choice.
+- **What a bar means.** It begins three days before the due day, when the list first names the debt, and ends on that day, or today while the debt is late. So a longer red bar is a longer delay. The picture gives colours to people; here a colour is a state, as everywhere else in the store.
+- **Dark, not white** as in the picture: the rest of the store is dark (D-027).
+- **Order.** Debts take the first lanes and paid bars fill the gaps, because only eight lanes show until "show all" is pressed.
+- shortcut: four months and 2 000 instalments are loaded at once; load month by month for a larger store.
