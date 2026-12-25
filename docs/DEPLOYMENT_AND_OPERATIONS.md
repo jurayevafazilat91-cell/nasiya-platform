@@ -50,7 +50,7 @@ Upgrade triggers: DB > 70% of plan storage; compute-hour spend > budget; need fo
 
 ## Backups and restore
 
-- **Every night** at 22:17 UTC (03:17 in Tashkent) `.github/workflows/backup.yml` dumps the live database as `nasiya_backup` (may only read, bypasses RLS: with any other role the dump fails), encrypts it with `backup/public-cert.pem` and sends it to the Worker `nasiya-backup` (`backup/worker.ts`), which can only add to the private EU bucket `nasiya-backup`. By hand: `gh workflow run backup.yml`.
+- **Every night** at 22:17 UTC (03:17 in Tashkent) `.github/workflows/backup.yml` dumps the live database as `nasiya_backup` (may only read, bypasses RLS: with any other role the dump fails), encrypts it with `backup/public.crt` and sends it to the Worker `nasiya-backup` (`backup/worker.ts`), which can only add to the private EU bucket `nasiya-backup`. By hand: `gh workflow run backup.yml`.
 - **Kept:** `daily/` 35 days, `monthly/` (the first of each month) 400 days, by the bucket's lifecycle rules.
 - **The key** that opens a backup is `.local/backup/backup-key.pem` on the owner's computer and a copy the owner keeps elsewhere. It is nowhere else: without it every backup is useless.
 - GitHub e-mails when a run fails. It also turns schedules off after 60 days without a commit: `gh workflow enable backup.yml`.
