@@ -56,6 +56,8 @@ export const auth = betterAuth({
   // Applies to HTTP requests to /api/auth/* only, not to auth.api calls made on the server; so
   // sign-in, sign-up and password reset go through the client (lib/auth-client.ts).
   rateLimit: { enabled: true, storage: "database" },
+  // Cloudflare sets the first one itself, so a visitor cannot forge it. Without an address every visitor shares one limit.
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-in/email") {

@@ -1,8 +1,16 @@
 # Deployment and Operations
 
-Status: 2026-12-21. A **synthetic-data demo** runs on Render (D-020); the pilot plan below is unchanged. Production actions require owner approval (Approval Gate B).
+Status: 2026-12-25. The live site, a **synthetic-data demo**, runs on Cloudflare Workers + Neon (D-030). The pilot parts below (backups, monitoring) are still a plan.
 
-## Render demo (D-020)
+## Live site (D-030)
+
+- https://nasiya-platform.nasiya-uz.workers.dev: Worker `nasiya-platform`, settings in `wrangler.jsonc`. `worker/index.ts` hands every request to one Durable Object, which runs the whole Next.js app (30 s of CPU per request on the free plan; a plain free Worker has 10 ms, too little for a page or for scrypt).
+- Database: Neon project `nasiya`, Postgres 18, AWS Frankfurt. The default branch is the live data; the branch `trial` holds test stores. `nasiya_owner` owns the schema, the app signs in as `nasiya_app`; both were made with SQL, because roles made in the Neon console bypass RLS.
+- Worker secrets: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, set by `npm run cloudflare:secrets` (reads the owner's address from stdin). Running it again signs everybody out.
+- Daily job: a Cron Trigger at 04:00 UTC (09:00 in Tashkent) calls `/api/jobs/daily`. A failed run shows in Cloudflare.
+- Free limits: 100,000 requests a day; 13,000 GB-s of Durable Object time a day (one object that never sleeps uses 10,800); Neon keeps 6 hours of history.
+
+## Render demo (D-020), the old site
 
 - `render.yaml` (Blueprint): free Postgres 18 `nasiya-db` (Frankfurt, private network only) and free web service `nasiya-platform` built from `platform/foundation`; a push does not start a deploy (checked 2026-12-23), so start it by hand in Render.
 - Build: `npm ci && npm run build`. Start: `npm run start:render` (`scripts/render-start.ts`): creates or updates the `nasiya_app` role, applies migrations as the schema owner, then runs `next start` as `nasiya_app` with `BETTER_AUTH_URL` = Render's external URL.
@@ -11,12 +19,11 @@ Status: 2026-12-21. A **synthetic-data demo** runs on Render (D-020); the pilot 
 
 ## Release
 
-The skill `chiqar` follows this. Merging to `platform/foundation` does not start a deploy on Render.
+The skill `chiqar` follows this. A merge does not deploy by itself: the release runs on the owner's computer, where wrangler is signed in and `.local/neon-owner.url` holds the schema owner's address. A cloud thread stops after the merge and says that the release is still to do.
 
-1. After the merge deploy the web service `nasiya-platform-sjk8` with the Render connector (`trigger_deploy`) and wait for the status `live`, about two minutes.
-2. The free instance may still answer with the old version for half a minute after `live`, and a sleeping one needs up to a minute for its first answer. Wait until the changed page is new, then check it.
-3. "Database ready." in the log means the migrations ran.
-4. Broken: deploy the previous commit again, then look for the cause. A migration the previous build cannot run on has no such way back, so it needs the owner's yes first.
+1. After the merge: `git switch platform/foundation`, `git pull`, `npm run release`, about a minute. It builds, applies the migrations and deploys; it refuses code that is not merged. `npm run release -- --build` only builds the package.
+2. Check the changed page on the live site. Errors: `npx wrangler tail --status error`, or the Worker's logs in Cloudflare.
+3. Broken: `npx wrangler rollback` brings the previous version back, then look for the cause. The database does not go back, so a migration the previous build cannot run on needs the owner's yes first.
 
 ## Providers (pilot candidates) — checked 2026-12-21
 

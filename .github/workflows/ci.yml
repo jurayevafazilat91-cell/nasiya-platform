@@ -53,7 +53,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run db:migrate
-      - run: npm run build
+      # Runs `next build` and packs the result for Cloudflare Workers.
+      - run: npx opennextjs-cloudflare build
+      - name: Sign up on the built site in the Workers runtime
+        run: |
+          printf 'DATABASE_URL=%s\nBETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=http://localhost:8787\nAUTH_EMAIL_VERIFICATION=off\n' "$DATABASE_URL" "$BETTER_AUTH_SECRET" > .dev.vars
+          npx wrangler dev --port 8787 > wrangler.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8787/sign-in
+          curl -sf --retry 0 -o /dev/null -H 'content-type: application/json' -H 'origin: http://localhost:8787' \
+            -d '{"name":"CI","email":"ci@example.test","password":"ci-password-1"}' http://localhost:8787/api/auth/sign-up/email || { tail -40 wrangler.log; exit 1; }
       # Fails on high or critical. The known moderate esbuild advisory (via drizzle-kit, never run in
       # production) is tracked in docs/RISKS_AND_OPEN_QUESTIONS.md (R13).
       - run: npm audit --omit=dev --audit-level=high

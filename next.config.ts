@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
+  // pg loads its socket for Cloudflare Workers only there, so Next.js does not see the package.
+  outputFileTracingIncludes: { "/**": ["./node_modules/pg-cloudflare/**/*"] },
   async headers() {
     return [
       {

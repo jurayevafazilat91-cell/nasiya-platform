@@ -10,7 +10,7 @@ One Next.js application (modular monolith) + one PostgreSQL database + one objec
 Browser (seller / customer / public)
         │ HTTPS
         ▼
-Next.js App Router (Vercel functions, fra1)
+Next.js App Router (Cloudflare Workers, one Durable Object in Frankfurt, D-030)
   ├─ routes: / and (auth) public · /app/{slug} seller · /p/{slug}/{token} customer
   ├─ server actions / route handlers  ── thin: requireMember → parse → call service
   ├─ server/ services (sales, agreements, payments, …)
@@ -79,8 +79,8 @@ Idempotent operations (sale completion, payment, refund) take a client-generated
 |---|---|---|---|
 | Local | PostgreSQL 18 on the developer machine | Local filesystem adapter | Synthetic seed |
 | CI | PostgreSQL service container (GitHub Actions) | Filesystem adapter | Test fixtures |
-| Preview | Neon branch | R2 test bucket | Synthetic |
-| Pilot/prod | Neon `aws-eu-central-1` | R2 EU | Real — **only after G1** |
+| Trial | Neon branch `trial` | — | Synthetic |
+| Live | Neon `aws-eu-central-1`, app on Cloudflare Workers (D-030) | R2 EU, not set up yet | Synthetic; real **only after G1** |
 
 Neon pooled vs direct connections and the chosen driver are validated in Phase 1 by an automated RLS-under-pooler test before any module is built.
 
