@@ -20,7 +20,7 @@
     "check": "node scripts/check.mjs",
     "i18n": "node scripts/i18n.mjs",
     "shots": "tsx --conditions=react-server scripts/shots.mts",
-    "build:cloudflare": "opennextjs-cloudflare build",
+    "release": "tsx scripts/release.ts",
     "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "@/db/schema";
 import { env } from "@/lib/env";
+import { joinPackets } from "@/server/join-packets";
 
 // One pool per process; reused across dev hot reloads.
 const globalForDb = globalThis as unknown as { nasiyaPool?: Pool };
@@ -12,7 +13,10 @@ if (env.NODE_ENV !== "production") globalForDb.nasiyaPool = pool;
 // A connection the server closes while idle emits "error", which nobody else handles: the pool opens a new one.
 if (pool.listenerCount("error") === 0) {
   pool.on("error", (e) => console.warn("Idle database connection closed:", e.message));
-  pool.on("connect", (client) => client.on("error", () => {}));
+  pool.on("connect", (client) => {
+    client.on("error", () => {});
+    joinPackets((client as unknown as { connection: { stream: Parameters<typeof joinPackets>[0] } }).connection.stream);
+  });
 }
 
 // Connected as nasiya_app: tenant tables return no rows unless a context is set (withContext).

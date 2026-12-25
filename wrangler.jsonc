@@ -5,7 +5,17 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Next to the Neon database (AWS Frankfurt).
+  "placement": { "region": "aws:eu-central-1" },
+  // The daily job: 09:00 in Tashkent.
+  "triggers": { "crons": ["0 4 * * *"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "AppServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppServer"] }],
+  // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`.
+  "vars": {
+    "BETTER_AUTH_URL": "https://nasiya-platform.nasiya-uz.workers.dev",
+    // No email provider yet: synthetic data only (gate G1).
+    "AUTH_EMAIL_VERIFICATION": "off"
+  },
   "observability": { "enabled": true }
 }

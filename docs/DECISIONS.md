@@ -231,3 +231,12 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **Memberships.** The account that opened the store (signs in by email, oldest) stays; other members became `removed`, former staff logins and their sessions are gone. A store the platform had suspended stays closed.
 - **Not backward compatible:** the previous build cannot run on the new schema. Going back means moving the archive back first, then the old build. During a deploy the old instance may answer with errors for a moment; accepted for the demo.
 - **Motion** only on the start page: the entrance plays once per browser session (session cookie `dashboard-seen`, no personal data) and ends within a second; later openings fade in 0.15 s; the payment form can be interrupted. With reduced motion nothing moves. No new dependency.
+
+## D-030 — Cloudflare Workers + Neon, the app in one Durable Object (2026-12-25, requested and approved by the owner: "Cloudflare bepul ($0) + Neon ($0) ga o'tamiz")
+
+- **Why.** Render's free database stops on 2027-01-20 and its free service sleeps. Cloudflare and Neon cost nothing and have no end date.
+- **How.** `@opennextjs/cloudflare` packs the Next.js build. A free Worker may use 10 ms of CPU per request; a page takes 20–60 ms and a scrypt sign-in about 80 ms. A Durable Object may use 30 s, so the Worker only passes requests to one object. This keeps scrypt instead of a weaker password hash.
+- **One object for all stores** is a bottleneck by design: one thread. Enough for 1–3 stores; more would need several objects (by store) or a paid plan with plain Workers.
+- **Trial on the live platform, 2026-12-25:** sign-up, store, product, customer, sale 6 × 500 000, payment 700 000 = 500 000 + 200 000; then 200 requests by 5 and 200 by 20 at a time, none failed, median 0.3 s and 0.5 s, 95 % within 0.5 s and 0.8 s, measured from Uzbekistan.
+- **What had to be fixed.** `pg` sends a query as five packets, and its Cloudflare socket cannot join them, which cost about 50 ms per query (`server/join-packets.ts`, node-postgres #3850). An object never moves from the city it was first opened in, so the name `a1` in `worker/index.ts` is one that landed in Frankfurt, next to the database.
+- **Rejected:** PBKDF2 to fit into 10 ms (weaker, and pages do not fit anyway); staying on Render with a Neon database (kept as the way back).
