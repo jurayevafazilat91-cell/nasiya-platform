@@ -1,5 +1,6 @@
 import { type AddressInfo, connect, createServer } from "node:net";
 import { describe, expect, it } from "vitest";
+import { buttonLetter } from "@/server/adapters/letter";
 import { sendSmtp } from "@/server/adapters/smtp";
 
 // A mail server that answers like Gmail and records what it was told. `refuse` answers one command with an error.
@@ -56,6 +57,28 @@ describe("SMTP", () => {
     expect(words.every(([word]) => word.length <= 75)).toBe(true);
     expect(words.map(([, word]) => decode(word)).join("")).toBe(email.subject);
     expect(decode(body)).toBe(email.text);
+  });
+
+  it("sends the plain text first and the button after it", async () => {
+    const server = await mailServer();
+    const url = "https://example.test/verify?token=a.b-c&callbackURL=%2Fapp";
+    const words = { title: "Tasdiqlang", lead: "1 soat", button: 'Bosing "<b>"' };
+    const letter = buttonLetter({ uz: words, ru: { ...words, title: "Подтвердите" }, url });
+    await sendSmtp(server.socket, login, { ...email, ...letter });
+    server.close();
+    const message = server.said[5];
+    const boundary = /multipart\/alternative;\r\n boundary="(.+)"/.exec(message)![1];
+    const [, plain, html, end] = message.split(`--${boundary}`);
+    expect(plain).toContain("Content-Type: text/plain");
+    expect(html).toContain("Content-Type: text/html");
+    expect(end).toBe("--");
+    const body = (piece: string) => decode(piece.split("\r\n\r\n")[1]);
+    expect(body(plain)).toBe(letter.text);
+    expect(body(plain)).toContain(`\n${url}\n`);
+    expect(body(html)).toBe(letter.html);
+    expect(body(html)).toContain('href="https://example.test/verify?token=a.b-c&amp;callbackURL=%2Fapp"');
+    expect(body(html)).not.toContain("<b>");
+    expect(message.split("\r\n").every((line) => line.length <= 78)).toBe(true);
   });
 
   it("reports a refusal by its code, without the address or the password", async () => {

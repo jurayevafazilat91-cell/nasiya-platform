@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { account, auditLogs, rateLimit, session, user, verification } from "@/db/schema";
 import { env } from "@/lib/env";
 import { sendEmail, type Email } from "@/server/adapters/email";
+import { buttonLetter } from "@/server/adapters/letter";
 import { db } from "@/server/db";
 
 // Not awaited, so response timing does not reveal whether an account exists.
@@ -39,7 +40,11 @@ export const auth = betterAuth({
       sendInBackground({
         to: user.email,
         subject: "Parolni tiklash / Восстановление пароля",
-        text: `Parolni tiklash uchun havola (1 soat amal qiladi):\nСсылка для восстановления пароля (действует 1 час):\n\n${url}`,
+        ...buttonLetter({
+          uz: { title: "Yangi parol qoʻying", lead: "Tugma 1 soat ishlaydi. Buni siz soʻramagan boʻlsangiz, xatga eʼtibor bermang: parolingiz oʻzgarmaydi.", button: "Yangi parol qoʻyish" },
+          ru: { title: "Задайте новый пароль", lead: "Кнопка работает 1 час. Если вы этого не просили, ничего не делайте: пароль не изменится.", button: "Задать новый пароль" },
+          url,
+        }),
       }),
     onPasswordReset: async ({ user }) => auditAuthEvent("auth.password_reset", user.id),
   },
@@ -50,7 +55,11 @@ export const auth = betterAuth({
       sendInBackground({
         to: user.email,
         subject: "Emailni tasdiqlang / Подтвердите email",
-        text: `Emailni tasdiqlash uchun havola (1 soat amal qiladi):\nСсылка для подтверждения email (действует 1 час):\n\n${url}`,
+        ...buttonLetter({
+          uz: { title: "Emailingizni tasdiqlang", lead: "Tugmani bossangiz, saytga kirasiz. U 1 soat ishlaydi. Roʻyxatdan oʻtmagan boʻlsangiz, xatga eʼtibor bermang.", button: "Emailni tasdiqlash" },
+          ru: { title: "Подтвердите email", lead: "Нажмите кнопку, чтобы войти на сайт. Она работает 1 час. Если вы не регистрировались, ничего не делайте.", button: "Подтвердить email" },
+          url,
+        }),
       }),
   },
   // Applies to HTTP requests to /api/auth/* only, not to auth.api calls made on the server; so
