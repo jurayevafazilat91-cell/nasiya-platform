@@ -20,7 +20,8 @@
     "check": "node scripts/check.mjs",
     "i18n": "node scripts/i18n.mjs",
     "shots": "tsx --conditions=react-server scripts/shots.mts",
-    "build:cloudflare": "opennextjs-cloudflare build"
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts"
   },
   "dependencies": {
     "better-auth": "1.7.31",
