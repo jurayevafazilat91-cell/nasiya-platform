@@ -8,8 +8,10 @@ const schema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
-  // "off" only on the Render demo, which has no email provider (DECISIONS D-020).
+  // "off" only while the site has no SMTP_URL.
   AUTH_EMAIL_VERIFICATION: z.enum(["on", "off"]).default("on"),
+  // The mailbox that sends sign-up and password letters, smtps://user:password@host (`npm run email:setup`).
+  SMTP_URL: z.url({ protocol: /^smtps$/ }).optional(),
   // Bearer token of the daily job (/api/jobs/daily); without it the endpoint is off.
   CRON_SECRET: z.string().min(32).optional(),
 });

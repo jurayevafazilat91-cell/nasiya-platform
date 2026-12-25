@@ -22,7 +22,8 @@
     "shots": "tsx --conditions=react-server scripts/shots.mts",
     "release": "tsx scripts/release.ts",
     "backup:restore": "tsx scripts/restore-backup.ts",
-    "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts"
+    "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts",
+    "email:setup": "tsx scripts/email-setup.ts"
   },
   "dependencies": {
     "better-auth": "1.7.31",

@@ -168,7 +168,7 @@
     "slugHint": "Kichik lotin harflari, raqamlar va chiziqcha, 3–40 belgi.",
     "submit": "Roʻyxatdan oʻtish",
     "haveAccount": "Hisobingiz bormi?",
-    "checkEmail": "Emailingizga tasdiqlash havolasi yuborildi. Tasdiqlagach, tizimga kiring."
+    "checkEmail": "Emailingizga havola yubordik. Uni bossangiz, tizimga kirasiz. Xat koʻrinmasa, Spam papkasini ham qarang."
   },
   "signIn": {
     "title": "Tizimga kirish",
@@ -210,7 +210,7 @@
     "slug": "Faqat kichik lotin harflari, raqamlar va chiziqcha, 3–40 belgi.",
     "slugTaken": "Bu manzil band. Boshqasini tanlang.",
     "invalidCredentials": "Email yoki parol notoʻgʻri.",
-    "emailNotVerified": "Avval emailingizni tasdiqlang.",
+    "emailNotVerified": "Email hali tasdiqlanmagan. Havolani qayta yubordik: xatni oching va uni bosing.",
     "signUpFailed": "Hisob yaratilmadi. Bu email bilan hisob boʻlsa, tizimga kiring yoki parolni tiklang.",
     "resetFailed": "Havola eskirgan yoki notoʻgʻri. Yangisini soʻrang.",
     "tooManyRequests": "Urinishlar juda koʻp. Birozdan soʻng qayta urining.",

@@ -247,3 +247,11 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **A small Worker in front of the bucket** instead of an R2 token in GitHub: it can only add, so a stolen secret cannot read or delete backups, and the owner had no token to make. Limit: 100 MB per dump (0.2 MB today).
 - **A role of its own**, `nasiya_backup`: `pg_read_all_data` and BYPASSRLS, read-only. The schema owner cannot make a full dump, because RLS is forced on it too.
 - **Found by the drill:** a dump of Neon does not restore on other PostgreSQL as it is (column option `pg_attver`, default privileges of `cloud_admin`). `scripts/restore-backup.ts` takes these lines out.
+
+## D-032 — Letters from a Gmail mailbox of its own over SMTP (2026-12-25, the owner asked for the strongest free option)
+
+- **Why Gmail.** Without a domain of our own it is the only free way whose letters are signed by the domain they come from (gmail.com) and leave from Google's servers. Resend and Cloudflare do not write to strangers without a domain; Brevo replaces the sender with an address at brevosend.com and adds its logo; free domains have a bad name with spam filters.
+- **How.** `server/adapters/smtp.ts` speaks SMTP over `node:tls` to port 465, about 40 lines, no new dependency. Checked on 2026-12-25 from Cloudflare's network: Gmail answers in 135 ms.
+- **A separate account**, used for nothing else: its address is visible in every letter, and an app password opens the whole mailbox. Google advises against app passwords in general; the alternative, OAuth, needs a Google Cloud project and stops on a password change just the same.
+- **Limits.** About 500 letters a day. Sign-up, password reset and a repeated link are limited to 5 an hour per client.
+- **Way up.** A domain (a .uz one costs 35 000 soʻm a year) and Resend: another `SMTP_URL` and a sender address of its own.

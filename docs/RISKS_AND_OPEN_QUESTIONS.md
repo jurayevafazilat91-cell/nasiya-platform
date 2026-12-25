@@ -28,7 +28,7 @@ Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated
 | R11 | Retail stores with unstable internet lose work | Medium | Medium | Idempotent retries in MVP; offline queue is a later phase |
 | R12 | Everything runs in one Durable Object on the free plan: when a daily limit is reached, the site answers with errors until 00:00 UTC | Low with 1–3 stores | High | Watch the usage in Cloudflare; Workers Paid ($5 a month) lifts the limits |
 | R13 | `npm audit`: 4 moderate advisories (GHSA-67mh-4wv8-2f99, esbuild ≤0.24.2) reached only through `drizzle-kit` → `@esbuild-kit/*`, the migration CLI. npm also counts it under `--omit=dev` because `better-auth` declares `drizzle-kit` as an optional peer. The advisory concerns esbuild's dev server, which nothing here starts; `audit fix --force` would downgrade drizzle-kit | Low | Low | Not imported by the app bundle; CI audit fails on high+; re-check on each drizzle-kit release |
-| R14 | No production email provider yet: production sign-up needs email verification and password reset needs delivery | Certain before pilot | High | `server/adapters/email.ts` fails closed in production; choose a provider before G1 sign-off |
+| R14 | Letters leave from one free Gmail mailbox (D-032): Google may block it, and it stops at some 500 letters a day | Low at 1–3 stores | High: no sign-up, no password reset | 5 requests an hour per client; "Email delivery failed" in the Worker log; move to a provider with our own domain by changing `SMTP_URL` |
 | R15 | In production (email verification on), a new owner's store name and slug are not kept between sign-up and first sign-in; they re-enter them on `/app/new` | Medium | Low | Acceptable for pilot; store pending store details with the account if it becomes a problem |
 
 ## Open questions
@@ -42,4 +42,4 @@ Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated
 | Q-L5 | Is a paper agreement plus staff-recorded acknowledgement acceptable proof? Is E-IMZO needed? | Counsel | Paper signature in MVP |
 | Q-L6 | Content of LRU-1173 (e-commerce amendments) relevant to storefronts | Research + counsel | Storefront shows catalog only, no online orders |
 | Q-P1 | Subscription prices and quotas | Owner + market test | Configurable plan table; no prices hard-coded |
-| Q-P2 | Transactional email provider | Owner (account) | Chosen in Phase 1 by data-processing terms and free allowance |
+| Q-P2 | Transactional email provider | Owner (account) | Gmail, D-032. Counsel: store owners' addresses pass through Google |
