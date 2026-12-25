@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm
 import { agreements, creditEntries, customers, outbox, payments, portalTokens, refunds, sales } from "@/db/schema";
 import type { Tx } from "@/server/db";
 import { customerAgreements } from "@/server/services/agreements";
-import { audit, inTenant, outer, requireId, ServiceError } from "@/server/services/context";
+import { audit, inTenant, LIST_LIMIT, outer, requireId, ServiceError } from "@/server/services/context";
 import { contains } from "@/server/services/catalog";
 import type { Membership } from "@/server/services/tenancy";
 
@@ -24,7 +24,7 @@ export async function listCustomers(actor: Membership, filter: { q?: string } = 
   return inTenant(actor, (tx) => {
     const q = filter.q?.trim();
     const digits = q?.replace(/\D/g, "") ?? "";
-    const match = q ? or(ilike(customers.fullName, contains(q)), digits.length >= 4 ? sql`${customers.phone} like ${`%${digits}%`}` : undefined) : undefined;
+    const match = q ? or(ilike(customers.fullName, contains(q)), ...(digits.length >= 4 ? [ilike(customers.phone, `%${digits}%`), ilike(customers.phone2, `%${digits}%`)] : [])) : undefined;
     return tx
       .select({
         id: customers.id,
@@ -36,7 +36,7 @@ export async function listCustomers(actor: Membership, filter: { q?: string } = 
       .from(customers)
       .where(and(liveCustomer, match))
       .orderBy(desc(customers.createdAt))
-      .limit(200);
+      .limit(LIST_LIMIT);
   });
 }
 

@@ -18,7 +18,11 @@ export class AppServer extends DurableObject<Env> {
 const app = (env: Env) => env.APP.getByName("a1");
 
 export default {
-  fetch: (request, env) => app(env).fetch(request),
+  fetch(request, env) {
+    // workers.dev answers plain http too; a password must not travel that way. The local runtime has only http.
+    if (request.url.startsWith("http:") && env.BETTER_AUTH_URL.startsWith("https:")) return Response.redirect(request.url.replace("http:", "https:"), 308);
+    return app(env).fetch(request);
+  },
   // The daily job, at the time in wrangler.jsonc. A failure shows as a failed run in Cloudflare.
   async scheduled(_event, env) {
     const response = await app(env).fetch(`${env.BETTER_AUTH_URL}/api/jobs/daily`, { method: "POST", headers: { authorization: `Bearer ${env.CRON_SECRET}` } });

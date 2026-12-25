@@ -8,6 +8,7 @@ import { businessDate, formatDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { duplicateGroups, listCustomers } from "@/server/services/customers";
+import { LIST_LIMIT } from "@/server/services/context";
 import { createCustomerAction } from "./actions";
 
 export default async function CustomersPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
@@ -72,6 +73,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
                 </tbody>
               </table>
             </div>
+            {list.length >= LIST_LIMIT && <p className="mt-4 text-xs text-dim">{c("limited", { count: LIST_LIMIT })}</p>}
           </Card>
         </div>
         <Card id="add" className="h-fit scroll-mt-24">

@@ -292,7 +292,8 @@
     "serialRepeated": "Bitta IMEI yoki seriya raqami savatga ikki marta kiritilgan.",
     "deleteNotConfirmed": "Oʻchirishni tasdiqlash uchun belgini qoʻying.",
     "customerHasDebt": "Bu mijozda ochiq nasiya bor. Avval uni yoping yoki bekor qiling.",
-    "customerHasCredit": "Mijoz balansida pul bor. Avval uni qaytaring."
+    "customerHasCredit": "Mijoz balansida pul bor. Avval uni qaytaring.",
+    "keyReused": "Bu amal allaqachon saqlangan, lekin boshqa maʼlumot bilan. Sahifani yangilang va oxirgi amallarni tekshiring."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -314,7 +315,8 @@
       "card": "Karta",
       "transfer": "Oʻtkazma",
       "credit": "Mijoz balansi"
-    }
+    },
+    "limited": "Faqat {count} tasi koʻrsatildi. Qolganini qidiruv orqali toping."
   },
   "storeNav": {
     "label": "Doʻkon boʻlimlari",
