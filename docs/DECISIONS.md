@@ -262,7 +262,7 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **How it moves.** `components/silk-scene.ts` treats the picture as a height field on a grid of about 5 000 points: travelling waves, ripples from the pointer, and a gust on arrival and between sign-in and sign-up. A moving eye and a moving light make it look solid.
 - **No three.js here.** The owner's browsers often have WebGL switched off (D-028). The arithmetic is therefore ordinary code, and only the last step has two versions: a small WebGL 2 shader, or the processor at a lower resolution and every second frame, which lowers its resolution further if it is too slow. No new dependency.
 - **At rest.** The still picture (43 KB) comes with the page; reduced motion, no JavaScript or a failed download leave it there, lit.
-- **Apple** is in the picture but not connected: the button says so. It needs a paid developer account. Google: D-034.
+- **Apple** is in the picture but not on the page: the owner had the button removed (2026-12-25), it needs a paid developer account. Google: D-034.
 
 ## D-034 — Sign-in with Google (2026-12-25, approved by the owner: "Ha, ulaymiz")
 
