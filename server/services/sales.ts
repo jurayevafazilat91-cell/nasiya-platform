@@ -134,9 +134,19 @@ export async function completeSale(actor: Membership, input: SaleInput) {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.idempotencyKey)) throw new ServiceError("badRequest");
   return inTenant(actor, async (tx) => {
     await lockKey(tx, actor.tenant.id, "sale", input.idempotencyKey);
-    const [done] = await tx.select({ id: sales.id }).from(sales).where(eq(sales.idempotencyKey, input.idempotencyKey));
+    const [done] = await tx.select().from(sales).where(eq(sales.idempotencyKey, input.idempotencyKey));
     if (done) {
-      const [agreement] = await tx.select({ id: agreements.id }).from(agreements).where(eq(agreements.saleId, done.id));
+      const [agreement] = await tx.select().from(agreements).where(eq(agreements.saleId, done.id));
+      // The first answer was lost and the cart changed since: opening the first sale would hide the difference.
+      const sold = await tx.select().from(saleItems).where(eq(saleItems.saleId, done.id));
+      const cart = (lines: SaleLine[]) => lines.map((l) => `${l.variantId} ${l.serial?.trim() || l.qty} ${l.discount}`).sort().join("\n");
+      const same =
+        done.type === input.type &&
+        done.customerId === (input.customerId ?? null) &&
+        (done.type === "installment" || done.method === (input.method ?? "cash")) &&
+        cart(sold) === cart(input.lines) &&
+        (!agreement || (agreement.markup === input.terms?.markup && agreement.downPayment === input.terms.downPayment && agreement.installmentsCount === input.terms.count && agreement.firstDueDate === input.terms.firstDue));
+      if (!same) throw new ServiceError("keyReused");
       return { id: done.id, agreementId: agreement?.id ?? null, replay: true };
     }
     const settings = await loadSettings(tx);
@@ -268,9 +278,11 @@ export async function cancelInstallmentSale(actor: Membership, saleId: string, r
     const sale = await lockSale(tx, saleId);
     if (sale.type !== "installment") throw new ServiceError("badRequest");
     if (sale.status !== "completed") throw new ServiceError("saleClosed");
-    const [a] = await tx.select({ id: agreements.id, status: agreements.status, paid: agreementPaid }).from(agreements).where(eq(agreements.saleId, saleId)).for("update", { of: agreements });
+    const [a] = await tx.select({ id: agreements.id, status: agreements.status }).from(agreements).where(eq(agreements.saleId, saleId)).for("update");
     if (!a || a.status === "cancelled") throw new ServiceError("saleClosed");
-    if (a.paid > 0n) throw new ServiceError("paymentsExist");
+    // A statement of its own: the one that waits for the lock does not see a payment recorded meanwhile.
+    const [{ paid }] = await tx.select({ paid: agreementPaid }).from(agreements).where(eq(agreements.id, a.id));
+    if (paid > 0n) throw new ServiceError("paymentsExist");
     const now = new Date();
     await tx.update(agreements).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(agreements.id, a.id));
     await tx.update(sales).set({ status: "cancelled", cancelledAt: now, cancelReason: reason }).where(eq(sales.id, saleId));

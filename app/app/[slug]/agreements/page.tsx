@@ -6,7 +6,8 @@ import { FilterChips } from "@/components/store-nav";
 import { Badge, Card, table } from "@/components/ui";
 import { businessDate, formatDate } from "@/lib/dates";
 import { requireMember } from "@/server/auth/session";
-import { type AgreementView, listAgreements } from "@/server/services/agreements";
+import { type AgreementView, countAgreements, listAgreements } from "@/server/services/agreements";
+import { LIST_LIMIT } from "@/server/services/context";
 
 const VIEWS = ["all", "overdue", "pending", "active", "completed", "disputed", "cancelled"] as const;
 
@@ -14,7 +15,7 @@ export default async function AgreementsPage({ params, searchParams }: { params:
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const member = await requireMember(slug);
   const view = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as AgreementView | "all") : "all";
-  const [t, c, list, all] = await Promise.all([getTranslations("agreements"), getTranslations("common"), listAgreements(member, { q: sp.q, view }), listAgreements(member, { q: sp.q })]);
+  const [t, c, list, counts] = await Promise.all([getTranslations("agreements"), getTranslations("common"), listAgreements(member, { q: sp.q, view }), countAgreements(member, sp.q)]);
   const base = `/app/${slug}`;
   const href = (v: string) => `${base}/agreements?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), view: v })}`;
 
@@ -27,7 +28,7 @@ export default async function AgreementsPage({ params, searchParams }: { params:
           </SearchForm>
           <FilterChips
             label={t("filter")}
-            items={VIEWS.map((v) => ({ href: href(v), label: v === "all" ? c("all") : t(`views.${v}`), count: v === "all" ? all.length : all.filter((a) => a.view === v).length, active: view === v }))}
+            items={VIEWS.map((v) => ({ href: href(v), label: v === "all" ? c("all") : t(`views.${v}`), count: counts[v], active: view === v }))}
           />
         </div>
       </PageHero>
@@ -78,6 +79,7 @@ export default async function AgreementsPage({ params, searchParams }: { params:
             </tbody>
           </table>
         </div>
+        {list.length >= LIST_LIMIT && <p className="mt-4 text-xs text-dim">{c("limited", { count: LIST_LIMIT })}</p>}
       </Card>
     </>
   );

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { productVariants, products } from "@/db/schema";
-import { audit, inTenant, mapPgError, outer, requireId, ServiceError } from "@/server/services/context";
+import { audit, inTenant, LIST_LIMIT, mapPgError, outer, requireId, ServiceError } from "@/server/services/context";
 import type { Membership } from "@/server/services/tenancy";
 
 // Catalog (PRD C-1, C-2): products, their variants and prices. There is no stock count (D-027).
@@ -23,7 +23,7 @@ export async function listProducts(actor: Membership, filter: { q?: string } = {
           sql`exists (select 1 from product_variants v where v.product_id = ${outer(products.id)} and (v.sku ilike ${contains(q)} or v.barcode = ${q}))`,
         )
       : undefined;
-    const list = await tx.select().from(products).where(match).orderBy(desc(products.isActive), asc(products.name)).limit(300);
+    const list = await tx.select().from(products).where(match).orderBy(desc(products.isActive), asc(products.name)).limit(LIST_LIMIT);
     if (list.length === 0) return [];
     const variants = await tx.select().from(productVariants).where(inArray(productVariants.productId, list.map((p) => p.id))).orderBy(asc(productVariants.createdAt));
     return list.map((p) => ({ ...p, variants: variants.filter((v) => v.productId === p.id) }));

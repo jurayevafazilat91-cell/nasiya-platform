@@ -72,8 +72,11 @@ export async function recordPayment(
   return inTenant(actor, async (tx) => {
     // FI-8: a double-submitted form waits here, then finds the first payment.
     await lockKey(tx, actor.tenant.id, "payment", input.idempotencyKey);
-    const [done] = await tx.select({ id: payments.id }).from(payments).where(eq(payments.idempotencyKey, input.idempotencyKey));
-    if (done) return { id: done.id, replay: true };
+    const [done] = await tx.select().from(payments).where(eq(payments.idempotencyKey, input.idempotencyKey));
+    if (done) {
+      if (done.agreementId !== input.agreementId || done.amount !== input.amount || done.method !== input.method) throw new ServiceError("keyReused");
+      return { id: done.id, replay: true };
+    }
     const [a] = await tx.select().from(agreements).where(eq(agreements.id, input.agreementId)).for("update");
     if (!a) throw new ServiceError("notFound");
     if (a.status !== "active" && a.status !== "disputed") throw new ServiceError("agreementNotActive");
@@ -122,8 +125,11 @@ export async function refundCredit(
   if (input.amount <= 0n) throw new ServiceError("amountInvalid");
   return inTenant(actor, async (tx) => {
     await lockKey(tx, actor.tenant.id, "refund", input.idempotencyKey);
-    const [done] = await tx.select({ id: refunds.id, number: refunds.number }).from(refunds).where(eq(refunds.idempotencyKey, input.idempotencyKey));
-    if (done) return { id: done.id, number: done.number, replay: true };
+    const [done] = await tx.select().from(refunds).where(eq(refunds.idempotencyKey, input.idempotencyKey));
+    if (done) {
+      if (done.customerId !== input.customerId || done.amount !== input.amount || done.method !== input.method) throw new ServiceError("keyReused");
+      return { id: done.id, number: done.number, replay: true };
+    }
     const [c] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, input.customerId));
     if (!c) throw new ServiceError("notFound");
     await lockCredit(tx, actor, input.customerId);

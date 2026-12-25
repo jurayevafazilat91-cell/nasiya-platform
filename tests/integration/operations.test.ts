@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { productVariants, scheduleItems } from "@/db/schema";
+import { agreements, productVariants, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
 import { withContext } from "@/server/db";
-import { confirmAgreement, getAgreement, listAgreements, setDisputed } from "@/server/services/agreements";
+import { confirmAgreement, countAgreements, getAgreement, listAgreements, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
-import { ServiceError } from "@/server/services/context";
+import { inTenant, ServiceError } from "@/server/services/context";
 import { createCustomer, deleteCustomer, getCustomer, listCustomers, mergeCustomers } from "@/server/services/customers";
-import { getPayment, recordPayment, refundCredit, reversePayment } from "@/server/services/payments";
+import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment } from "@/server/services/payments";
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
@@ -102,6 +102,19 @@ describe("cash sales", () => {
     expect(a.id).toBe(b.id);
     expect([a.replay, b.replay].sort()).toEqual([false, true]);
     expect(await adminQuery("select id from sales where tenant_id = $1 and idempotency_key = $2", [t.tenantId, input.idempotencyKey])).toHaveLength(1);
+  });
+
+  it("refuses a used key when the cart changed after the first answer was lost", async () => {
+    const sale = { type: "cash" as const, method: "cash" as const, lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() };
+    const first = await completeSale(owner, sale);
+    expect(await completeSale(owner, sale)).toMatchObject({ id: first.id, replay: true });
+    await rejects(completeSale(owner, { ...sale, lines: [{ variantId: cableVariant, qty: 2, discount: 0n }] }), "keyReused");
+    await rejects(completeSale(owner, { ...sale, customerId }), "keyReused");
+    const terms = { markup: 0n, downPayment: 0n, count: 3, firstDue: addMonthsClamped(today, 1), downMethod: "cash" as const };
+    const credit = { customerId, type: "installment" as const, lines: [{ variantId: phoneVariant, serial: imei(), qty: 1, discount: 0n }], idempotencyKey: key(), terms };
+    const agreement = await completeSale(owner, credit);
+    expect(await completeSale(owner, credit)).toEqual({ ...agreement, replay: true });
+    await rejects(completeSale(owner, { ...credit, terms: { ...terms, count: 6 } }), "keyReused");
   });
 
   it("limits every discount to the store's setting", async () => {
@@ -219,6 +232,36 @@ describe("installment agreements and payments", () => {
     expect(a.id).toBe(b.id);
     expect((await getAgreement(owner, sale.agreementId!)).paid).toBe(100_000n);
   });
+
+  it("refuses a used key for a different payment or refund instead of showing the first one", async () => {
+    const sale = await installment({ markup: 0n, downPayment: 0n, count: 2 });
+    await confirmAgreement(owner, sale.agreementId!, false);
+    const payment = { agreementId: sale.agreementId!, amount: 100_000n, method: "cash" as const, idempotencyKey: key() };
+    await recordPayment(owner, payment);
+    await rejects(recordPayment(owner, { ...payment, amount: 200_000n }), "keyReused");
+    await rejects(recordPayment(owner, { ...payment, method: "card" }), "keyReused");
+    await recordPayment(owner, { ...payment, amount: 3_000_000n, idempotencyKey: key() });
+    const refund = { customerId, amount: 40_000n, method: "cash" as const, reason: "Overpaid", idempotencyKey: key() };
+    const first = await refundCredit(owner, refund);
+    expect(await refundCredit(owner, refund)).toMatchObject({ id: first.id, replay: true });
+    await rejects(refundCredit(owner, { ...refund, amount: 60_000n }), "keyReused");
+    await refundCredit(owner, { ...refund, amount: 60_000n, idempotencyKey: key() });
+  });
+
+  it("does not cancel a sale while a payment on it is being recorded", async () => {
+    const sale = await installment({ markup: 0n, downPayment: 0n, count: 2 });
+    const id = sale.agreementId!;
+    await confirmAgreement(owner, id, false);
+    let cancelling: Promise<unknown> | undefined;
+    await inTenant(owner, async (tx) => {
+      await tx.select().from(agreements).where(eq(agreements.id, id)).for("update");
+      await insertPayment(tx, owner, { agreementId: id, customerId, amount: 100_000n, method: "cash", idempotencyKey: key() });
+      cancelling = cancelInstallmentSale(owner, sale.id, "Changed their mind").catch((e: unknown) => e);
+      await new Promise((resolve) => setTimeout(resolve, 300)); // it now waits for the agreement
+    });
+    expect(await cancelling).toMatchObject({ code: "paymentsExist" });
+    expect((await getAgreement(owner, id)).agreement.status).toBe("active");
+  });
 });
 
 describe("reminders, customers, reports", () => {
@@ -278,6 +321,13 @@ describe("reminders, customers, reports", () => {
     const kept = await add("998900000078");
     await rejects(deleteCustomer(await actor(other.userId, other.slug), kept), "notFound");
     expect(await listed(kept)).toBe(true);
+  });
+
+  it("counts each view of the agreements like its list", async () => {
+    const counts = await countAgreements(owner);
+    expect(counts.all).toBeGreaterThan(3);
+    for (const [view, n] of Object.entries(counts)) expect(await listAgreements(owner, { view: view as "all" }), view).toHaveLength(n);
+    expect(await countAgreements(owner, "no such customer")).toMatchObject({ all: 0 });
   });
 
   it("reports agree with the ledger", async () => {

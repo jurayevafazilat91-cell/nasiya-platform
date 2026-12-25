@@ -6,6 +6,7 @@ import { HeroButton, PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { requireMember } from "@/server/auth/session";
 import { listProducts } from "@/server/services/catalog";
+import { LIST_LIMIT } from "@/server/services/context";
 import { createProductAction } from "./actions";
 
 export default async function ProductsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
@@ -54,6 +55,7 @@ export default async function ProductsPage({ params, searchParams }: { params: P
               </tbody>
             </table>
           </div>
+          {list.length >= LIST_LIMIT && <p className="mt-4 text-xs text-dim">{c("limited", { count: LIST_LIMIT })}</p>}
         </Card>
         <Card id="add" className="h-fit scroll-mt-24">
           <CardHeader title={t("add")} subtitle={t("addLead")} />

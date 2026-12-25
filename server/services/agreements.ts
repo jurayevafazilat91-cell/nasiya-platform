@@ -5,7 +5,7 @@ import { itemStatus } from "@/lib/installments";
 import { sum } from "@/lib/money";
 import type { Tx } from "@/server/db";
 import { contains } from "@/server/services/catalog";
-import { audit, inTenant, outer, requireId, ServiceError } from "@/server/services/context";
+import { audit, inTenant, LIST_LIMIT, outer, requireId, ServiceError } from "@/server/services/context";
 import type { Membership } from "@/server/services/tenancy";
 
 // Installment agreements (PRD E, USER_FLOWS 6). Terms and schedule are written once by
@@ -32,9 +32,22 @@ export type AgreementView = "pending" | "active" | "overdue" | "completed" | "di
 export const viewStatus = (a: { status: string; total: bigint; paid: bigint; overdue: bigint }): AgreementView =>
   a.status !== "active" ? (a.status as AgreementView) : a.paid >= a.total ? "completed" : a.overdue > 0n ? "overdue" : "active";
 
+const matching = (q = "") => {
+  const text = q.trim();
+  return text ? or(ilike(customers.fullName, contains(text)), /^\d{1,9}$/.test(text) ? eq(agreements.number, Number(text)) : undefined) : undefined;
+};
+
+// How many agreements each view has, all of them, not only the rows a list shows.
+export async function countAgreements(actor: Membership, q?: string) {
+  const row = { status: agreements.status, total: agreements.total, paid: agreementPaid, overdue: agreementOverdue(businessDate()) };
+  const rows = await inTenant(actor, (tx) => tx.select(row).from(agreements).innerJoin(customers, eq(customers.id, agreements.customerId)).where(matching(q)));
+  const counts: Record<AgreementView | "all", number> = { all: rows.length, pending: 0, active: 0, overdue: 0, completed: 0, disputed: 0, cancelled: 0 };
+  for (const r of rows) counts[viewStatus(r)]++;
+  return counts;
+}
+
 export async function listAgreements(actor: Membership, filter: { q?: string; view?: AgreementView | "all" } = {}) {
   const today = businessDate();
-  const q = filter.q?.trim();
   const byView: Record<string, SQL | undefined> = {
     pending: eq(agreements.status, "pending"),
     disputed: eq(agreements.status, "disputed"),
@@ -61,12 +74,12 @@ export async function listAgreements(actor: Membership, filter: { q?: string; vi
       .innerJoin(customers, eq(customers.id, agreements.customerId))
       .where(
         and(
-          q ? or(ilike(customers.fullName, contains(q)), /^\d{1,9}$/.test(q) ? eq(agreements.number, Number(q)) : undefined) : undefined,
+          matching(filter.q),
           filter.view && filter.view !== "all" ? byView[filter.view] : undefined,
         ),
       )
       .orderBy(desc(agreements.createdAt))
-      .limit(200);
+      .limit(LIST_LIMIT);
     return rows.map((r) => ({ ...r, view: viewStatus(r) }));
   });
 }
