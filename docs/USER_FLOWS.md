@@ -67,7 +67,7 @@ Payment → reverse → reason → reversal record; schedule statuses recompute.
 
 Customer card → merge → name the profile that stays → confirm. Agreements, payments and credit move; the merged profile's links are revoked; audit with both IDs.
 
-Deleting: customer card → tick the confirmation → delete. Without sales the profile is erased; with sales it is hidden from lists and search (`customers.removed_at`) and its links are revoked, while receipts, contracts and reports keep it.
+Deleting: customer card → tick the confirmation → delete. Without sales the profile is erased; with sales it is hidden from lists and search (`customers.removed_at`) and its links and Telegram chat are disconnected, while receipts, contracts and reports keep it.
 
 Fail: open agreement or money on the balance → refused with the reason.
 
@@ -90,10 +90,10 @@ Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link →
 | `/app/{slug}` | Seller | Today's work |
 | `/app/{slug}/pos` | Seller | Point of sale |
 | `/app/{slug}/agreements`, `/[id]`, `/[id]/contract` | Seller | Agreements, their payments, the printed contract |
-| `/app/{slug}/customers`, `/[id]` | Seller | Customers, credit, customer link |
+| `/app/{slug}/customers`, `/[id]` | Seller | Customers, credit, customer link, Telegram link |
 | `/app/{slug}/products`, `/[id]` | Seller | Catalogue |
 | `/app/{slug}/reports` | Seller | Tabs: sales, payments (reconciliation), debt; CSV |
-| `/app/{slug}/settings` | Seller | One page: store, installment rules, reminders, password |
+| `/app/{slug}/settings` | Seller | One page: store, installment rules, reminders, Telegram bot, password |
 | `/app/{slug}/sales/[id]`, `/payments/[id]` | Seller | Receipts |
 
 ## Responsive notes

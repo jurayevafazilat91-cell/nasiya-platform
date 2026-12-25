@@ -6,10 +6,10 @@ Status: 2026-12-25. The live site, a **synthetic-data demo**, runs on Cloudflare
 
 - https://nasiya-platform.nasiya-uz.workers.dev: Worker `nasiya-platform`, settings in `wrangler.jsonc`. `worker/index.ts` hands every request to one Durable Object, which runs the whole Next.js app (30 s of CPU per request on the free plan; a plain free Worker has 10 ms, too little for a page or for scrypt).
 - Database: Neon project `nasiya`, Postgres 18, AWS Frankfurt. The default branch is the live data; the branch `trial` holds test stores. `nasiya_owner` owns the schema, the app signs in as `nasiya_app`; both were made with SQL, because roles made in the Neon console bypass RLS.
-- Worker secrets: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, set by `npm run cloudflare:secrets` (reads the owner's address from stdin). Running it again signs everybody out.
+- Worker secrets: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, set by `npm run cloudflare:secrets` (reads the owner's address from stdin). Running it again signs everybody out and disconnects the stores' Telegram bots (D-035): each seller enters the token again.
 - Sign-in with Google (D-034): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, set by `npm run google:setup`. The OAuth client in Google Cloud must list the redirect address `https://nasiya-platform.nasiya-uz.workers.dev/api/auth/callback/google`; another address of the site needs another entry. Without the secrets the button says that it is not connected.
 - Letters (D-032): `SMTP_URL`, set by `npm run email:setup`, which first sends a test letter. Changing the password of that Google account cancels the app password: make a new one and run it again. The live site asks for a confirmed address (`AUTH_EMAIL_VERIFICATION`), so without this secret nobody new can sign in.
-- Daily job: a Cron Trigger at 04:00 UTC (09:00 in Tashkent) calls `/api/jobs/daily`. A failed run shows in Cloudflare.
+- Daily job: a Cron Trigger at 04:00 UTC (09:00 in Tashkent) calls `/api/jobs/daily`, then hourly until 13:00 for what could not be sent. A failed run shows in Cloudflare.
 - Free limits: 100,000 requests a day; 13,000 GB-s of Durable Object time a day (one object that never sleeps uses 10,800); Neon keeps 6 hours of history.
 
 ## Render demo (D-020), the old site

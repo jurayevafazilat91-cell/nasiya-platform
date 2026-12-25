@@ -20,19 +20,19 @@ npm run dev                # http://localhost:3000
 
 `db:local -- init` never touches a PostgreSQL service already on the machine and writes generated credentials only to `.env.local` (gitignored). Later sessions: `npm run db:local -- start` / `stop` / `status`.
 
-In development, emails (password reset links) are written to `.local/mail/` and customer reminders to `.local/outbox/` instead of being sent.
+In development, emails (password reset links) are written to `.local/mail/` and SMS reminders to `.local/outbox/` instead of being sent. A Telegram bot needs the live site: its webhook must be https.
 
 In a Claude Project (cloud) the setup is `bash scripts/cloud-setup.sh`; see [docs/CLAUDE_PROJECT.md](docs/CLAUDE_PROJECT.md).
 
 ### Daily job
 
-Customer payment reminders are produced by one endpoint, called once a day (e.g. 09:00 Tashkent) by any scheduler:
+Customer payment reminders and the seller's daily list are produced by one endpoint, called in the morning (e.g. hourly from 09:00 to 13:00 Tashkent) by any scheduler. Nothing goes out twice:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/daily
 ```
 
-Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DECISIONS.md) D-025.
+Without `CRON_SECRET` the endpoint returns 404. See [docs/DECISIONS.md](docs/DECISIONS.md) D-025 and D-035.
 
 ## Scripts
 

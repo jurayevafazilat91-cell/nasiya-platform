@@ -10,6 +10,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 | Payment ledger | Edit/delete to hide theft; double posting | Append-only grants; reversals with reason; idempotency keys; audit with hash chain |
 | Seller accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; changing or resetting the password ends the other sessions. One account can do everything in its store, so its password is the store's key (DECISIONS D-029) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
+| Store's Telegram bot | Forged webhook requests, stolen token, a link opened by somebody else | Secret header per store and bot; token encrypted in the database; signed link for 24 hours and one chat, the seller can disconnect it (D-035) |
 | Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports audited |
 | Files | Public exposure, malicious upload | Private bucket; signed URLs (≤ 5 min); MIME/size allow-list; image re-encode |
 | Secrets | Leaked keys | Environment variables only; `.env*` git-ignored; `.env.example` placeholders |
@@ -40,7 +41,7 @@ Logged actions (actor, tenant, action, object, timestamp, safe diff, request ID;
 
 - Sign-in success/failure, password reset, session revocation.
 - Store creation. Rows about staff, branches and cash shifts written before D-029 stay.
-- Customer create/edit/merge; portal token issue/revoke.
+- Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink.
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.
 - Payment create, allocation, reversal, refund, reconciliation.
 - Returns; discounts.

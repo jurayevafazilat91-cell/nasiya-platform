@@ -12,12 +12,13 @@ import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getCustomer } from "@/server/services/customers";
-import { deleteCustomerAction, issuePortalAction, mergeCustomerAction, refundCreditAction, revokePortalAction, updateCustomerAction } from "../actions";
+import { botStatus } from "@/server/services/telegram";
+import { deleteCustomerAction, issuePortalAction, issueTelegramAction, mergeCustomerAction, refundCreditAction, revokePortalAction, unlinkTelegramAction, updateCustomerAction } from "../actions";
 
 export default async function CustomerPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
   const member = await requireMember(slug);
-  const [t, a, c, customer] = await Promise.all([getTranslations("customers"), getTranslations("agreements"), getTranslations("common"), found(getCustomer(member, id))]);
+  const [t, a, c, customer, bot] = await Promise.all([getTranslations("customers"), getTranslations("agreements"), getTranslations("common"), found(getCustomer(member, id)), botStatus(member)]);
   const base = `/app/${slug}`;
   if (customer.mergedIntoId) redirect(`${base}/customers/${customer.mergedIntoId}`);
 
@@ -108,6 +109,18 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
               <Form action={revokePortalAction.bind(null, slug, customer.id)} className="mt-3">
                 <Submit compact>{t("portalRevoke")}</Submit>
               </Form>
+            </Card>
+          )}
+          {bot && !customer.removedAt && (
+            <Card>
+              <CardHeader title={t("telegram")} subtitle={t("telegramLead")} action={customer.telegramChatId && <Badge tone="green">{t("telegramLinked")}</Badge>} />
+              {customer.telegramChatId ? (
+                <Form action={unlinkTelegramAction.bind(null, slug, customer.id)}>
+                  <Submit compact>{t("telegramUnlink")}</Submit>
+                </Form>
+              ) : (
+                <PortalLink kind="telegram" action={issueTelegramAction.bind(null, slug, customer.id)} />
+              )}
             </Card>
           )}
           {customer.credit > 0n && (

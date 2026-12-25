@@ -65,7 +65,7 @@ beforeAll(async () => {
   phoneVariant = await variantOf(phone.id);
   const cable = await createProduct(owner, { name: "Cable", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "CB-1", barcode: "4780000000017", price: 50_000n, cost: 20_000n });
   cableVariant = await variantOf(cable.id);
-  const c = await createCustomer(owner, { fullName: "Test Customer", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: true, sms: false } });
+  const c = await createCustomer(owner, { fullName: "Test Customer", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: true, sms: true } });
   customerId = (c as { id: string }).id;
 });
 

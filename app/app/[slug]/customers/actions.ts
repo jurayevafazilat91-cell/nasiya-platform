@@ -9,6 +9,7 @@ import { ServiceError } from "@/server/services/context";
 import { createCustomer, deleteCustomer, mergeCustomers, updateCustomer } from "@/server/services/customers";
 import { refundCredit } from "@/server/services/payments";
 import { issuePortalLink, revokePortalLinks } from "@/server/services/portal";
+import { issueTelegramLink, unlinkTelegram } from "@/server/services/telegram";
 
 // Customers (PRD D-1…D-5, USER_FLOWS 10).
 
@@ -90,4 +91,20 @@ export async function issuePortalAction(slug: string, customerId: string): Promi
 export async function revokePortalAction(slug: string, customerId: string): Promise<FormState> {
   const actor = await requireMember(slug);
   return attempt(slug, () => revokePortalLinks(actor, customerId), { notice: "customers.portalRevoked" });
+}
+
+// The link that connects the customer's Telegram to the store's bot (D-035).
+export async function issueTelegramAction(slug: string, customerId: string): Promise<{ path?: string; error?: string }> {
+  const actor = await requireMember(slug);
+  try {
+    return await issueTelegramLink(actor, customerId);
+  } catch (e) {
+    if (e instanceof ServiceError) return { error: e.code };
+    throw e;
+  }
+}
+
+export async function unlinkTelegramAction(slug: string, customerId: string): Promise<FormState> {
+  const actor = await requireMember(slug);
+  return attempt(slug, () => unlinkTelegram(actor, customerId), { notice: "customers.telegramUnlinked" });
 }

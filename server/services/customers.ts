@@ -120,14 +120,14 @@ export async function mergeCustomers(actor: Membership, fromId: string, intoId: 
     // Lock both profiles in a fixed order so two opposite merges cannot deadlock.
     const both = await tx.select().from(customers).where(inArray(customers.id, [fromId, intoId].sort())).orderBy(asc(customers.id)).for("update");
     if (both.length !== 2 || both.some((c) => c.mergedIntoId || c.removedAt)) throw new ServiceError("notFound");
-    // A portal link of the merged profile must not open the surviving one's agreements.
+    // A portal link or a Telegram chat of the merged profile must not open the surviving one's agreements.
     await tx.update(portalTokens).set({ revokedAt: new Date() }).where(and(eq(portalTokens.customerId, fromId), isNull(portalTokens.revokedAt)));
     const moved: Record<string, number> = {};
     for (const [name, table] of Object.entries({ sales, agreements, payments, creditEntries, refunds, portalTokens, outbox })) {
       const rows = await tx.update(table).set({ customerId: intoId }).where(eq(table.customerId, fromId)).returning({ customerId: table.customerId });
       moved[name] = rows.length;
     }
-    await tx.update(customers).set({ mergedIntoId: intoId }).where(eq(customers.id, fromId));
+    await tx.update(customers).set({ mergedIntoId: intoId, telegramChatId: null }).where(eq(customers.id, fromId));
     await audit(tx, actor, { action: "customer.merge", objectType: "customer", objectId: intoId, diff: { from: fromId, into: intoId, moved } });
     return moved;
   });
@@ -152,7 +152,7 @@ export async function deleteCustomer(actor: Membership, id: string) {
       await tx.delete(customers).where(eq(customers.id, id));
     } else {
       await tx.update(portalTokens).set({ revokedAt: new Date() }).where(and(eq(portalTokens.customerId, id), isNull(portalTokens.revokedAt)));
-      await tx.update(customers).set({ removedAt: new Date() }).where(eq(customers.id, id));
+      await tx.update(customers).set({ removedAt: new Date(), telegramChatId: null }).where(eq(customers.id, id));
     }
     await audit(tx, actor, { action: "customer.delete", objectType: "customer", objectId: id, diff: { erased } });
     return { erased };

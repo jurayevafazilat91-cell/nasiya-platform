@@ -1,14 +1,17 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
-import { agreements, customers, memberships, outbox, scheduleItems, tenantSlugs, tenants } from "@/db/schema";
+import { and, asc, eq, lte, notInArray, sql } from "drizzle-orm";
+import { agreements, customers, memberships, outbox, scheduleItems, telegramBots, tenantSlugs, tenants } from "@/db/schema";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
-import { customerMessagingEnabled, deliver } from "@/server/adapters/notify";
+import { deliver, smsEnabled } from "@/server/adapters/notify";
+import { TelegramError } from "@/server/adapters/telegram";
 import { db, type Tx, withContext } from "@/server/db";
 import { itemPaid } from "@/server/services/agreements";
+import { dueRows } from "@/server/services/reports";
 import { loadSettings } from "@/server/services/settings";
+import { openBot, type OpenBot, sendToChat } from "@/server/services/telegram";
 
-// Customer reminders through the outbox (PRD I-2, I-3). What the seller has to do today is on the
-// store's start page (reports.ts dueList).
+// Customer reminders through the outbox (PRD I-2, I-3) and the seller's daily list in Telegram (D-035).
+// The same list, three days ahead, is on the store's start page (reports.ts dueList).
 
 // Customer reminder rules: days from today to the due date (D-1, D, D+1, D+7).
 const RULES = [
@@ -29,24 +32,29 @@ function renderReminder(rule: string, p: Record<string, string>) {
 
 type JobTotals = { tenants: number; queued: number; sent: number; failed: number; errors: number };
 
-async function dailyForTenant(tx: Tx, tenantId: string, today: string, totals: JobTotals) {
-  // A closed store has no active member and sends nothing.
+// Queues today's reminders. Null for a closed store: it has no active member and sends nothing.
+async function queueReminders(tx: Tx, tenantId: string, today: string, totals: JobTotals) {
   const [tenant] = await tx.select({ name: tenants.name }).from(tenants).innerJoin(memberships, eq(memberships.tenantId, tenants.id)).where(and(eq(tenants.id, tenantId), eq(memberships.status, "active")));
-  if (!tenant) return;
+  if (!tenant) return null;
   totals.tenants++;
-  // Only with the store's reminders on, a working channel and the customer's consent.
+  const bot = await openBot(tx);
   const settings = await loadSettings(tx);
-  if (!settings.reminders || !customerMessagingEnabled()) return;
-  const open = await tx
-    .select({ id: scheduleItems.id, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, paid: itemPaid, number: agreements.number, customerId: agreements.customerId, consent: customers.consent })
-    .from(scheduleItems)
-    .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
-    .innerJoin(customers, eq(customers.id, agreements.customerId))
-    .where(and(eq(agreements.status, "active"), lte(scheduleItems.dueDate, addDays(today, 1)), sql`${itemPaid} < ${scheduleItems.amount}`));
+  const open = !settings.reminders
+    ? []
+    : await tx
+        .select({ id: scheduleItems.id, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, paid: itemPaid, number: agreements.number, customerId: agreements.customerId, consent: customers.consent, chatId: customers.telegramChatId })
+        .from(scheduleItems)
+        .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
+        .innerJoin(customers, eq(customers.id, agreements.customerId))
+        .where(and(eq(agreements.status, "active"), lte(scheduleItems.dueDate, addDays(today, 1)), sql`${itemPaid} < ${scheduleItems.amount}`));
+  const wanted: string[] = [];
   for (const i of open) {
     const rule = RULES.find((r) => addDays(today, r.days) === i.dueDate)?.rule;
-    const channel = i.consent.telegram ? "telegram" : i.consent.sms ? "sms" : null;
+    // Only with the customer's consent and a channel that reaches them.
+    const channel = i.consent.telegram && i.chatId && bot ? "telegram" : i.consent.sms && smsEnabled() ? "sms" : null;
     if (!rule || !channel) continue;
+    const dedupeKey = `${i.id}:${rule}:${i.dueDate}`;
+    wanted.push(dedupeKey);
     const queued = await tx
       .insert(outbox)
       .values({
@@ -55,59 +63,103 @@ async function dailyForTenant(tx: Tx, tenantId: string, today: string, totals: J
         customerId: i.customerId,
         templateKey: rule,
         payload: { amount: (i.amount - i.paid).toString(), dueDate: i.dueDate, number: String(i.number), store: tenant.name },
-        dedupeKey: `${i.id}:${rule}:${i.dueDate}`,
+        dedupeKey,
       })
       .onConflictDoNothing()
       .returning({ id: outbox.id });
     totals.queued += queued.length;
   }
+  // A reminder that failed before and is not wanted now: paid since, consent withdrawn, or written for another day.
+  await tx.update(outbox).set({ status: "cancelled" }).where(and(eq(outbox.status, "pending"), notInArray(outbox.dedupeKey, wanted)));
+  return { bot };
 }
 
 const MAX_ATTEMPTS = 5;
 
-// Sends due outbox rows. A failure retries with backoff (5, 10, 20, 40 minutes), then gives up.
-async function dispatchOutbox(tenantId: string, totals: JobTotals) {
-  await withContext({ tenantId }, async (tx) => {
-    const due = await tx
-      .select({ row: outbox, phone: customers.phone, consent: customers.consent })
+// Sends one reminder in its own transaction, so a failure later never sends it twice. False when nothing is left.
+// A failure retries with backoff (5, 10, 20, 40 minutes) when the job runs again, then gives up.
+async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals) {
+  return withContext({ tenantId }, async (tx) => {
+    const [due] = await tx
+      .select({ row: outbox, phone: customers.phone, chatId: customers.telegramChatId })
       .from(outbox)
       .innerJoin(customers, eq(customers.id, outbox.customerId))
       .where(and(eq(outbox.status, "pending"), lte(outbox.nextAttemptAt, new Date())))
       .orderBy(asc(outbox.nextAttemptAt))
-      .limit(100)
+      .limit(1)
       .for("update", { of: outbox, skipLocked: true });
-    for (const { row, phone, consent } of due) {
-      // Consent withdrawn since the reminder was queued: drop it.
-      if (!consent[row.channel as "telegram" | "sms"]) {
-        await tx.update(outbox).set({ status: "cancelled" }).where(eq(outbox.id, row.id));
-        continue;
-      }
-      const attempts = row.attempts + 1;
-      try {
-        await deliver({ channel: row.channel, to: `+${phone}`, text: renderReminder(row.templateKey, row.payload) });
-        await tx.update(outbox).set({ status: "sent", attempts, sentAt: new Date(), lastError: null }).where(eq(outbox.id, row.id));
-        totals.sent++;
-      } catch (e) {
-        const failed = attempts >= MAX_ATTEMPTS;
-        await tx
-          .update(outbox)
-          .set({ attempts, status: failed ? "failed" : "pending", lastError: String((e as Error).message).slice(0, 200), nextAttemptAt: new Date(Date.now() + 5 * 60_000 * 2 ** (attempts - 1)) })
-          .where(eq(outbox.id, row.id));
-        if (failed) totals.failed++;
-      }
+    if (!due) return false;
+    const { row, phone, chatId } = due;
+    const attempts = row.attempts + 1;
+    const text = renderReminder(row.templateKey, row.payload);
+    try {
+      let sent = true;
+      if (row.channel === "sms") await deliver({ channel: "sms", to: `+${phone}`, text });
+      else sent = !!bot && !!chatId && (await sendToChat(tx, bot, chatId, text));
+      await tx.update(outbox).set(sent ? { status: "sent", attempts, sentAt: new Date(), lastError: null } : { status: "cancelled", attempts }).where(eq(outbox.id, row.id));
+      if (sent) totals.sent++;
+    } catch (e) {
+      const failed = attempts >= MAX_ATTEMPTS;
+      await tx
+        .update(outbox)
+        .set({ attempts, status: failed ? "failed" : "pending", lastError: String((e as Error).message).slice(0, 200), nextAttemptAt: new Date(Date.now() + 5 * 60_000 * 2 ** (attempts - 1)) })
+        .where(eq(outbox.id, row.id));
+      if (failed) totals.failed++;
+      // The token was withdrawn: the other reminders would fail the same way.
+      if (e instanceof TelegramError && e.status === 401) return false;
+    }
+    return true;
+  });
+}
+
+const LIST_ROWS = 20; // a message has room for 4096 characters
+
+// The seller's list for the day (D-035): who pays today and who is late. Names, because the seller has to know who.
+function renderList(today: string, { total, items }: Awaited<ReturnType<typeof dueRows>>) {
+  const line = (i: (typeof items)[number]) => `• ${i.customerName}, №${i.number}: ${formatUzs(i.amount)} soʻm${i.days > 0 ? `, ${i.days} kun` : ""}${i.disputed ? " (nizoli)" : ""}`;
+  const group = (title: string, rows: typeof items) => (rows.length ? [`${title}:`, ...rows.map(line), ""] : []);
+  return [
+    `Toʻlovlar, ${formatDate(today)}`,
+    "",
+    ...group("Bugun toʻlaydi", items.filter((i) => i.days === 0)),
+    ...group("Kechikkan", items.filter((i) => i.days > 0)),
+    total === 0 ? "Bugun toʻlov kutilmaydi, kechikkanlar ham yoʻq." : total > items.length ? `Yana ${total - items.length} ta shartnoma saytda.` : "",
+  ].join("\n").trim();
+}
+
+// Once a day. When it fails, the next run of the same day tries again with fresh figures.
+async function sendList(tenantId: string, bot: OpenBot, today: string, totals: JobTotals) {
+  const chatId = bot.sellerChatId;
+  if (!chatId || bot.listSentOn === today) return;
+  await withContext({ tenantId }, async (tx) => {
+    const text = renderList(today, await dueRows(tx, today, 0, LIST_ROWS));
+    try {
+      if (!(await sendToChat(tx, bot, chatId, text))) return;
+      await tx.update(telegramBots).set({ listSentOn: today }).where(eq(telegramBots.tenantId, tenantId));
+      totals.sent++;
+    } catch (e) {
+      totals.failed++;
+      console.warn("daily list not sent for tenant", tenantId, (e as Error).message);
     }
   });
 }
 
-// The daily job (cron → /api/jobs/daily). Safe to run more than once a day: every row it writes
-// has a dedupe key. One tenant's failure does not stop the others.
+// shortcut: 40 reminders per run for all stores together, because a free Worker may make 50 requests in one; the
+// rest goes out an hour later. Raise it on Workers Paid.
+const MAX_REMINDERS = 40;
+
+// The daily job (cron → /api/jobs/daily). It runs hourly in the morning, so a failed message gets another try;
+// every reminder has a dedupe key and the list its date. One tenant's failure does not stop the others.
 export async function runDailyJob(today = businessDate()) {
   const totals: JobTotals = { tenants: 0, queued: 0, sent: 0, failed: 0, errors: 0 };
+  let left = MAX_REMINDERS;
   const tenantIds = (await db.selectDistinct({ id: tenantSlugs.tenantId }).from(tenantSlugs)).map((r) => r.id);
   for (const tenantId of tenantIds) {
     try {
-      await withContext({ tenantId }, (tx) => dailyForTenant(tx, tenantId, today, totals));
-      await dispatchOutbox(tenantId, totals);
+      const store = await withContext({ tenantId }, (tx) => queueReminders(tx, tenantId, today, totals));
+      if (!store) continue;
+      if (store.bot) await sendList(tenantId, store.bot, today, totals);
+      while (left > 0 && (await sendNext(tenantId, store.bot, totals))) left--;
     } catch (e) {
       totals.errors++;
       console.error("daily job failed for tenant", tenantId, (e as Error).message);

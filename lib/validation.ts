@@ -93,6 +93,7 @@ export const storeSettingsInput = z.object({
   bhm: positiveUzs.refine((n) => n <= 100_000_000n).transform(Number),
   reminders: checkbox,
 });
+export const botInput = z.object({ botToken: z.string().trim().regex(/^\d{5,20}:[\w-]{30,100}$/) });
 export const portalCheckInput = z.object({ last4: z.string().regex(/^\d{4}$/) });
 
 // The POS sends its cart as JSON (one hidden field); sums are strings because JSON has no bigint.
@@ -122,7 +123,7 @@ export type FormState = {
   values?: Record<string, string | string[]>;
 };
 
-const SECRET_FIELDS = new Set(["password", "currentPassword", "token"]);
+const SECRET_FIELDS = new Set(["password", "currentPassword", "token", "botToken"]);
 
 // Validates text form fields. On failure returns the state to show: one error per field and the
 // submitted values to refill the form (secrets are never echoed back).

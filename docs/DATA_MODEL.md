@@ -23,7 +23,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029);
 
 | Table | Key columns | Constraints / indexes |
 |---|---|---|
-| `customers` | tenant_id, id, full_name, phone_e164, phone2_e164, address, notes, merged_into_id, removed_at (deleted by the seller, kept for its sales), consent jsonb, created_by | index (tenant_id, phone_e164); trigram index on full_name (`pg_trgm`); `merged_into_id` same tenant |
+| `customers` | tenant_id, id, full_name, phone_e164, phone2_e164, address, notes, merged_into_id, removed_at (deleted by the seller, kept for its sales), consent jsonb, telegram_chat_id, created_by | index (tenant_id, phone_e164); trigram index on full_name (`pg_trgm`); `merged_into_id` same tenant |
 | `customer_merges` | tenant_id, id, from_customer_id, into_customer_id, actor_id, created_at | audit of merges |
 
 ## Catalog
@@ -75,6 +75,7 @@ Schedule items are inserted only at confirmation and never updated. Paid/overdue
 | Table | Key columns | Constraints |
 |---|---|---|
 | `portal_tokens` | tenant_id, id, customer_id, token_hash, created_by, revoked_at, failed_attempts, locked_until, last_used_at | `unique(token_hash)` |
+| `telegram_bots` | tenant_id (primary key), bot_id, username, token (encrypted; null = disconnected), seller_chat_id, list_sent_on | `unique(bot_id)` while connected |
 | `notification_rules` | tenant_id, id, channel, offset_days, template_key, is_active | |
 | `notification_outbox` | tenant_id, id, channel, recipient_ref, template_key, payload jsonb (minimal), dedupe_key, status (`pending`,`sent`,`failed`,`cancelled`), attempts, next_attempt_at | `unique(tenant_id, dedupe_key)` |
 | `notification_attempts` | outbox_id, attempted_at, outcome, error_code | |

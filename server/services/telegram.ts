@@ -1,0 +1,213 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { auditLogs, customers, telegramBots, tenants } from "@/db/schema";
+import { formatDate } from "@/lib/dates";
+import { env } from "@/lib/env";
+import { formatUzs } from "@/lib/money";
+import { callTelegram, TelegramError } from "@/server/adapters/telegram";
+import { type Tx, withContext } from "@/server/db";
+import { customerAgreements, scheduleOf } from "@/server/services/agreements";
+import { audit, inTenant, mapPgError, requireId, ServiceError } from "@/server/services/context";
+import { liveCustomer } from "@/server/services/customers";
+import type { Membership } from "@/server/services/tenancy";
+
+// The store's own Telegram bot (DECISIONS D-035). A bot cannot write to a person first, so customers and the
+// seller connect their chat by opening a link of the bot and pressing Start.
+// shortcut: the bot speaks Uzbek only, like the reminders; customers have no language field yet.
+
+const sign = (text: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(`telegram:${text}`).digest();
+const equal = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
+
+// Telegram repeats this value in every request, so nobody else can speak for it. Another bot has another value.
+const webhookSecret = (tenantId: string, botId: number) => sign(`webhook:${tenantId}:${botId}`).toString("base64url");
+
+// Asks Telegram on the seller's behalf: a refusal becomes a message on the form.
+async function ask<T>(token: string, method: string, params?: object) {
+  try {
+    return await callTelegram<T>(token, method, params);
+  } catch (e) {
+    console.warn(`${method} failed:`, (e as Error).message);
+    throw new ServiceError(e instanceof TelegramError && [401, 404].includes(e.status) ? "botToken" : "telegramFailed");
+  }
+}
+
+export async function connectBot(actor: Membership, token: string) {
+  const tenantId = actor.tenant.id;
+  const me = await ask<{ id: number; username: string }>(token, "getMe");
+  // Taking over a bot that already answers for another site would silently break it there.
+  const { url } = await ask<{ url: string }>(token, "getWebhookInfo");
+  if (url && !url.startsWith(`${env.BETTER_AUTH_URL}/`)) throw new ServiceError("telegramBotBusy");
+  const bot = { botId: me.id, username: me.username, token: await symmetricEncrypt({ key: env.BETTER_AUTH_SECRET, data: token }) };
+  try {
+    await inTenant(actor, async (tx) => {
+      const [before] = await tx.select({ botId: telegramBots.botId }).from(telegramBots).for("update");
+      await tx.insert(telegramBots).values({ tenantId, ...bot }).onConflictDoUpdate({ target: telegramBots.tenantId, set: bot });
+      if (before && before.botId !== me.id) {
+        // A new bot may not write to people who only started the old one.
+        await tx.update(telegramBots).set({ sellerChatId: null }).where(eq(telegramBots.tenantId, tenantId));
+        await tx.update(customers).set({ telegramChatId: null }).where(eq(customers.tenantId, tenantId));
+      }
+      await audit(tx, actor, { action: "telegram.connect", objectType: "tenant", objectId: tenantId, diff: { username: me.username } });
+      await ask(token, "setWebhook", {
+        url: `${env.BETTER_AUTH_URL}/api/telegram/${tenantId}`,
+        secret_token: webhookSecret(tenantId, me.id),
+        allowed_updates: ["message"],
+        drop_pending_updates: true,
+      });
+    });
+  } catch (e) {
+    mapPgError(e, { telegram_bots_bot_id_key: "telegramBotTaken" });
+  }
+}
+
+export async function disconnectBot(actor: Membership) {
+  const bot = await inTenant(actor, async (tx) => {
+    const open = await openBot(tx);
+    if (!open) return null;
+    await tx.update(telegramBots).set({ token: null }).where(eq(telegramBots.tenantId, actor.tenant.id));
+    await audit(tx, actor, { action: "telegram.disconnect", objectType: "tenant", objectId: actor.tenant.id });
+    return open;
+  });
+  // The site already ignores the bot; this only tells Telegram to stop asking.
+  if (bot) await callTelegram(bot.token, "deleteWebhook").catch((e: Error) => console.warn("deleteWebhook failed:", e.message));
+}
+
+// For the pages: never the token.
+export function botStatus(actor: Membership) {
+  return inTenant(actor, async (tx) => {
+    const bot = await openBot(tx);
+    return bot && { username: bot.username, sellerLinked: bot.sellerChatId !== null };
+  });
+}
+
+// The connected bot with its token readable. A token written under an older BETTER_AUTH_SECRET counts as not
+// connected, so the seller can connect the bot again.
+export async function openBot(tx: Tx) {
+  const [bot] = await tx.select().from(telegramBots);
+  if (!bot?.token) return null;
+  const token = await symmetricDecrypt({ key: env.BETTER_AUTH_SECRET, data: bot.token }).catch(() => null);
+  return token ? { ...bot, token } : null;
+}
+export type OpenBot = NonNullable<Awaited<ReturnType<typeof openBot>>>;
+
+// False: this chat cannot be written to any more, and the store forgets it. Other failures are thrown.
+export async function sendToChat(tx: Tx, bot: OpenBot, chatId: number, text: string) {
+  try {
+    await callTelegram(bot.token, "sendMessage", { chat_id: chatId, text });
+    return true;
+  } catch (e) {
+    if (e instanceof TelegramError && e.gone) {
+      await tx.update(customers).set({ telegramChatId: null }).where(eq(customers.telegramChatId, chatId));
+      await tx.update(telegramBots).set({ sellerChatId: null }).where(eq(telegramBots.sellerChatId, chatId));
+      return false;
+    }
+    // The token was withdrawn in BotFather: the settings page asks for a new one.
+    if (e instanceof TelegramError && e.status === 401) await tx.update(telegramBots).set({ token: null }).where(eq(telegramBots.tenantId, bot.tenantId));
+    throw e;
+  }
+}
+
+// "?start=" takes 64 characters of base64url: whose link it is (16 bytes), until when (4) and a signature (16).
+// The first chat that opens the link takes it; the seller can disconnect that chat.
+const LINK_SECONDS = 24 * 3600;
+const hex = (id: string) => id.replaceAll("-", "");
+const linkMac = (body: Buffer) => sign(`link:${body.toString("hex")}`).subarray(0, 16);
+
+function linkCode(id: string) {
+  const body = Buffer.alloc(20);
+  body.write(hex(id), "hex");
+  body.writeUInt32BE(Math.floor(Date.now() / 1000) + LINK_SECONDS, 16);
+  return Buffer.concat([body, linkMac(body)]).toString("base64url");
+}
+
+function linkOwner(code: string) {
+  const bytes = Buffer.from(code, "base64url");
+  const body = bytes.subarray(0, 20);
+  if (bytes.length !== 36 || !equal(bytes.subarray(20), linkMac(body)) || body.readUInt32BE(16) * 1000 < Date.now()) return null;
+  return body.toString("hex", 0, 16);
+}
+
+// A link for a customer or, without one, for the seller (the store's own id).
+export async function issueTelegramLink(actor: Membership, customerId?: string) {
+  if (customerId) requireId(customerId);
+  const bot = await botStatus(actor);
+  if (!bot) throw new ServiceError("telegramOff");
+  if (customerId) {
+    const [c] = await inTenant(actor, (tx) => tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), liveCustomer)));
+    if (!c) throw new ServiceError("notFound");
+  }
+  return { path: `https://t.me/${bot.username}?start=${linkCode(customerId ?? actor.tenant.id)}` };
+}
+
+export async function unlinkTelegram(actor: Membership, customerId?: string) {
+  if (customerId) requireId(customerId);
+  return inTenant(actor, async (tx) => {
+    if (customerId) await tx.update(customers).set({ telegramChatId: null }).where(eq(customers.id, customerId));
+    else await tx.update(telegramBots).set({ sellerChatId: null }).where(eq(telegramBots.tenantId, actor.tenant.id));
+    await audit(tx, actor, { action: "telegram.unlink", objectType: customerId ? "customer" : "tenant", objectId: customerId ?? actor.tenant.id });
+  });
+}
+
+// What the customers of this chat owe (a family may share one phone); null for a chat of no customer.
+async function debtText(tx: Tx, chatId: number) {
+  const people = await tx.select({ id: customers.id }).from(customers).where(and(liveCustomer, eq(customers.telegramChatId, chatId)));
+  if (!people.length) return null;
+  const parts: string[] = [];
+  for (const { id } of people) {
+    for (const a of await customerAgreements(tx, id)) {
+      if (a.view === "completed") continue;
+      const next = (await scheduleOf(tx, a.id)).find((i) => i.paid < i.amount);
+      const lines = [`Shartnoma №${a.number}`, `Qoldi: ${formatUzs(a.total - a.paid)} soʻm`];
+      if (a.overdue > 0n) lines.push(`Kechikkan: ${formatUzs(a.overdue)} soʻm`);
+      else if (next) lines.push(`Keyingi toʻlov: ${formatDate(next.dueDate)}, ${formatUzs(next.amount - next.paid)} soʻm`);
+      parts.push(lines.join("\n"));
+    }
+  }
+  return parts.join("\n\n") || "Ochiq qarzingiz yoʻq.";
+}
+
+// Pressing Start is the customer's own consent to the reminders.
+async function link(tx: Tx, tenantId: string, chatId: number, code: string) {
+  const owner = linkOwner(code);
+  if (!owner) return "Havola eskirgan. Sotuvchidan yangisini soʻrang.";
+  const seller = owner === hex(tenantId);
+  const [linked] = seller
+    ? await tx
+        .update(telegramBots)
+        .set({ sellerChatId: chatId })
+        .where(and(eq(telegramBots.tenantId, tenantId), or(isNull(telegramBots.sellerChatId), eq(telegramBots.sellerChatId, chatId))))
+        .returning({ id: telegramBots.tenantId })
+    : await tx
+        .update(customers)
+        .set({ telegramChatId: chatId, consent: sql`${customers.consent} || '{"telegram": true}'::jsonb` })
+        .where(and(eq(customers.id, owner), liveCustomer, or(isNull(customers.telegramChatId), eq(customers.telegramChatId, chatId))))
+        .returning({ id: customers.id });
+  if (!linked) return "Bu havola boshqa Telegramga ulangan. Sotuvchidan yangisini soʻrang.";
+  await tx.insert(auditLogs).values({ tenantId, actorKind: seller ? "system" : "customer", action: "telegram.link", objectType: seller ? "tenant" : "customer", objectId: linked.id });
+  if (seller) return "Ulandi. Har kuni ertalab shu yerga bugungi va kechikkan toʻlovlar roʻyxati keladi.";
+  const [store] = await tx.select({ name: tenants.name }).from(tenants);
+  return `${store.name}: toʻlov eslatmalari shu yerga keladi. Qancha qolganini koʻrish uchun «Qarzim» tugmasini bosing. Eslatma kerak boʻlmasa, botni bloklang.`;
+}
+
+const messageSchema = z.object({ message: z.object({ text: z.string(), chat: z.object({ id: z.number().int(), type: z.literal("private") }) }) });
+
+// One request of Telegram's webhook. The answer travels in the response, so nothing has to be sent.
+// Null: not Telegram, or the bot is not connected.
+export async function answerTelegram(tenantId: string, secret: string, update: unknown): Promise<object | null> {
+  if (!z.uuid().safeParse(tenantId).success) return null;
+  return withContext({ tenantId }, async (tx) => {
+    const [bot] = await tx.select().from(telegramBots);
+    if (!bot?.token || !equal(Buffer.from(secret), Buffer.from(webhookSecret(tenantId, bot.botId)))) return null;
+    const parsed = messageSchema.safeParse(update);
+    if (!parsed.success) return {}; // a picture, a group: nothing to answer
+    const { text, chat } = parsed.data.message;
+    const code = /^\/start (\S+)$/.exec(text)?.[1];
+    const linked = code && (await link(tx, tenantId, chat.id, code));
+    const debt = await debtText(tx, chat.id);
+    const stranger = "Bu bot doʻkon mijozlari uchun. Ulanish havolasini sotuvchidan oling.";
+    const answer = linked || debt || (bot.sellerChatId === chat.id ? "Bugungi toʻlovlar roʻyxati har kuni ertalab keladi." : stranger);
+    return { method: "sendMessage", chat_id: chat.id, text: answer, ...(debt && { reply_markup: { keyboard: [[{ text: "Qarzim" }]], resize_keyboard: true, is_persistent: true } }) };
+  });
+}

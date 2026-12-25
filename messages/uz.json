@@ -301,7 +301,12 @@
     "keyReused": "Bu amal allaqachon saqlangan, lekin boshqa maʼlumot bilan. Sahifani yangilang va oxirgi amallarni tekshiring.",
     "googleNotLinked": "Bu email bilan hisob bor, lekin email hali tasdiqlanmagan. Parol bilan kiring va xatdagi tugmani bosing, keyin Google ham ishlaydi.",
     "googleFailed": "Google orqali kirib boʻlmadi. Qayta urining yoki email va parol bilan kiring.",
-    "noPassword": "Siz Google orqali kirasiz, parolingiz hali yoʻq. Parol qoʻyish uchun chiqing va kirish sahifasida «Parolni unutdingizmi?»ni bosing."
+    "noPassword": "Siz Google orqali kirasiz, parolingiz hali yoʻq. Parol qoʻyish uchun chiqing va kirish sahifasida «Parolni unutdingizmi?»ni bosing.",
+    "botToken": "Kalit notoʻgʻri. Uni BotFather xabaridan toʻliq nusxalang.",
+    "telegramFailed": "Telegram javob bermadi. Birozdan soʻng qayta urining.",
+    "telegramBotBusy": "Bu bot boshqa saytda ishlayapti. BotFather orqali yangi bot oching.",
+    "telegramBotTaken": "Bu bot boshqa doʻkonga ulangan. BotFather orqali yangi bot oching.",
+    "telegramOff": "Avval sozlamalarda Telegram botni ulang."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -473,7 +478,16 @@
     "deleteLead": "Bu mijozda savdo yoʻq, profil butunlay oʻchadi. Bu amal qaytarilmaydi.",
     "deleteLeadSales": "Mijoz roʻyxat va qidiruvdan yoʻqoladi, qayta tiklab boʻlmaydi. Cheklari va shartnomalari hisobotda qoladi.",
     "deleteConfirm": "Ha, bu mijoz oʻchirilsin",
-    "deleteSubmit": "Oʻchirish"
+    "deleteSubmit": "Oʻchirish",
+    "telegram": "Telegram",
+    "telegramLead": "Mijoz havolani ochib, Start bosadi. Shundan keyin eslatma oladi va qarzini koʻradi.",
+    "telegramLinked": "Ulangan",
+    "telegramIssue": "Ulash havolasini yaratish",
+    "telegramOnce": "Havola 24 soat ishlaydi va uni birinchi ochgan Telegramni ulaydi.",
+    "telegramLink": "Telegram havolasi",
+    "telegramOpen": "Telegramda ochish",
+    "telegramUnlink": "Telegramni uzish",
+    "telegramUnlinked": "Telegram uzildi."
   },
   "agreements": {
     "title": "Nasiya shartnomalari",
@@ -778,9 +792,25 @@
     "reminders": "Eslatmalar",
     "remindersLead": "Toʻlov muddati oldidan va kechikkanda",
     "remindersSend": "Mijozlarga toʻlov eslatmasini yuborish",
-    "messagingOff": "Bu muhitda mijozlarga xabar yuborish oʻchirilgan; eslatmalar faqat navbatga yoziladi.",
+    "messagingOff": "Eslatma mijozga yetib borishi uchun Telegram botni ulang.",
     "save": "Saqlash",
     "password": "Parol",
-    "passwordLead": "Almashtirilgach, boshqa qurilmalarda hisobdan chiqiladi"
+    "passwordLead": "Almashtirilgach, boshqa qurilmalarda hisobdan chiqiladi",
+    "bot": "Telegram bot",
+    "botLead": "Mijozga toʻlov eslatmasi, sizga ertalabki roʻyxat",
+    "botStep1": "Telegramda @BotFather ni oching va /newbot deb yozing.",
+    "botStep2": "Botga doʻkoningiz nomini bering. Manzili «bot» soʻzi bilan tugashi kerak.",
+    "botStep3": "BotFather bergan kalitni shu yerga qoʻying. Uni boshqa hech kimga bermang.",
+    "botToken": "Bot kaliti (token)",
+    "botConnect": "Botni ulash",
+    "botConnected": "Bot ulandi.",
+    "botDisconnect": "Botni uzish",
+    "botDisconnected": "Bot uzildi.",
+    "botRemindersOff": "Mijozlarga eslatma oʻchiq. Uni shu sahifadagi «Eslatmalar» boʻlimida yoqing.",
+    "botList": "Ertalabki roʻyxat",
+    "botListLead": "Har kuni 09:00 da bugungi va kechikkan toʻlovlar, mijozlar ismi bilan. Oʻz Telegramingizni ulang.",
+    "botListOn": "Har kuni 09:00 da Telegramingizga keladi.",
+    "botListStop": "Roʻyxatni toʻxtatish",
+    "botListStopped": "Roʻyxat endi kelmaydi."
   }
 }

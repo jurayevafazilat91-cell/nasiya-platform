@@ -7,8 +7,8 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // Next to the Neon database (AWS Frankfurt).
   "placement": { "region": "aws:eu-central-1" },
-  // The daily job: 09:00 in Tashkent.
-  "triggers": { "crons": ["0 4 * * *"] },
+  // The daily job: 09:00 in Tashkent, then hourly until 13:00 for what could not be sent (nothing goes out twice).
+  "triggers": { "crons": ["0 4-8 * * *"] },
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "AppServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppServer"] }],
   // Secrets (DATABASE_URL, BETTER_AUTH_SECRET, CRON_SECRET) come from `npm run cloudflare:secrets`, SMTP_URL from `npm run email:setup`,
