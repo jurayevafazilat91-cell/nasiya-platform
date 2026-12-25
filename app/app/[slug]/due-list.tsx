@@ -13,12 +13,26 @@ import { formatUzs } from "@/lib/money";
 import type { DueItem } from "@/server/services/reports";
 import { recordPaymentAction } from "./agreements/actions";
 
+type Row = Pick<DueItem, "id" | "number" | "disputed" | "customerName" | "phone" | "amount" | "days"> & { phoneText: string; paid?: boolean };
+
+// How a payment stands today, in words and as the badge's colour.
+export function useDueLabel() {
+  const t = useTranslations("overview");
+  const a = useTranslations("agreements");
+  return ({ days, paid }: Pick<Row, "days" | "paid">) => {
+    if (paid) return { tone: "green", text: a("itemStatus.paid") } as const;
+    if (days > 0) return { tone: "pink", text: t("late", { days }) } as const;
+    return { tone: days === 0 ? "amber" : "gray", text: t(days === 0 ? "today" : days === -1 ? "tomorrow" : "inDays", { days: -days }) } as const;
+  };
+}
+
 // Who has to pay, longest overdue first. "Payment" opens the form in the row with the amount due
 // filled in; the receipt follows (USER_FLOWS 7).
-export function DueList({ slug, items }: { slug: string; items: (DueItem & { phoneText: string })[] }) {
+export function DueList({ slug, items }: { slug: string; items: Row[] }) {
   const t = useTranslations("overview");
   const a = useTranslations("agreements");
   const c = useTranslations("common");
+  const labelOf = useDueLabel();
   // One key per opened form: a second tap on submit cannot record a second payment.
   const [open, setOpen] = useState<{ id: string; key: string } | null>(null);
 
@@ -26,6 +40,7 @@ export function DueList({ slug, items }: { slug: string; items: (DueItem & { pho
     <ul className="divide-y divide-line">
       {items.map((i) => {
         const isOpen = open?.id === i.id;
+        const label = labelOf(i);
         return (
           <li key={i.id} className="py-1 first:pt-0 last:pb-0">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto_auto]">
@@ -42,21 +57,23 @@ export function DueList({ slug, items }: { slug: string; items: (DueItem & { pho
                 </span>
               </span>
               <span className="flex flex-wrap justify-end gap-1.5 sm:order-none sm:justify-start max-sm:order-3 max-sm:justify-start">
-                <Badge tone={i.days > 0 ? "pink" : i.days === 0 ? "amber" : "gray"}>{i.days > 0 ? t("late", { days: i.days }) : t(i.days === 0 ? "today" : i.days === -1 ? "tomorrow" : "inDays", { days: -i.days })}</Badge>
+                <Badge tone={label.tone}>{label.text}</Badge>
                 {i.disputed && <Badge tone="amber">{a("views.disputed")}</Badge>}
               </span>
               <span className="text-right text-[15px] max-sm:order-2">
                 <Uzs value={i.amount} strong />
               </span>
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-label={`${isOpen ? t("payClose") : t("pay")}: ${i.customerName}, №${i.number}`}
-                onClick={() => setOpen(isOpen ? null : { id: i.id, key: crypto.randomUUID() })}
-                className="btn min-h-10 min-w-24 max-sm:order-4 max-sm:justify-self-end"
-              >
-                {isOpen ? t("payClose") : t("pay")}
-              </button>
+              {!i.paid && (
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? t("payClose") : t("pay")}: ${i.customerName}, №${i.number}`}
+                  onClick={() => setOpen(isOpen ? null : { id: i.id, key: crypto.randomUUID() })}
+                  className="btn min-h-10 min-w-24 max-sm:order-4 max-sm:justify-self-end"
+                >
+                  {isOpen ? t("payClose") : t("pay")}
+                </button>
+              )}
             </div>
             {/* Height follows the current frame, so closing halfway through opening just turns back. */}
             <AnimatePresence initial={false}>

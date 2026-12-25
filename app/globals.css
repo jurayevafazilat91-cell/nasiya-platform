@@ -329,6 +329,27 @@ body {
 .bar-grow {
   animation: bar-grow 0.7s var(--ease-out) backwards;
 }
+/* A bar of the payment calendar, drawn from its first day. */
+@keyframes bar-draw {
+  from {
+    clip-path: inset(0 100% 0 0 round 20px);
+  }
+  to {
+    clip-path: inset(0 round 20px);
+  }
+}
+.bar-draw {
+  animation: bar-draw 0.45s var(--ease-out) backwards;
+}
+/* The days a payment is late. */
+.late-stripes {
+  background: repeating-linear-gradient(115deg, rgb(0 0 0 / 0.16) 0 10px, transparent 10px 20px);
+}
+.calendar-scroll {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #3f3e45 transparent;
+}
 /* A chart's tooltip waits for the column it points at. */
 .bar-tip {
   animation: fade 250ms ease 700ms backwards;
@@ -411,7 +432,8 @@ body {
 
 /* Reduced motion: nothing moves, fades stay, and the loading spinner keeps turning. */
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html,
+  .calendar-scroll {
     scroll-behavior: auto;
   }
   .reveal,
@@ -424,6 +446,7 @@ body {
     animation-delay: 0s;
   }
   .bar-grow,
+  .bar-draw,
   .bar-tip,
   .animate-shimmer {
     animation: none;
@@ -452,7 +475,7 @@ body {
 /* The store is a work tool opened all day: its pages, tables and charts appear at once. Only the
    dashboard has an entrance, once per browser session (components/first-visit.tsx), over in 0.9 s;
    after that it fades in. */
-.store :is(.reveal, .stagger-item, .bar-grow, .bar-tip):not(.first-visit *) {
+.store :is(.reveal, .stagger-item, .bar-grow, .bar-draw, .bar-tip):not(.first-visit *) {
   animation: none;
 }
 .revisit {

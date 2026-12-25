@@ -9,16 +9,18 @@ import { FirstVisit } from "@/components/first-visit";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Card, CardHeader } from "@/components/ui";
-import { dayChange, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import { dayChange, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
+import { addDays, addMonthsClamped, formatDate, formatDateTime } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { formatPhone } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { LIST_LIMIT } from "@/server/services/context";
 import { listPayments } from "@/server/services/payments";
-import { DUE_AHEAD, dashboard, dueList } from "@/server/services/reports";
+import { DUE_AHEAD, dashboard, dueCalendar, dueList } from "@/server/services/reports";
 import { listSales } from "@/server/services/sales";
+import { DueCalendar } from "./due-calendar";
 import { DueList } from "./due-list";
+import { DueViews } from "./due-views";
 
 const DUE_ROWS = 8;
 const RECENT = 5;
@@ -27,7 +29,13 @@ const RECENT = 5;
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ due?: string }> }) {
   const [{ slug }, { due: dueParam }, jar] = await Promise.all([params, searchParams, cookies()]);
   const member = await requireMember(slug);
-  const [t, format, d, due] = await Promise.all([getTranslations("overview"), getFormatter(), dashboard(member), dueList(member, dueParam === "all" ? LIST_LIMIT : DUE_ROWS)]);
+  const [t, format, d, due, calendar] = await Promise.all([
+    getTranslations("overview"),
+    getFormatter(),
+    dashboard(member),
+    dueList(member, dueParam === "all" ? LIST_LIMIT : DUE_ROWS),
+    dueCalendar(member),
+  ]);
   const week = { from: d.week[0].day, to: d.today, limit: RECENT };
   const [sales, payments] = await Promise.all([listSales(member, week), listPayments(member, week)]);
 
@@ -44,6 +52,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, RECENT);
+
+  const pending = d.pendingAgreements > 0 && (
+    <Link href={`${base}/agreements?view=pending`} className="press mb-3 flex items-center gap-2.5 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn hover:bg-warn/15">
+      <Clock3 aria-hidden className="size-4 shrink-0" />
+      {t("pendingAgreements", { count: d.pendingAgreements })}
+    </Link>
+  );
 
   return (
     <FirstVisit first={!jar.has(VISIT_COOKIE)}>
@@ -78,31 +93,58 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
         <StaggerItem className={`col-span-2 ${calm ? "xl:col-span-12" : "xl:col-span-8"}`}>
           <Card id="due" className="flex h-full flex-col">
-            <CardHeader title={t("due")} subtitle={!calm ? t("dueLead", { count: due.total, days: DUE_AHEAD }) : undefined} />
-            {d.pendingAgreements > 0 && (
-              <Link href={`${base}/agreements?view=pending`} className="press mb-3 flex items-center gap-2.5 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn hover:bg-warn/15">
-                <Clock3 aria-hidden className="size-4 shrink-0" />
-                {t("pendingAgreements", { count: d.pendingAgreements })}
-              </Link>
-            )}
-            {!calm ? (
-              <DueList slug={slug} items={due.items.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))} />
+            {d.agreements > 0 ? (
+              <DueViews
+                title={t("due")}
+                subtitle={calm ? t("allPaidLead", { days: DUE_AHEAD }) : t("dueLead", { count: due.total, days: DUE_AHEAD })}
+                initial={dueParam === "all" || jar.get(DUE_VIEW_COOKIE)?.value === "list" ? "list" : "calendar"}
+                calendar={
+                  <DueCalendar
+                    slug={slug}
+                    from={calendar.from}
+                    to={calendar.to}
+                    today={calendar.today}
+                    lead={DUE_AHEAD}
+                    items={calendar.items.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))}
+                    months={[0, 1, 2, 3].map((n) => {
+                      const day = addMonthsClamped(calendar.from, n);
+                      const name = format.dateTime(new Date(day), { month: "long", timeZone: "UTC" });
+                      return { day, label: `${name[0].toUpperCase()}${name.slice(1)} ${day.slice(0, 4)}` };
+                    })}
+                    weekdays={[0, 1, 2, 3, 4, 5, 6].map((n) => format.dateTime(new Date(addDays(calendar.from, n)), { weekday: "short", timeZone: "UTC" }))}
+                  />
+                }
+                list={
+                  calm ? (
+                    <Nothing icon={<CircleCheck aria-hidden className="size-6" />} tone="bg-up/10 text-up" title={t("allPaid")} />
+                  ) : (
+                    <>
+                      <DueList slug={slug} items={due.items.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))} />
+                      {due.total > due.items.length && (
+                        <Link href={`${base}?due=all`} scroll={false} className="btn mt-4 self-center">
+                          {t("showAll", { count: due.total })}
+                        </Link>
+                      )}
+                    </>
+                  )
+                }
+              >
+                {pending}
+              </DueViews>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
-                <span className={`mb-1 grid size-12 place-items-center rounded-full ${started ? "bg-up/10 text-up" : "bg-brand-500/15 text-brand-300"}`}>{started ? <CircleCheck aria-hidden className="size-6" /> : <FileText aria-hidden className="size-6" />}</span>
-                <p className="font-medium">{started ? t("allPaid") : t("noAgreements")}</p>
-                <p className="max-w-sm text-sm text-dim text-pretty">{started ? t("allPaidLead", { days: DUE_AHEAD }) : t("noAgreementsLead")}</p>
-                {!started && (
-                  <Link href={`${base}/products#add`} className="btn mt-2">
-                    {t("addProduct")}
-                  </Link>
+              <>
+                <CardHeader title={t("due")} />
+                {pending}
+                {started ? (
+                  <Nothing icon={<CircleCheck aria-hidden className="size-6" />} tone="bg-up/10 text-up" title={t("allPaid")} lead={t("allPaidLead", { days: DUE_AHEAD })} />
+                ) : (
+                  <Nothing icon={<FileText aria-hidden className="size-6" />} tone="bg-brand-500/15 text-brand-300" title={t("noAgreements")} lead={t("noAgreementsLead")}>
+                    <Link href={`${base}/products#add`} className="btn mt-2">
+                      {t("addProduct")}
+                    </Link>
+                  </Nothing>
                 )}
-              </div>
-            )}
-            {due.total > due.items.length && (
-              <Link href={`${base}?due=all`} scroll={false} className="btn mt-4 self-center">
-                {t("showAll", { count: due.total })}
-              </Link>
+              </>
             )}
           </Card>
         </StaggerItem>
@@ -149,6 +191,18 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         </StaggerItem>
       </Stagger>
     </FirstVisit>
+  );
+}
+
+// What the card says when there is nobody to list.
+function Nothing({ icon, tone, title, lead, children }: { icon: ReactNode; tone: string; title: string; lead?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+      <span className={`mb-1 grid size-12 place-items-center rounded-full ${tone}`}>{icon}</span>
+      <p className="font-medium">{title}</p>
+      {lead && <p className="max-w-sm text-sm text-dim text-pretty">{lead}</p>}
+      {children}
+    </div>
   );
 }
 

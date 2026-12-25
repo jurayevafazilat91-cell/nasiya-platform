@@ -9,7 +9,9 @@ Requirement IDs refer to [PRD.md](archive/PRD.md). "Fail:" lines are the failure
 The start page answers "who has to pay me today?".
 
 1. Four figures, each opens the list behind it: sales today, collected today, cash today, overdue debt.
-2. "Kimdan pul olish kerak": one row per agreement with money due up to three days ahead, the longest overdue first. The phone number calls the customer.
+2. "Kimdan pul olish kerak", as a calendar or as a list; the choice is remembered.
+   - Calendar ("Taqvim"): fifteen days with today in the middle, scrollable from the previous month to the one after next. A payment is a bar from three days before its due day to that day; while it is late the bar runs on to today, and the late days are striped. Red is late, orange is due today, violet is coming, grey is paid. Everything an agreement owes up to today is one bar. Pressing a bar opens the same row as in the list.
+   - List ("Roʻyxat"): one row per agreement with money due up to three days ahead, the longest overdue first. The phone number calls the customer.
 3. "Toʻlov" opens the payment form in the row with the amount due filled in → section 7, step 3.
 4. The week of sales and the five latest operations.
 
