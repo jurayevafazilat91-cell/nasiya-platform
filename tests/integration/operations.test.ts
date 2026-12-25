@@ -13,7 +13,7 @@ import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment 
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
-import { collectionsReport, dashboard, dueCalendar, dueList, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
+import { collectionsReport, dashboard, dueCalendar, dueRows, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
 import { actor, adminQuery, createTenant, expectPgError } from "../helpers";
 
@@ -438,7 +438,8 @@ describe("today at a glance (PRD B-1)", () => {
     return sale.agreementId!;
   }
   const pay = (agreementId: string, amount: bigint, method: "cash" | "card" = "card") => recordPayment(store, { agreementId, amount, method, idempotencyKey: key() });
-  const listed = async () => (await dueList(store)).items.map((i) => [i.id, i.amount, i.days]);
+  const dueList = (limit = 8) => inTenant(store, (tx) => dueRows(tx, today, 3, limit));
+  const listed = async () => (await dueList()).items.map((i) => [i.id, i.amount, i.days]);
 
   beforeAll(async () => {
     const own = await createTenant();
@@ -449,7 +450,7 @@ describe("today at a glance (PRD B-1)", () => {
   });
 
   it("is empty for a new store", async () => {
-    expect(await dueList(store)).toEqual({ total: 0, items: [] });
+    expect(await dueList()).toEqual({ total: 0, items: [] });
     expect(await dashboard(store)).toMatchObject({ salesTotal: 0n, collected: 0n, cash: 0n, receivable: 0n, overdue: 0n, pendingAgreements: 0 });
   });
 
@@ -490,11 +491,11 @@ describe("today at a glance (PRD B-1)", () => {
       [todays, 150_000n, 0],
       [soon, 150_000n, -3],
     ]);
-    expect(await dueList(store, 1)).toMatchObject({ total: 3, items: [{ customerName: "Due Customer", phone: "998900000077", disputed: false }] });
+    expect(await dueList(1)).toMatchObject({ total: 3, items: [{ customerName: "Due Customer", disputed: false }] });
     expect(await dashboard(store)).toMatchObject({ overdue: 170_000n, overdueAgreements: 1, pendingAgreements: 1 });
 
     await setDisputed(store, late, true);
-    expect((await dueList(store)).items[0]).toMatchObject({ id: late, disputed: true });
+    expect((await dueList()).items[0]).toMatchObject({ id: late, disputed: true });
     // The oldest instalment is paid: the second one leads.
     await pay(late, 70_000n);
     expect((await listed())[0]).toEqual([late, 100_000n, 10]);
@@ -502,24 +503,35 @@ describe("today at a glance (PRD B-1)", () => {
     expect((await listed()).map((r) => r[0])).toEqual([todays, soon]);
   });
 
-  it("puts payments on the calendar: what is due as one bar, each later and each paid one on its day", async () => {
+  it("puts payments on the calendar: what is due as one bar, each later one on its day, paid ones on the day of the payment", async () => {
     const id = await due([-70, -10, -3, 20]); // four of 75 000
-    const bars = async (of = id) => (await dueCalendar(store)).items.filter((i) => i.id === of).map((i) => [i.amount, i.days, i.paid]);
-    expect(await bars()).toEqual([[225_000n, 70, false], [75_000n, -20, false]]);
-    await pay(id, 75_000n); // it was due before the calendar begins, so once paid it is not shown
-    expect(await bars()).toEqual([[150_000n, 10, false], [75_000n, -20, false]]);
-    await pay(id, 75_000n);
-    expect(await bars()).toEqual([[75_000n, 10, true], [75_000n, 3, false], [75_000n, -20, false]]);
-    await pay(id, 100_000n);
-    expect(await bars()).toEqual([[75_000n, 10, true], [75_000n, 3, true], [50_000n, -20, false]]);
+    const of = async (agreement = id) => (await dueCalendar(store)).agreements.find((a) => a.id === agreement);
+    const bars = async (agreement = id) => (await of(agreement))?.payments.map((p) => [p.seq, p.amount, p.dueDate, p.paidOn]);
+    const day = (n: number) => addDays(today, n);
+    expect(await of()).toMatchObject({ customerName: "Due Customer", phone: "998900000077", product: "Kettle", count: 4, disputed: false, telegram: false });
+    expect(await bars()).toEqual([[1, 225_000n, day(-70), null], [4, 75_000n, day(20), null]]);
 
-    expect(await bars(await due([0]))).toEqual([[300_000n, 0, false]]);
-    expect(await bars(await due([100]))).toEqual([]); // later than the calendar shows
-    expect(await bars(await due([5], { confirm: false }))).toEqual([]);
+    const first = await pay(id, 100_000n); // the first instalment and a part of the second
+    expect(await bars()).toEqual([[1, 75_000n, day(-70), today], [2, 125_000n, day(-10), null], [4, 75_000n, day(20), null]]);
+    await adminQuery("update payments set created_at = created_at - interval '2 days' where id = $1", [first.id]);
+    await pay(id, 200_000n); // the rest in one go: one bar for the day
+    expect(await bars()).toEqual([[1, 75_000n, day(-70), day(-2)], [4, 200_000n + 25_000n, day(-10), today]]);
+    // A payment that was taken back is not a payment.
+    await reversePayment(store, first.id, "Mistake");
+    expect((await bars())!.filter((b) => b[3] === day(-2))).toEqual([]);
+
+    expect(await bars(await due([0]))).toEqual([[1, 300_000n, today, null]]);
+    expect(await bars(await due([100]))).toBeUndefined(); // later than the calendar shows
+    expect(await bars(await due([5], { confirm: false }))).toBeUndefined();
+    const longAgo = await due([-5]);
+    const old = await pay(longAgo, 300_000n);
+    await adminQuery("update payments set created_at = created_at - interval '100 days' where id = $1", [old.id]);
+    expect(await bars(longAgo)).toBeUndefined();
 
     const c = await dueCalendar(store);
-    expect([c.from, c.to]).toEqual([addMonthsClamped(`${today.slice(0, 8)}01`, -1), addDays(addMonthsClamped(`${today.slice(0, 8)}01`, 3), -1)]);
-    expect(c.items.map((i) => i.dueDate)).toEqual(c.items.map((i) => i.dueDate).toSorted());
+    const month = `${today.slice(0, 8)}01`;
+    expect([c.from, c.to]).toEqual([addMonthsClamped(month, -1), addDays(addMonthsClamped(month, 3), -1)]);
+    expect(c.total).toBe((await countAgreements(store)).all);
   });
 
   it("leaves a paid down payment off the calendar", async () => {
@@ -531,6 +543,6 @@ describe("today at a glance (PRD B-1)", () => {
       terms: { markup: 0n, downPayment: 100_000n, count: 1, firstDue: addDays(today, 5), downMethod: "cash" },
     });
     await confirmAgreement(store, sale.agreementId!, true);
-    expect((await dueCalendar(store)).items.filter((i) => i.id === sale.agreementId).map((i) => i.amount)).toEqual([200_000n]);
+    expect((await dueCalendar(store)).agreements.find((a) => a.id === sale.agreementId)!.payments.map((p) => p.amount)).toEqual([200_000n]);
   });
 });

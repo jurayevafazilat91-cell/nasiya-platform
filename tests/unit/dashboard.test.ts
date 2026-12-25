@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { niceMax } from "@/components/charts";
-import { calendarLanes, dayChange, greetingKey, initials } from "@/lib/dashboard";
-import { daysBetween } from "@/lib/dates";
+import { calendarRows, dayChange, greetingKey, initials } from "@/lib/dashboard";
+import { reminderText } from "@/lib/reminder";
 
 describe("greetingKey", () => {
   it("uses Tashkent time, not the server's", () => {
@@ -43,29 +43,51 @@ describe("initials", () => {
   });
 });
 
-describe("calendarLanes", () => {
-  const from = "2026-12-01";
-  const today = "2026-12-10";
-  const item = (name: string, dueDate: string, paid = false) => ({ name, dueDate, paid, days: daysBetween(dueDate, today) });
-  const lanes = (...items: ReturnType<typeof item>[]) => calendarLanes(items, from, 3).map((lane) => lane.map((b) => [b.name, b.start, b.end]));
+describe("calendarRows", () => {
+  const today = "2026-12-26";
+  const home = "2026-12-16"; // ten days before today, as the calendar opens
+  const due = (dueDate: string) => ({ dueDate, paidOn: null });
+  const paid = (paidOn: string) => ({ dueDate: "2026-12-01", paidOn });
+  type Payment = { dueDate: string; paidOn: string | null };
+  const rows = (agreements: Record<string, Payment[]>, first = home) =>
+    calendarRows(Object.entries(agreements).map(([id, payments]) => ({ id, payments })), first, today).map((r) => [r.id, r.main.state, ...r.bars.map((b) => [b.start, b.end])]);
 
-  it("runs from three days before the due day to that day, and on to today while late", () => {
-    expect(lanes(item("late", "2026-12-06"))).toEqual([[["late", 2, 9]]]);
-    expect(lanes(item("today", today))).toEqual([[["today", 6, 9]]]);
-    expect(lanes(item("next", "2026-12-20"))).toEqual([[["next", 16, 19]]]);
-    expect(lanes(item("paid", "2026-12-06", true))).toEqual([[["paid", 2, 5]]]);
+  it("runs from the due day to today while late, from today to the due day before it, and marks the day of a payment", () => {
+    expect(rows({ late: [due("2026-12-21")] })).toEqual([["late", "overdue", [5, 10]]]);
+    expect(rows({ old: [due("2026-10-01")] })).toEqual([["old", "overdue", [0, 10]]]);
+    expect(rows({ today: [due(today)] })).toEqual([["today", "due", [10, 10]]]);
+    expect(rows({ next: [due("2026-12-29")] })).toEqual([["next", "upcoming", [10, 13]]]);
+    expect(rows({ paid: [paid("2026-12-18")] })).toEqual([["paid", "paid", [2, 2]]]);
   });
 
-  it("starts at the first day when the debt is older than the calendar", () => {
-    expect(lanes(item("old", "2026-09-01"))).toEqual([[["old", 0, 9]]]);
-    expect(lanes(item("edge", "2026-12-02", true))).toEqual([[["edge", 0, 1]]]);
-  });
-
-  it("shares a lane when bars do not meet, and gives debts the first lanes", () => {
-    // "a" ends on day 9, "b" starts on day 10: neighbours. "c" starts on day 9: a lane of its own.
-    expect(lanes(item("p", "2026-12-05", true), item("a", "2026-12-06"), item("c", "2026-12-13"), item("b", "2026-12-14"))).toEqual([
-      [["a", 2, 9], ["b", 10, 13]],
-      [["c", 9, 12], ["p", 1, 4]],
+  it("shows only what falls into its fifteen days", () => {
+    expect(rows({ last: [due("2026-12-30")], after: [due("2026-12-31")], before: [paid("2026-12-15")] })).toEqual([["last", "upcoming", [10, 14]]]);
+    // Another month: four days up to the due day, and nothing of a debt that ends today.
+    expect(rows({ a: [due("2026-12-20"), due("2027-01-09")], b: [due("2027-01-02")] }, "2027-01-01")).toEqual([
+      ["b", "upcoming", [0, 1]],
+      ["a", "upcoming", [4, 8]],
     ]);
+  });
+
+  it("keeps the payments of an agreement in one row without overlaps; the most urgent one names it", () => {
+    expect(rows({ a: [paid("2026-12-16"), due(today)] })).toEqual([["a", "due", [10, 10], [0, 0]]]);
+    expect(rows({ a: [due("2026-12-21"), due("2026-12-28")] })).toEqual([["a", "overdue", [5, 10], [11, 12]]]);
+    expect(rows({ a: [paid("2026-12-23"), due("2026-12-21")] })).toEqual([["a", "overdue", [5, 10]]]);
+    expect(rows({ a: [paid("2026-12-17"), paid("2026-12-20")] })).toEqual([["a", "paid", [4, 4], [1, 1]]]);
+  });
+
+  it("puts the longest overdue first, then today, the coming ones and the latest paid", () => {
+    const all = { p1: [paid("2026-12-17")], p2: [paid("2026-12-20")], n: [due("2026-12-27")], t: [due(today)], l1: [due("2026-12-24")], l2: [due("2026-12-10")] };
+    expect(rows(all).map((r) => r[0])).toEqual(["l2", "l1", "t", "n", "p2", "p1"]);
+  });
+});
+
+describe("reminderText", () => {
+  const text = (days: number) => reminderText(days, { amount: "260000", dueDate: "2026-12-09", number: "19", store: "Test Store" }).replaceAll("\u00a0", " ");
+  it("says when the payment is due, or that it is late", () => {
+    expect(text(17)).toBe("09.12.2026 dagi 260 000 soʻm toʻlov kechikmoqda. Iltimos, toʻlovni amalga oshiring. Shartnoma №19. Test Store");
+    expect(text(0)).toBe("Eslatma: bugun 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
+    expect(text(-1)).toBe("Eslatma: ertaga (09.12.2026) 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
+    expect(text(-3)).toBe("Eslatma: 09.12.2026 kuni 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
   });
 });

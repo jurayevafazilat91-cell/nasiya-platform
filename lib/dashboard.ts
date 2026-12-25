@@ -36,17 +36,39 @@ export function initials(name: string): string {
   return letters || "?";
 }
 
-// Lays payments out as the bars of a calendar that begins on `from`; positions are days from it. A
-// bar runs from `lead` days before the due day to that day and, while the debt is late, on to today.
-// Bars that do not meet share a lane; debts are placed first, so paid ones only fill the gaps.
-export function calendarLanes<T extends { dueDate: string; days: number; paid: boolean }>(items: T[], from: string, lead: number) {
-  const lanes: (T & { start: number; due: number; end: number })[][] = [];
-  for (const item of [...items.filter((i) => !i.paid), ...items.filter((i) => i.paid)]) {
-    const due = daysBetween(from, item.dueDate);
-    const bar = { ...item, start: Math.max(0, due - lead), due, end: item.paid ? due : due + Math.max(0, item.days) };
-    const lane = lanes.find((l) => l.every((b) => b.end < bar.start || b.start > bar.end));
-    if (lane) lane.push(bar);
-    else lanes.push([bar]);
-  }
-  return lanes;
+// The payment calendar shows fifteen days, today among them; the list beside it covers the same ones.
+export const DUE_BACK = 10;
+export const DUE_AHEAD = 4;
+export const CALENDAR_DAYS = DUE_BACK + 1 + DUE_AHEAD;
+
+export type DueState = "overdue" | "due" | "upcoming" | "paid";
+export const DUE_STATES: DueState[] = ["overdue", "due", "upcoming", "paid"];
+type Payment = { dueDate: string; paidOn: string | null };
+
+const stateOf = ({ dueDate, paidOn }: Payment, today: string): DueState => (paidOn ? "paid" : dueDate < today ? "overdue" : dueDate === today ? "due" : "upcoming");
+
+// Lays agreements out as the rows of a calendar that begins on `first`; positions are days from it. A late
+// payment is a bar from its due day to today, a coming one from today (at most DUE_AHEAD days) to its due day,
+// a paid one marks the day it was paid. An agreement without a bar in these days has no row. `main` is the
+// most urgent bar; it gives the row its state and its place.
+export function calendarRows<A extends { payments: Payment[] }>(agreements: A[], first: string, today: string) {
+  const at = (day: string) => daysBetween(first, day);
+  const now = at(today);
+  const rows = agreements.flatMap((agreement) => {
+    const bars: (A["payments"][number] & { state: DueState; start: number; end: number })[] = [];
+    const paid = agreement.payments.filter((p) => p.paidOn).sort((a, b) => (a.paidOn! < b.paidOn! ? 1 : -1));
+    for (const p of [...agreement.payments.filter((p) => !p.paidOn), ...paid]) {
+      const state = stateOf(p, today);
+      const day = at(p.paidOn ?? p.dueDate);
+      const from = state === "upcoming" ? Math.max(now, day - DUE_AHEAD, (bars.at(-1)?.end ?? -1) + 1) : day;
+      const end = state === "overdue" ? now : day;
+      // A coming payment belongs to the days in which it falls due, not to those before them.
+      if (end < 0 || (state === "upcoming" ? end : from) >= CALENDAR_DAYS) continue;
+      const bar = { ...p, state, start: Math.max(0, from), end: Math.min(CALENDAR_DAYS - 1, end) };
+      // Only a payment made while a debt stays open can meet another bar: the debt matters more.
+      if (bars.every((b) => b.end < bar.start || b.start > bar.end)) bars.push(bar);
+    }
+    return bars.length ? [{ ...agreement, bars, main: bars[0] }] : [];
+  });
+  return rows.sort(({ main: a }, { main: b }) => DUE_STATES.indexOf(a.state) - DUE_STATES.indexOf(b.state) || (a.paidOn ? daysBetween(a.paidOn, b.paidOn!) : daysBetween(b.dueDate, a.dueDate)));
 }

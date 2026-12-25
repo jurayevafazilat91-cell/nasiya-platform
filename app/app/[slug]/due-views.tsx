@@ -1,47 +1,221 @@
 "use client";
 
-import { CalendarDays, List } from "lucide-react";
-import { motion } from "motion/react";
+import { ArrowRight, CalendarDays, Columns3 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
-import { SPRING } from "@/components/motion";
-import { CardHeader } from "@/components/ui";
-import { DUE_VIEW_COOKIE, type DueView } from "@/lib/dashboard";
+import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EASE_OUT, SPRING } from "@/components/motion";
+import { calendarRows, DUE_AHEAD, DUE_BACK, DUE_STATES, DUE_VIEW_COOKIE, type DueState, type DueView } from "@/lib/dashboard";
+import { addDays, formatDate } from "@/lib/dates";
+import { formatUzs, sum } from "@/lib/money";
+import type { DueAgreement } from "@/server/services/reports";
+import { DueCalendar } from "./due-calendar";
+import { DueDetail } from "./due-detail";
+import { DueList } from "./due-list";
+import { type Picked, STATE } from "./due-state";
 
-const ICONS = { calendar: CalendarDays, list: List };
+const ICONS = { calendar: CalendarDays, list: Columns3 };
+const ROWS = 14; // of the calendar, until "more" is pressed
 
-// "Who has to pay" as a calendar or as a list. The choice is kept in a cookie, so the server sends the
-// right one from the first frame.
-export function DueViews({ title, subtitle, initial, calendar, list, children }: { title: string; subtitle: string; initial: DueView; calendar: ReactNode; list: ReactNode; children?: ReactNode }) {
+// "Who has to pay": the calendar or the list, the states that filter both, and the payment that is picked.
+// The view is kept in a cookie, so the server sends the right one from the first frame.
+export function DueViews({
+  slug,
+  store,
+  initial,
+  today,
+  from,
+  to,
+  total,
+  agreements,
+  months,
+  weekdays,
+  empty,
+  children,
+}: {
+  slug: string;
+  store: string;
+  initial: DueView;
+  today: string;
+  from: string;
+  to: string;
+  total: number; // agreements of the store, all of them
+  agreements: (DueAgreement & { phoneText: string })[];
+  months: { day: string; label: string }[];
+  weekdays: string[];
+  empty: ReactNode; // the list when nobody has to pay
+  children?: ReactNode;
+}) {
   const t = useTranslations("overview");
+  const status = useTranslations("agreements.itemStatus");
+  const home = addDays(today, -DUE_BACK);
   const [view, setView] = useState(initial);
+  const [moved, setMoved] = useState<{ first: string; side: number } | null>(null); // null: around today
+  const [states, setStates] = useState<DueState[]>([]); // none chosen: all of them
+  const [picked, setPicked] = useState<Picked>();
+  const [all, setAll] = useState(false);
+  const [switched, setSwitched] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const before = useRef<number | null>(null);
+
   useEffect(() => {
     document.cookie = `${DUE_VIEW_COOKIE}=${view}; path=/app; max-age=31536000; SameSite=Lax`;
   }, [view]);
+
+  // What is below glides instead of jumping when the calendar or the list gets another height.
+  const change = (update: () => void) => {
+    before.current = box.current!.offsetHeight;
+    update();
+  };
+  useLayoutEffect(() => {
+    if (before.current === null) return;
+    const el = box.current!;
+    const old = before.current;
+    before.current = null;
+    for (const running of el.getAnimations()) running.cancel();
+    const height = el.offsetHeight;
+    if (old === height || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Cut off at the bottom only: the view that leaves keeps its place on the page, which may be above the box.
+    const clipPath = "inset(-10rem -1rem 0)";
+    el.animate([{ height: `${old}px`, clipPath }, { height: `${height}px`, clipPath }], { duration: 300, easing: `cubic-bezier(${EASE_OUT})` });
+  });
+
+  const first = moved?.first ?? home;
+  const homeRows = calendarRows(agreements, home, today);
+  const open = homeRows.filter((r) => r.main.state !== "paid");
+  const rows = first === home ? homeRows : calendarRows(agreements, first, today);
+  const chosen = states.length ? rows.filter((r) => states.includes(r.main.state)) : rows;
+  const shown = view === "calendar" && !all ? chosen.slice(0, ROWS) : chosen;
+  // The most urgent one is open until another is picked; what is picked may be paid or filtered away.
+  const row = shown.find((r) => r.id === picked?.id) ?? shown[0];
+  const bar = (view === "calendar" && row?.id === picked?.id && row?.bars.find((b) => b.seq === picked?.seq)) || row?.main;
+  const current = row && bar && { id: row.id, seq: bar.seq };
+
+  const pick = (next: Picked, e: MouseEvent) => {
+    setPicked(next);
+    // From the keyboard: the details come after every other bar in the page.
+    if (e.detail === 0) panel.current?.focus({ preventScroll: true });
+  };
+  const toggle = (state: DueState) =>
+    change(() => {
+      const next = states.includes(state) ? states.filter((s) => s !== state) : [...states, state];
+      setStates(next.length === DUE_STATES.length ? [] : next);
+    });
+  const show = (v: DueView) =>
+    v !== view &&
+    change(() => {
+      setView(v);
+      setMoved(null);
+      setSwitched(true);
+    });
+  const move = (to: string) => to !== first && change(() => setMoved({ first: to, side: to > first ? 1 : -1 }));
+
   return (
     <>
-      <CardHeader
-        title={title}
-        subtitle={subtitle}
-        action={
-          <div role="group" aria-label={t("views.label")} className="flex shrink-0 rounded-[10px] border border-line bg-[#17161b] p-0.5">
-            {(["calendar", "list"] as const).map((v) => {
-              const Icon = ICONS[v];
-              return (
-                <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)} className="press relative rounded-lg px-3 py-2 text-xs text-dim hover:text-white aria-pressed:text-white">
-                  {v === view && <motion.span layoutId="due-view" transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
-                  <span className="relative flex items-center gap-1.5">
-                    <Icon aria-hidden className="size-4" />
-                    <span className="max-sm:sr-only">{t(`views.${v}`)}</span>
-                  </span>
-                </button>
-              );
-            })}
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="relative">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.2 }} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h2 className="text-xl leading-tight font-medium">{t(view === "calendar" ? "calendarTitle" : "due")}</h2>
+                <span title={t("toCollect")} className="rounded-full border border-ahead/55 bg-ahead/25 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums">
+                  <span className="sr-only">{t("toCollect")}: </span>
+                  {formatUzs(sum(open.map((r) => r.main.amount)))} UZS
+                </span>
+              </motion.div>
+            </AnimatePresence>
           </div>
-        }
-      />
+          <p className="mt-1 text-xs text-dim text-pretty">{open.length === 0 ? t("allPaidLead", { days: DUE_AHEAD }) : view === "calendar" ? t("calendarLead") : t("dueLead", { count: open.length, days: DUE_AHEAD })}</p>
+        </div>
+        <div role="group" aria-label={t("views.label")} className="flex shrink-0 rounded-[10px] border border-line bg-[#17161b] p-0.5">
+          {(["calendar", "list"] as const).map((v) => {
+            const Icon = ICONS[v];
+            return (
+              <button key={v} type="button" aria-pressed={v === view} onClick={() => show(v)} className="press relative rounded-lg px-3 py-2 text-xs font-medium text-dim hover:text-white aria-pressed:text-white">
+                {v === view && <motion.span layoutId="due-view" transition={SPRING} className="card-inner absolute inset-0 rounded-lg!" />}
+                <span className="relative flex items-center gap-1.5">
+                  <Icon aria-hidden className="size-4" />
+                  <span className="max-sm:sr-only">{t(`views.${v}`)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-1.5 border-b border-line pb-4">
+        <div role="group" aria-label={t("states")} className="contents">
+          <button type="button" aria-pressed={!states.length} onClick={() => states.length && change(() => setStates([]))} className={`${CHIP} border-line aria-pressed:border-ahead/60 aria-pressed:bg-ahead/25 aria-pressed:text-white`}>
+            {t("all")}
+            <span className="tabular-nums opacity-70">{rows.length}</span>
+          </button>
+          {DUE_STATES.map((s) => {
+            const mine = rows.filter((r) => r.main.state === s);
+            const on = states.includes(s);
+            return (
+              <button key={s} type="button" aria-pressed={on} onClick={() => toggle(s)} className={`${CHIP} ${on ? STATE[s].badge : states.length ? "border-line opacity-60 hover:opacity-100" : STATE[s].line}`}>
+                <span aria-hidden className={`size-2 rounded-full ${STATE[s].dot}`} />
+                <span className="tabular-nums">
+                  {status(s)} ({mine.length})
+                </span>
+                {view === "list" && <span className={`tabular-nums max-sm:hidden ${STATE[s].sum}`}>{formatUzs(sum(mine.map((r) => r.main.amount)))}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {view === "calendar" ? (
+          <button type="button" onClick={() => move(home)} className={`${CHIP} ml-auto border-ahead/55 bg-ahead/25 text-white`}>
+            <CalendarDays aria-hidden className="size-3.5 text-brand-300" />
+            {t("todayIs", { date: formatDate(today) })}
+          </button>
+        ) : (
+          <span className={`${CHIP} pointer-events-none border-line text-white`}>
+            <CalendarDays aria-hidden className="size-3.5 text-brand-300" />
+            {t("todayIs", { date: formatDate(today) })}
+          </span>
+        )}
+      </div>
       {children}
-      {view === "calendar" ? calendar : list}
+
+      <div ref={box} className="relative">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }} transition={{ duration: 0.2 }} className={switched ? "switched" : undefined}>
+            {view === "calendar" ? (
+              <DueCalendar rows={shown} first={first} side={moved?.side ?? 0} today={today} from={from} to={to} months={months} weekdays={weekdays} picked={current} onPick={pick} onMove={move} />
+            ) : (
+              <DueList rows={shown} states={states} today={today} all={all} picked={current} empty={empty} onPick={pick} onAll={() => change(() => setAll(true))} />
+            )}
+          </motion.div>
+        </AnimatePresence>
+        {shown.length < chosen.length && (
+          <button type="button" onClick={() => setAll(true)} className="press mt-1 min-h-10 w-full rounded-lg text-sm font-medium text-dim hover:bg-inset hover:text-white">
+            {t("more", { count: chosen.length - shown.length })}
+          </button>
+        )}
+      </div>
+
+      {/* Sticks to the bottom of the window, so what was pressed at the top of a long list is answered in sight. */}
+      {row && bar && (
+        <div ref={panel} tabIndex={-1} role="region" aria-live="polite" aria-label={row.customerName} className="sticky bottom-3 z-10 mt-3 overflow-clip rounded-xl border border-line bg-raised p-3 shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] outline-none sm:p-4">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }}>
+              <DueDetail slug={slug} store={store} today={today} row={row} bar={bar} />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <p className="min-w-0 flex-[1_1_16rem] text-xs text-dim text-pretty">{t(view === "calendar" ? "calendarHint" : "listHint")}</p>
+        <Link href={`/app/${slug}/agreements`} className="btn group ml-auto min-h-10">
+          {t("showAll", { count: total })}
+          <ArrowRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:translate-x-0.5" />
+        </Link>
+      </div>
     </>
   );
 }
+
+const CHIP = "press inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap max-sm:min-h-10 max-sm:px-3";

@@ -1,220 +1,199 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { EASE_OUT } from "@/components/motion";
-import { Avatar } from "@/components/ui";
-import { calendarLanes } from "@/lib/dashboard";
+import { type MouseEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { EASE_OUT, SPRING } from "@/components/motion";
+import { CALENDAR_DAYS, DUE_BACK, initials } from "@/lib/dashboard";
 import { addDays, daysBetween, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
-import type { CalendarItem } from "@/server/services/reports";
-import { DueList, useDueLabel } from "./due-list";
+import { type Bar, type Picked, type Row, STATE, useStateLabel } from "./due-state";
 
-type State = "overdue" | "due" | "upcoming" | "paid";
-const STATES: Record<State, string> = {
-  overdue: "bg-[#c8414f] text-white",
-  due: "bg-warn text-[#1d1206]",
-  upcoming: "bg-[#7a4fe0] text-white",
-  paid: "bg-[#34333d] text-soft",
-};
-const stateOf = (i: CalendarItem): State => (i.paid ? "paid" : i.days > 0 ? "overdue" : i.days === 0 ? "due" : "upcoming");
-
-const LANES = 8;
-const EMPTY_LANES = 6; // a calendar with two payments still looks like a calendar
 const never = () => () => {};
-const at = (day: number) => `calc(var(--day) * ${day})`;
+const COLUMN = 2.7; // rem, the least a day takes; today takes two
 
-// Who pays when, one bar per payment (lib/dashboard calendarLanes). Fifteen days fit the card, fewer a
-// phone; the rest is scrolled to. Pressing a bar opens its row of the list below the calendar.
+// Another two weeks arrive from the side they lie on; the grid carries its bars.
+const slide = {
+  enter: (side: number) => ({ x: `${side * 6}%`, opacity: 0 }),
+  shown: { x: 0, opacity: 1 },
+  exit: (side: number) => ({ x: `${side * -6}%`, opacity: 0, pointerEvents: "none" as const, transition: { duration: 0.12 } }),
+};
+
+// Fifteen days, a row per agreement (lib/dashboard calendarRows). The day that is pressed widens until the
+// names in it fit. A phone scrolls the days sideways.
 export function DueCalendar({
-  slug,
+  rows,
+  first,
+  side,
+  today,
   from,
   to,
-  today,
-  lead,
-  items,
   months,
   weekdays,
+  picked,
+  onPick,
+  onMove,
 }: {
-  slug: string;
+  rows: Row[];
+  first: string;
+  side: number; // where the days on screen came from: -1 earlier, 1 later, 0 the calendar has just opened
+  today: string;
   from: string;
   to: string;
-  today: string;
-  lead: number;
-  items: (CalendarItem & { phoneText: string })[];
   months: { day: string; label: string }[];
   weekdays: string[]; // from `from` on; named on the server, browsers do not all know Uzbek
+  picked?: Picked;
+  onPick: (picked: Picked, e: MouseEvent) => void;
+  onMove: (first: string) => void;
 }) {
   const t = useTranslations("overview");
   const status = useTranslations("agreements.itemStatus");
-  const labelOf = useDueLabel();
+  const labelOf = useStateLabel(today);
   const scroller = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const [all, setAll] = useState(false);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-
+  const [wideDay, setWideDay] = useState<string | null>(null);
   const hydrated = useSyncExternalStore(never, () => true, () => false);
-  const count = daysBetween(from, to) + 1;
-  const now = daysBetween(from, today);
-  const starts = months.map((m) => daysBetween(from, m.day));
-  const [month, setMonth] = useState(() => starts.findLastIndex((s) => s <= now));
 
-  const keyOf = (i: CalendarItem) => `${i.id} ${i.dueDate}`;
-  const lanes = calendarLanes(items, from, lead);
-  const shown = all ? lanes : lanes.slice(0, LANES);
-  const open = items.find((i) => keyOf(i) === openKey);
+  const home = addDays(today, -DUE_BACK);
+  const latest = addDays(to, 1 - CALENDAR_DAYS);
+  const now = daysBetween(first, today);
+  const wide = wideDay ? daysBetween(first, wideDay) : -1;
+  // The month in the middle; today's while today is on screen where the calendar opens.
+  const month = months.findLastIndex((m) => m.day <= (first === home ? today : addDays(first, 7)));
+  const go = (day: string) => onMove(day < from ? from : day > latest ? latest : day);
 
-  const column = () => scroller.current!.scrollWidth / count;
-  // A block, not an expression: scrollTo returns a promise in new browsers, which an effect must not.
-  const show = (day: number, behavior?: ScrollBehavior) => {
-    scroller.current!.scrollTo({ left: day * column(), behavior });
-  };
-  // Today in the middle: the late ones to its left, the coming ones to its right.
-  const showToday = (behavior?: ScrollBehavior) => show(now + 0.5 - scroller.current!.clientWidth / column() / 2, behavior);
-  const moveBy = (days: number) => show(Math.round(scroller.current!.scrollLeft / column()) + days);
-  const close = () => {
-    setOpenKey(null);
-    opener.current?.focus({ preventScroll: true });
-  };
-
+  // On a phone the calendar opens with tomorrow at the right edge: the late ones and today are in sight.
   // The server cannot scroll, so its page is shifted to the same place by a margin.
   useLayoutEffect(() => {
-    if (hydrated) showToday("instant");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the calendar appears
-  }, [hydrated]);
-  // The opened row comes after every bar in the page, so focus goes there; on a phone it may also open
-  // below the screen.
-  const reveal = () => panel.current?.scrollIntoView({ block: "nearest" });
-  useEffect(() => {
-    if (!openKey) return;
-    panel.current?.focus({ preventScroll: true });
-    reveal();
-  }, [openKey]);
+    const el = scroller.current!;
+    const tomorrow = el.querySelector<HTMLElement>(`[data-day="${addDays(today, 1)}"]`);
+    el.scrollLeft = first === home && tomorrow ? tomorrow.offsetLeft + tomorrow.offsetWidth - el.clientWidth : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when other days appear, not at midnight
+  }, [first, hydrated]);
+
+  const widening = wide >= 0 && wide < CALENDAR_DAYS;
+  const widths = Array.from({ length: CALENDAR_DAYS }, (_, i) => (i === wide ? 4.2 : i === now ? (widening ? 2.2 : 2) : 1));
+
+  const textOf = (row: Row, bar: Bar) => {
+    if (bar.start < bar.end) return `${row.customerName} · ${labelOf(bar)}`;
+    if (bar.start === wide) return row.customerName;
+    return bar.state === "due" ? status("due") : null;
+  };
 
   return (
-    <div onKeyDown={(e) => e.key === "Escape" && openKey && close()}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <label className="relative -ml-2 flex items-center rounded-lg text-[17px] font-medium transition-colors hover:bg-inset">
+    <div className="@container overflow-clip rounded-xl border border-line bg-canvas">
+      <div className="flex items-center gap-1 px-2 pt-1.5">
+        <label className="relative flex items-center rounded-lg text-sm font-semibold transition-colors hover:bg-inset">
           <span className="sr-only">{t("month")}</span>
-          <select value={month} onChange={(e) => show(starts[Number(e.target.value)])} className="field-sizing-content cursor-pointer appearance-none rounded-lg bg-transparent py-2 pr-8 pl-2">
+          <select
+            value={month}
+            onChange={(e) => go(Number(e.target.value) === months.findLastIndex((m) => m.day <= today) ? home : months[Number(e.target.value)].day)}
+            className="field-sizing-content cursor-pointer appearance-none rounded-lg bg-transparent py-2 pr-7 pl-2"
+          >
             {months.map((m, i) => (
-              <option key={m.day} value={i} className="bg-panel text-base">
+              <option key={m.day} value={i} className="bg-panel">
                 {m.label}
               </option>
             ))}
           </select>
-          <ChevronDown aria-hidden className="pointer-events-none absolute right-2 size-4 text-dim" />
+          <ChevronDown aria-hidden className="pointer-events-none absolute right-1.5 size-4 text-dim" />
         </label>
-        <div className="flex gap-1.5">
-          <button type="button" aria-label={t("earlier")} title={t("earlier")} onClick={() => moveBy(-7)} className="btn size-10 p-0 max-sm:hidden">
-            <ChevronLeft aria-hidden className="size-4" />
-          </button>
-          <button type="button" onClick={() => showToday()} className="btn min-h-10">
-            {status("due")}
-          </button>
-          <button type="button" aria-label={t("later")} title={t("later")} onClick={() => moveBy(7)} className="btn size-10 p-0 max-sm:hidden">
-            <ChevronRight aria-hidden className="size-4" />
-          </button>
-        </div>
+        {([-1, 1] as const).map((s) => {
+          const Icon = s < 0 ? ChevronLeft : ChevronRight;
+          const label = t(s < 0 ? "earlier" : "later");
+          return (
+            <button key={s} type="button" aria-label={label} title={label} disabled={first === (s < 0 ? from : latest)} onClick={() => go(addDays(first, s * 14))} className="press grid size-9 place-items-center rounded-lg text-dim hover:bg-inset hover:text-white disabled:opacity-35">
+              <Icon aria-hidden className="size-4" />
+            </button>
+          );
+        })}
+        <span className="ml-auto pr-1.5 text-right text-[11px] leading-tight text-dim">{t("namesHint")}</span>
       </div>
 
-      <div className="@container -mx-5 border-b border-line sm:mx-0">
-        <div
-          ref={scroller}
-          onScroll={(e) => {
-            const middle = (e.currentTarget.scrollLeft + e.currentTarget.clientWidth / 2) / column();
-            setMonth(starts.findLastIndex((s) => s <= middle));
-          }}
-          className="calendar-scroll overflow-x-auto overflow-y-hidden overscroll-x-contain"
-        >
-          <div className="relative [--day:max(2.75rem,calc(100cqw/15))]" style={{ width: at(count), marginLeft: hydrated ? undefined : `calc(50cqw - ${at(now + 0.5)})` }}>
-            <div aria-hidden className="absolute inset-y-0 rounded-t-xl bg-brand-500/25" style={{ left: at(now), width: at(1) }} />
-            <div aria-hidden className="relative grid" style={{ gridTemplateColumns: `repeat(${count}, 1fr)` }}>
-              {Array.from({ length: count }, (_, i) => (
-                <span key={i} className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-sm tabular-nums ${i === now ? "bg-[linear-gradient(180deg,#8a63e8,#6d40d2)] font-semibold" : i < now ? "text-faint" : "font-semibold"}`}>
-                  <span className={`text-[11px] font-normal capitalize ${i === now ? "" : "text-faint"}`}>{weekdays[i % 7]}</span>
-                  {Number(addDays(from, i).slice(8))}
-                </span>
-              ))}
-            </div>
-            {[...shown, ...Array<never[]>(Math.max(0, EMPTY_LANES - shown.length)).fill([])].map((lane, n) => (
-              <div key={n} className="relative h-12 border-t border-line">
-                {lane.map((bar) => {
-                  const key = keyOf(bar);
-                  const state = stateOf(bar);
-                  const label = `${bar.customerName}, №${bar.number}, ${formatUzs(bar.amount)} UZS, ${labelOf(bar).text}, ${t("dueOn", { date: formatDate(bar.dueDate) })}`;
+      <motion.div ref={scroller} layoutScroll className="calendar-scroll overflow-x-auto overflow-y-hidden overscroll-x-contain">
+        {/* overflow-x-clip: the days that slide in and out must not widen what can be scrolled. */}
+        <div className="relative overflow-x-clip" style={{ minWidth: `${COLUMN * (CALENDAR_DAYS + 1)}rem`, marginLeft: hydrated ? undefined : `min(0px, calc(100cqw - ${COLUMN * (DUE_BACK + 3)}rem))` }}>
+          <AnimatePresence mode="popLayout" initial={false} custom={side}>
+            <motion.div
+              key={first}
+              custom={side}
+              variants={slide}
+              initial="enter"
+              animate="shown"
+              exit="exit"
+              transition={{ duration: 0.3, ease: EASE_OUT }}
+              className="day-columns relative"
+              style={{ gridTemplateColumns: widths.map((w) => `${w}fr`).join(" ") }}
+            >
+              <div aria-hidden className="pointer-events-none absolute inset-0 grid [grid-template-columns:inherit]">
+                {widths.map((_, i) => (
+                  <span key={i} className={`transition-colors duration-300 ${i === now ? "bg-ahead/15 shadow-[inset_1px_0_var(--color-ahead),inset_-1px_0_var(--color-ahead)] [--color-ahead:rgb(93_54_246/0.3)]" : i ? "border-l border-line/45" : ""} ${i === wide && i !== now ? "bg-white/[0.035]" : ""}`} />
+                ))}
+              </div>
+              <div className="relative grid [grid-template-columns:inherit]">
+                {widths.map((_, i) => {
+                  const day = addDays(first, i);
                   return (
                     <button
-                      key={key}
+                      key={day}
                       type="button"
-                      aria-expanded={key === openKey}
-                      aria-label={label}
-                      title={label}
-                      onClick={(e) => {
-                        opener.current = e.currentTarget;
-                        setOpenKey(key === openKey ? null : key);
-                      }}
-                      className={`bar-draw press absolute inset-y-1 overflow-clip rounded-full text-left [--press:0.99] hover:brightness-115 aria-expanded:outline-2 aria-expanded:outline-offset-1 aria-expanded:outline-white ${STATES[state]}`}
-                      style={{ left: `calc(${at(bar.start)} + 2px)`, width: `calc(${at(bar.end - bar.start + 1)} - 4px)`, animationDelay: `${0.15 + Math.min(n, LANES) * 0.04}s` }}
+                      data-day={day}
+                      aria-pressed={i === wide}
+                      aria-label={formatDate(day)}
+                      aria-current={i === now ? "date" : undefined}
+                      onClick={() => setWideDay(i === wide ? null : day)}
+                      className={`press flex min-w-0 flex-col items-center gap-0.5 py-1.5 text-xs leading-tight font-semibold tabular-nums [--press:0.95] ${i === now ? "rounded-t-lg bg-ahead" : "rounded-lg hover:bg-white/5 aria-pressed:text-brand-200"}`}
                     >
-                      {state === "overdue" && <span aria-hidden className="late-stripes absolute inset-y-0 right-0" style={{ left: at(Math.max(0, bar.due - bar.start + 1)) }} />}
-                      {/* Stays in sight while its bar is scrolled past the edge. */}
-                      <span className="sticky left-1 flex w-fit max-w-full items-center gap-2 pr-4 pl-1">
-                        {state === "paid" ? (
-                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-up/15 text-up">
-                            <Check aria-hidden className="size-4" />
-                          </span>
-                        ) : (
-                          <Avatar name={bar.customerName} size="sm" />
-                        )}
-                        <span className="min-w-0 leading-tight">
-                          <span className="block truncate text-[13px] font-semibold">{bar.customerName}</span>
-                          <span className="block truncate text-[11px] tabular-nums">{formatUzs(bar.amount)}</span>
-                        </span>
-                      </span>
+                      <span className={`text-[11px] font-normal capitalize ${i === now ? "" : "text-dim"}`}>{weekdays[daysBetween(from, day) % 7]}</span>
+                      {Number(day.slice(8))}
                     </button>
                   );
                 })}
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div key="open" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: EASE_OUT }} onAnimationComplete={reveal} className="overflow-hidden">
-            <div ref={panel} tabIndex={-1} role="region" aria-label={open.customerName} className="card-inner mt-3 px-4 pt-2 pb-1 outline-none scroll-my-4 max-sm:-mx-2 max-sm:px-3">
-              <div className="flex items-center justify-between text-xs text-dim">
-                {t("dueOn", { date: formatDate(open.dueDate) })}
-                <button type="button" aria-label={t("payClose")} onClick={close} className="press -mr-2 grid size-10 place-items-center rounded-lg hover:text-white">
-                  <X aria-hidden className="size-4" />
-                </button>
+              <div className="relative min-h-56 [grid-template-columns:inherit]">
+                {rows.length === 0 && <p className="absolute inset-0 grid place-items-center text-sm text-dim">{t("noPayments")}</p>}
+                <AnimatePresence initial={false}>
+                  {rows.map((row, n) => (
+                    <motion.div
+                      key={row.id}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0, pointerEvents: "none", transition: { duration: 0.2, ease: EASE_OUT, opacity: { duration: 0.1 } } }}
+                      transition={{ duration: 0.25, ease: EASE_OUT }}
+                      className="grid border-t border-line/60 [grid-template-columns:inherit]"
+                    >
+                      {row.bars.map((bar) => {
+                        const text = textOf(row, bar);
+                        const isPicked = picked?.id === row.id && picked.seq === bar.seq;
+                        const label = `${row.customerName}, №${row.number}, ${formatUzs(bar.amount)} UZS, ${labelOf(bar)}${bar.paidOn ? "" : `, ${t("dueOn", { date: formatDate(bar.dueDate) })}`}`;
+                        return (
+                          <button
+                            key={bar.seq}
+                            type="button"
+                            aria-pressed={isPicked}
+                            aria-label={label}
+                            title={label}
+                            onClick={(e) => onPick({ id: row.id, seq: bar.seq }, e)}
+                            className={`press relative mx-0.5 my-1 flex h-7 min-w-0 items-center rounded-full text-left text-[11.5px] font-semibold [--press:0.985] hover:brightness-115 max-sm:h-9 ${side === 0 ? "bar-draw" : ""} ${STATE[bar.state].fill}`}
+                            style={{ gridColumn: `${bar.start + 1} / ${bar.end + 2}`, gridRow: 1, animationDelay: `calc(var(--draw-from, 150ms) + ${Math.round(160 * (1 - 0.8 ** n))}ms)` }}
+                          >
+                            {isPicked && <motion.span aria-hidden layoutId={`ring-${first}`} transition={SPRING} className="absolute -inset-0.5" style={{ borderRadius: 99, boxShadow: "inset 0 0 0 2px #ffffff" }} />}
+                            {/* Stays in sight while its bar is scrolled past the edge. */}
+                            <span className="sticky left-1 flex max-w-full min-w-0 items-center gap-1.5 px-1">
+                              <span className={`grid size-5.5 shrink-0 place-items-center rounded-full text-[10px] ${bar.state === "paid" ? "bg-up/15 text-up" : bar.state === "due" ? "bg-black/15" : "bg-black/25"}`}>{initials(row.customerName)}</span>
+                              {text ? <span className={`truncate ${bar.start < bar.end ? "pr-1.5" : "-ml-0.5"}`}>{text}</span> : bar.state === "paid" && !widening && <Check aria-hidden className="-ml-1.5 size-2.5 shrink-0 text-up" strokeWidth={3.5} />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
-              <DueList key={openKey} slug={slug} items={[open]} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-dim">
-          {(["overdue", "due", "upcoming", "paid"] as const).map((s) => (
-            <li key={s} className="flex items-center gap-1.5">
-              <span aria-hidden className={`relative h-2.5 w-5 overflow-clip rounded-full ${STATES[s]}`}>{s === "overdue" && <span className="late-stripes absolute inset-0" />}</span>
-              {status(s)}
-            </li>
-          ))}
-        </ul>
-        {lanes.length > LANES && !all && (
-          <button type="button" onClick={() => setAll(true)} className="btn">
-            {t("showAll", { count: items.length })}
-          </button>
-        )}
-      </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </motion.div>
     </div>
   );
 }

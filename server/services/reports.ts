@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, not, or, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   agreements,
@@ -108,11 +108,9 @@ export async function dashboard(actor: Membership) {
   });
 }
 
-export const DUE_AHEAD = 3;
-
-// Who has to pay: one row per agreement with money due up to `ahead` days ahead, the longest overdue
-// first. The amount is everything due up to today or, when nothing is due yet, the next instalment.
-export async function dueRows(tx: Tx, today: string, ahead: number, limit: number) {
+// Who has to pay: one row per agreement with money due up to `ahead` days ahead (null: whenever), the longest
+// overdue first. The amount is everything due up to today or, when nothing is due yet, the next instalment.
+export async function dueRows(tx: Tx, today: string, ahead: number | null, limit: number, which?: SQL) {
   const rows = await tx
     .select({
       id: agreements.id,
@@ -120,23 +118,24 @@ export async function dueRows(tx: Tx, today: string, ahead: number, limit: numbe
       disputed: sql<boolean>`${agreements.status} = 'disputed'`,
       customerId: agreements.customerId,
       customerName: customers.fullName,
-      phone: customers.phone,
       amount: agreementOverdue(sql`greatest(${today}::date, ${nextDue}) + 1`),
       dueDate: sql<string>`${nextDue}::text`,
       matches: sql<number>`count(*) over ()::int`,
     })
     .from(agreements)
     .innerJoin(customers, eq(customers.id, agreements.customerId))
-    .where(and(owed, sql`${nextDue} <= ${addDays(today, ahead)}`))
+    .where(and(owed, ahead === null ? sql`${nextDue} is not null` : sql`${nextDue} <= ${addDays(today, ahead)}`, which))
     .orderBy(nextDue, agreements.number)
     .limit(limit);
   return { total: rows[0]?.matches ?? 0, items: rows.map((r) => ({ ...r, days: daysBetween(r.dueDate, today) })) };
 }
-export const dueList = (actor: Membership, limit = 8) => inTenant(actor, (tx) => dueRows(tx, businessDate(), DUE_AHEAD, limit));
-export type DueItem = Awaited<ReturnType<typeof dueList>>["items"][number];
 
-// The same debts on a calendar of four months, from the previous one. Everything an agreement owes up
-// to today is one bar, as in the list above; later and paid instalments have a bar each.
+// The day an instalment was paid: that of its last payment that still counts.
+const paidOn = dayOf(sql`(select max(p.created_at) from payment_allocations pa join payments p on p.id = pa.payment_id where pa.item_id = ${outer(scheduleItems.id)} and not exists (select 1 from payment_reversals r where r.payment_id = p.id))`);
+
+// "Who has to pay" on the start page: the agreements with a payment in four months, from the previous one, laid
+// out by lib/dashboard calendarRows. Everything owed up to today is one payment, and so is everything paid on one
+// day; each later instalment is its own.
 // shortcut: the limit covers LIST_LIMIT agreements; load month by month for a larger store.
 export async function dueCalendar(actor: Membership) {
   const today = businessDate();
@@ -144,43 +143,48 @@ export async function dueCalendar(actor: Membership) {
   const from = addMonthsClamped(month, -1);
   const to = addDays(addMonthsClamped(month, 3), -1);
   const open = gt(scheduleItems.amount, itemPaid);
-  const rows = await inTenant(actor, (tx) =>
-    tx
+  return inTenant(actor, async (tx) => {
+    const items = await tx
+      .select({ agreementId: scheduleItems.agreementId, seq: scheduleItems.seq, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, received: itemPaid, paidOn })
+      .from(scheduleItems)
+      .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
+      // Item 0 is the down payment, taken at the sale: nothing to plan once it is paid.
+      .where(and(owed, or(and(open, lte(scheduleItems.dueDate, to)), and(not(open), gt(scheduleItems.seq, 0), gte(paidOn, from)))))
+      .orderBy(asc(scheduleItems.dueDate), agreements.number, scheduleItems.seq)
+      .limit(4 * LIST_LIMIT);
+    const byAgreement = new Map<string, { seq: number; dueDate: string; amount: bigint; paidOn: string | null }[]>();
+    for (const { agreementId, received, ...item } of items) {
+      const left = item.amount - received;
+      const payment = left > 0n ? { ...item, amount: left, paidOn: null } : item;
+      const list = byAgreement.get(agreementId) ?? [];
+      byAgreement.set(agreementId, list);
+      const same = list.find((p) => p.paidOn === payment.paidOn && (p.paidOn || (p.dueDate <= today && payment.dueDate <= today)));
+      if (!same) list.push(payment);
+      else {
+        same.amount += payment.amount;
+        if (same.paidOn) same.seq = payment.seq;
+      }
+    }
+    const rows = await tx
       .select({
         id: agreements.id,
         number: agreements.number,
         disputed: sql<boolean>`${agreements.status} = 'disputed'`,
+        count: agreements.installmentsCount,
         customerName: customers.fullName,
         phone: customers.phone,
-        dueDate: scheduleItems.dueDate,
-        amount: scheduleItems.amount,
-        received: itemPaid,
+        // Whether a reminder can go out through the store's bot (reminders.ts remind).
+        telegram: sql<boolean>`${customers.telegramChatId} is not null and coalesce((${customers.consent} ->> 'telegram')::boolean, false) and exists (select 1 from telegram_bots b where b.token is not null)`,
+        product: sql<string>`(select string_agg(p.name, ', ' order by si.line_total desc) from sale_items si join product_variants v on v.id = si.variant_id join products p on p.id = v.product_id where si.sale_id = ${agreements.saleId})`,
       })
-      .from(scheduleItems)
-      .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
+      .from(agreements)
       .innerJoin(customers, eq(customers.id, agreements.customerId))
-      // Item 0 is the down payment, taken at the sale: nothing to plan once it is paid.
-      .where(and(owed, lte(scheduleItems.dueDate, to), or(open, and(gte(scheduleItems.dueDate, from), gt(scheduleItems.seq, 0)))))
-      .orderBy(asc(scheduleItems.dueDate), agreements.number, scheduleItems.seq)
-      .limit(4 * LIST_LIMIT),
-  );
-  const items: (Omit<(typeof rows)[number], "received"> & { days: number; paid: boolean })[] = [];
-  const due = new Map<string, (typeof items)[number]>();
-  for (const { received, ...row } of rows) {
-    const left = row.amount - received;
-    const isDue = left > 0n && row.dueDate <= today;
-    const debt = isDue && due.get(row.id);
-    if (debt) {
-      debt.amount += left;
-      continue;
-    }
-    const item = { ...row, amount: left > 0n ? left : row.amount, days: daysBetween(row.dueDate, today), paid: left <= 0n };
-    if (isDue) due.set(row.id, item);
-    items.push(item);
-  }
-  return { from, to, today, items };
+      .where(inArray(agreements.id, [...byAgreement.keys()]))
+      .orderBy(agreements.number);
+    return { from, to, today, total: await tx.$count(agreements), agreements: rows.map((r) => ({ ...r, payments: byAgreement.get(r.id)! })) };
+  });
 }
-export type CalendarItem = Awaited<ReturnType<typeof dueCalendar>>["items"][number];
+export type DueAgreement = Awaited<ReturnType<typeof dueCalendar>>["agreements"][number];
 
 export async function salesReport(actor: Membership, from: string, to: string) {
   const { start, end } = dayRange(from, to);

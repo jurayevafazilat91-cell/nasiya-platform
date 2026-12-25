@@ -2,16 +2,18 @@ import { and, asc, eq, lte, notInArray, sql } from "drizzle-orm";
 import { agreements, customers, memberships, outbox, scheduleItems, telegramBots, tenantSlugs, tenants } from "@/db/schema";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
+import { type ReminderFacts, reminderText } from "@/lib/reminder";
 import { deliver, smsEnabled } from "@/server/adapters/notify";
 import { TelegramError } from "@/server/adapters/telegram";
 import { db, type Tx, withContext } from "@/server/db";
 import { itemPaid } from "@/server/services/agreements";
+import { audit, inTenant, requireId, ServiceError } from "@/server/services/context";
 import { dueRows } from "@/server/services/reports";
 import { loadSettings } from "@/server/services/settings";
 import { openBot, type OpenBot, sendToChat } from "@/server/services/telegram";
+import type { Membership } from "@/server/services/tenancy";
 
 // Customer reminders through the outbox (PRD I-2, I-3) and the seller's daily list in Telegram (D-035).
-// The same list, three days ahead, is on the store's start page (reports.ts dueList).
 
 // Customer reminder rules: days from today to the due date (D-1, D, D+1, D+7).
 const RULES = [
@@ -20,15 +22,6 @@ const RULES = [
   { rule: "late1", days: -1 },
   { rule: "late7", days: -7 },
 ] as const;
-
-// shortcut: Uzbek text only; customers have no language field yet. Never includes the name or
-// other personal data beyond what the reminder needs.
-function renderReminder(rule: string, p: Record<string, string>) {
-  const tail = `Shartnoma №${p.number}. ${p.store}`;
-  if (rule === "before") return `Eslatma: ertaga (${formatDate(p.dueDate)}) ${formatUzs(p.amount)} soʻm toʻlov muddati. ${tail}`;
-  if (rule === "due") return `Eslatma: bugun ${formatUzs(p.amount)} soʻm toʻlov muddati. ${tail}`;
-  return `${formatDate(p.dueDate)} dagi ${formatUzs(p.amount)} soʻm toʻlov kechikmoqda. Iltimos, toʻlovni amalga oshiring. ${tail}`;
-}
 
 type JobTotals = { tenants: number; queued: number; sent: number; failed: number; errors: number };
 
@@ -91,7 +84,7 @@ async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals
     if (!due) return false;
     const { row, phone, chatId } = due;
     const attempts = row.attempts + 1;
-    const text = renderReminder(row.templateKey, row.payload);
+    const text = reminderText(-RULES.find((r) => r.rule === row.templateKey)!.days, row.payload as ReminderFacts);
     try {
       let sent = true;
       if (row.channel === "sms") await deliver({ channel: "sms", to: `+${phone}`, text });
@@ -110,6 +103,36 @@ async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals
     }
     return true;
   });
+}
+
+// "Eslatma" on the start page: the seller reminds a connected customer now, at most once a day per agreement.
+// The text is the one the page has shown: everything due up to today or, before that, the next instalment.
+export async function remind(actor: Membership, agreementId: string) {
+  requireId(agreementId);
+  const today = businessDate();
+  const delivered = await inTenant(actor, async (tx) => {
+    const { items: [due] } = await dueRows(tx, today, null, 1, eq(agreements.id, agreementId));
+    if (!due) throw new ServiceError("notFound");
+    const [customer] = await tx.select({ chatId: customers.telegramChatId, consent: customers.consent }).from(customers).where(eq(customers.id, due.customerId));
+    const bot = await openBot(tx);
+    if (!bot || !customer.chatId || !customer.consent.telegram) throw new ServiceError("telegramNotLinked");
+    const payload = { amount: due.amount.toString(), dueDate: due.dueDate, number: String(due.number), store: actor.tenant.name };
+    const [row] = await tx
+      .insert(outbox)
+      .values({ tenantId: actor.tenant.id, channel: "telegram", customerId: due.customerId, templateKey: "manual", payload, dedupeKey: `${agreementId}:manual:${today}`, status: "sent", attempts: 1, sentAt: new Date() })
+      .onConflictDoNothing()
+      .returning({ id: outbox.id });
+    if (!row) throw new ServiceError("alreadyReminded");
+    // Any other failure undoes the row above, so the seller can press again.
+    const ok = await sendToChat(tx, bot, customer.chatId, reminderText(due.days, payload)).catch((e: Error) => {
+      console.warn("reminder not sent:", e.message);
+      throw new ServiceError("telegramFailed");
+    });
+    if (ok) await audit(tx, actor, { action: "reminder.send", objectType: "agreement", objectId: agreementId });
+    else await tx.update(outbox).set({ status: "cancelled", sentAt: null }).where(eq(outbox.id, row.id));
+    return ok;
+  });
+  if (!delivered) throw new ServiceError("telegramNotLinked");
 }
 
 const LIST_ROWS = 20; // a message has room for 4096 characters

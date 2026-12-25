@@ -9,10 +9,10 @@ Requirement IDs refer to [PRD.md](archive/PRD.md). "Fail:" lines are the failure
 The start page answers "who has to pay me today?".
 
 1. Four figures, each opens the list behind it: sales today, collected today, cash today, overdue debt.
-2. "Kimdan pul olish kerak", as a calendar or as a list; the choice is remembered.
-   - Calendar ("Taqvim"): fifteen days with today in the middle, scrollable from the previous month to the one after next. A payment is a bar from three days before its due day to that day; while it is late the bar runs on to today, and the late days are striped. Red is late, orange is due today, violet is coming, grey is paid. Everything an agreement owes up to today is one bar. Pressing a bar opens the same row as in the list.
-   - List ("Roʻyxat"): one row per agreement with money due up to three days ahead, the longest overdue first. The phone number calls the customer.
-3. "Toʻlov" opens the payment form in the row with the amount due filled in → section 7, step 3.
+2. Who has to pay, as a calendar ("Toʻlovlar taqvimi") or as a list ("Kimdan pul olish kerak"); the choice is remembered. Both show the same agreements: late, due today, due in the next four days, and paid in the last ten. The buttons above filter them by state; none pressed means all.
+   - Calendar: fifteen days, from ten before today; the arrows and the month show others, from the previous month to the one after next. A row is an agreement. A red bar runs from the due day to today, an orange one is due today, a violet one runs to its due day, a grey one with a tick is on the day the customer paid. Everything an agreement owes up to today is one bar. Pressing a date widens it until the names in it fit.
+   - List: a card per agreement in three columns: late, today, and coming with recently paid.
+3. The card below shows the payment that is pressed (at first the most urgent one). "Qoʻngʻiroq" calls the customer. "Eslatma" shows the text and sends it through the store's bot, once a day per agreement; a customer who is not connected gets it from the seller's own phone (SMS) or copied. "Toʻlov qabul qilish" opens the payment form with the amount filled in → section 7, step 3.
 4. The week of sales and the five latest operations.
 
 Agreements that wait for confirmation are named above the list. A new store sees what to do first: add a product.
