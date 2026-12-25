@@ -182,7 +182,7 @@
     "remember": "Запомнить меня",
     "or": "или",
     "showPassword": "Показать пароль",
-    "socialSoon": "Вход через {provider} пока не подключён. Введите email и пароль."
+    "googleSoon": "Вход через Google пока не подключён. Введите email и пароль."
   },
   "reset": {
     "requestTitle": "Восстановление пароля",
