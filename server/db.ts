@@ -9,6 +9,11 @@ import { env } from "@/lib/env";
 const globalForDb = globalThis as unknown as { nasiyaPool?: Pool };
 const pool = globalForDb.nasiyaPool ?? new Pool({ connectionString: env.DATABASE_URL, max: 10 });
 if (env.NODE_ENV !== "production") globalForDb.nasiyaPool = pool;
+// A connection the server closes while idle emits "error", which nobody else handles: the pool opens a new one.
+if (pool.listenerCount("error") === 0) {
+  pool.on("error", (e) => console.warn("Idle database connection closed:", e.message));
+  pool.on("connect", (client) => client.on("error", () => {}));
+}
 
 // Connected as nasiya_app: tenant tables return no rows unless a context is set (withContext).
 export const db = drizzle(pool, { schema });

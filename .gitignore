@@ -27,3 +27,8 @@ next-env.d.ts
 *.pem
 npm-debug.log*
 .vercel
+
+# cloudflare
+.open-next/
+.wrangler/
+.dev.vars*
