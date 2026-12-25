@@ -8,7 +8,7 @@ Nasiya Platform: installment ("nasiya") sales and debt tracking for electronics 
 
 - **Goal:** a pilot with 1–3 real stores. No store is found yet, so there is no deadline.
 - **Now:** a demo with synthetic data on Cloudflare Workers + Neon, both free (D-030): https://nasiya-platform.nasiya-uz.workers.dev. The old Render copy is only a way back; its database stops on 2027-01-20.
-- **Before real data:** gate G1 (counsel on personal data), nightly backup with a restore drill, an email provider, a rollback that was tried once. See [RISKS_AND_OPEN_QUESTIONS](RISKS_AND_OPEN_QUESTIONS.md).
+- **Before real data:** gate G1 (counsel on personal data), an email provider, a rollback that was tried once. See [RISKS_AND_OPEN_QUESTIONS](RISKS_AND_OPEN_QUESTIONS.md).
 
 ## Where things are
 
@@ -45,6 +45,7 @@ A write goes: server action → `requireMember(slug)` → zod → service inside
 | `npm run i18n -- get <text>` / `set <key> "<uz>" "<ru>"` | read or write interface text in both languages |
 | `npm run shots -- home app app/pos` | one picture per page: desktop and phone, uz and ru, with a synthetic store |
 | `npm run release` | build, migrate and deploy what is merged; CI does it after every merge ("Release" in DEPLOYMENT_AND_OPERATIONS) |
+| `npm run backup:restore -- daily/<key>` | restore a nightly backup locally and compare it with the live database ("Backups and restore" there) |
 | `npm run db:local -- start` | local PostgreSQL (port 5433); in the cloud `scripts/cloud-setup.sh` does this |
 
 ## What to read, and only when needed
