@@ -41,8 +41,8 @@ describe("Better Auth on our schema", () => {
         }),
       );
     const statuses: number[] = [];
-    for (let i = 0; i < 6; i++) statuses.push((await ask()).status);
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    for (let i = 0; i < 11; i++) statuses.push((await ask()).status);
+    expect(statuses).toEqual([...Array(10).fill(200), 429]);
   });
 
   it("rate-limits sign-in over HTTP: 3 attempts per 10 seconds per client", async () => {

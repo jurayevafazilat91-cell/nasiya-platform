@@ -60,7 +60,7 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     storage: "database",
-    customRules: Object.fromEntries(["/sign-up/email", "/request-password-reset", "/send-verification-email"].map((path) => [path, { window: 3600, max: 5 }])),
+    customRules: Object.fromEntries(["/sign-up/email", "/request-password-reset", "/send-verification-email"].map((path) => [path, { window: 3600, max: 10 }])),
   },
   // Cloudflare sets the first one itself, so a visitor cannot forge it. Without an address every visitor shares one limit.
   advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
