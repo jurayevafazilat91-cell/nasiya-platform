@@ -19,11 +19,13 @@ Status: 2026-12-25. The live site, a **synthetic-data demo**, runs on Cloudflare
 
 ## Release
 
-The skill `chiqar` follows this. A merge does not deploy by itself: the release runs on the owner's computer, where wrangler is signed in and `.local/neon-owner.url` holds the schema owner's address. A cloud thread stops after the merge and says that the release is still to do.
+The skill `chiqar` follows this. A merge to `platform/foundation` releases by itself: once `check` and `cloud-setup` pass, the CI job `release` runs `npm run release` (build, migrations, deploy) and asks the live site for a page.
 
-1. After the merge: `git switch platform/foundation`, `git pull`, `npm run release`, about a minute. It builds, applies the migrations and deploys; it refuses code that is not merged. `npm run release -- --build` only builds the package.
-2. Check the changed page on the live site. Errors: `npx wrangler tail --status error`, or the Worker's logs in Cloudflare.
-3. Broken: `npx wrangler rollback` brings the previous version back, then look for the cause. The database does not go back, so a migration the previous build cannot run on needs the owner's yes first.
+1. After the merge: `gh run watch --exit-status $(gh run list --branch platform/foundation --limit 1 --json databaseId --jq '.[0].databaseId')`, about three minutes. A run whose merge was overtaken by a newer one fails with "Release only what is merged"; the newer run releases both.
+2. Check the changed page on the live site. Errors: the Worker's logs in Cloudflare, or `npx wrangler tail --status error` on the owner's computer.
+3. Broken: revert the merge in a new pull request. Faster, on the owner's computer: `npx wrangler rollback` brings the previous version back at once. Then look for the cause. The database does not go back, so a migration the previous build cannot run on needs the owner's yes first.
+
+The job's keys are in the GitHub environment `live`, which only `platform/foundation` may use: `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, nothing else), `NEON_OWNER_URL`, and the variable `CLOUDFLARE_ACCOUNT_ID`. Without GitHub: `npm run release` on the owner's computer, on an up-to-date `platform/foundation`.
 
 ## Providers (pilot candidates) — checked 2026-12-21
 
