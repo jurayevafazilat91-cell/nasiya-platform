@@ -1,9 +1,10 @@
 "use client";
 
+import { Link as LinkIcon, Lock, Mail, Store, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { checkSlugTaken, createStore } from "@/app/actions";
-import { Field, Form, Submit } from "@/components/form";
+import { Form, PillField, Submit } from "@/components/form";
 import { authClient } from "@/lib/auth-client";
 import { type FormState, parseForm, signUpInput } from "@/lib/validation";
 
@@ -32,12 +33,12 @@ export function SignUpForm() {
   }
 
   return (
-    <Form action={signUp}>
-      <Field name="name" label={t("name")} autoComplete="name" />
-      <Field name="email" label={t("email")} type="email" autoComplete="email" />
-      <Field name="password" label={t("password")} type="password" autoComplete="new-password" hint={t("passwordHint")} />
-      <Field name="storeName" label={t("storeName")} autoComplete="organization" />
-      <Field name="slug" label={t("slug")} autoComplete="off" hint={t("slugHint")} />
+    <Form action={signUp} className="space-y-3">
+      <PillField name="name" label={t("name")} icon={UserRound} autoComplete="name" />
+      <PillField name="email" label={t("email")} icon={Mail} type="email" autoComplete="email" />
+      <PillField name="password" label={t("password")} icon={Lock} type="password" autoComplete="new-password" hint={t("passwordHint")} />
+      <PillField name="storeName" label={t("storeName")} icon={Store} autoComplete="organization" />
+      <PillField name="slug" label={t("slug")} icon={LinkIcon} autoComplete="off" hint={t("slugHint")} />
       <Submit>{t("submit")}</Submit>
     </Form>
   );

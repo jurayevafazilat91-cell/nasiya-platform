@@ -111,6 +111,30 @@ body {
     pointer-events: none;
   }
 
+  /* The pane of glass on the sign-in pages (app/(auth)/auth-card.tsx): lit from above, and the cloth
+     behind it shines through. A phone gets denser glass instead of the costly blur. */
+  .auth-card {
+    overflow: hidden;
+    border-radius: 24px;
+    background:
+      radial-gradient(75% 260px at 50% -30px, rgb(84 70 128 / 0.75), transparent),
+      linear-gradient(180deg, rgb(32 27 45 / 0.94), rgb(23 20 30 / 0.94) 45%, rgb(31 27 40 / 0.94));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      inset 0 1px 0 rgb(255 255 255 / 0.09),
+      0 32px 90px -12px rgb(0 0 0 / 0.75);
+    animation: pane 0.7s var(--ease-out) backwards;
+    transition: height 450ms var(--ease-in-out);
+  }
+  @media (min-width: 640px) {
+    .auth-card {
+      background:
+        radial-gradient(75% 260px at 50% -30px, rgb(84 70 128 / 0.7), transparent),
+        linear-gradient(180deg, rgb(32 27 45 / 0.8), rgb(23 20 30 / 0.82) 45%, rgb(31 27 40 / 0.8));
+      backdrop-filter: blur(26px) saturate(1.5);
+    }
+  }
+
   .btn,
   .btn-violet {
     display: inline-flex;
@@ -274,6 +298,12 @@ body {
     opacity: 0;
   }
 }
+@keyframes pane {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
 /* `backwards` fill: holds the start frame during the delay, then lets hover states take over. */
 .reveal {
   animation: enter 0.3s var(--ease-out) backwards;
@@ -387,7 +417,8 @@ body {
   .reveal,
   .stagger > .stagger-item,
   .hero-beat,
-  .hero-frame {
+  .hero-frame,
+  .auth-card {
     animation-name: fade;
     animation-duration: 0.2s;
     animation-delay: 0s;
@@ -396,6 +427,9 @@ body {
   .bar-tip,
   .animate-shimmer {
     animation: none;
+  }
+  .auth-card {
+    transition: none;
   }
   .appear,
   [data-reveal] {

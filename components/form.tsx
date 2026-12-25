@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowUpRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Eye, EyeOff, LoaderCircle, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useActionState, useId } from "react";
+import { createContext, type ReactNode, use, useActionState, useId, useState } from "react";
 import { EASE_OUT } from "@/components/motion";
 import type { FormState } from "@/lib/validation";
 
@@ -55,11 +55,11 @@ function useField(name: string, defaultValue?: string) {
   return { error, value, id };
 }
 
-function Shell({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
+function Shell({ id, label, error, hint, children, pill = false }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; pill?: boolean }) {
   const t = useTranslations("errors");
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-soft">
+    <div className={`space-y-1.5 ${pill ? "[&>p]:px-4.5" : ""}`}>
+      <label htmlFor={id} className={pill ? "sr-only" : "block text-sm font-medium text-soft"}>
         {label}
       </label>
       {children}
@@ -99,6 +99,50 @@ export function TextArea({ name, label, defaultValue, hint, rows = 3 }: { name: 
     <Shell id={id} label={label} error={error} hint={hint}>
       <textarea key={value} id={id} name={name} rows={rows} defaultValue={value} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} className={inputClass} />
     </Shell>
+  );
+}
+
+// The field of the sign-in pages: a pill with its name inside and an icon that still tells what it is
+// once it is filled. Children (RoundSubmit) sit at its end.
+export function PillField({ name, label, icon: Icon, type = "text", autoComplete, hint, children }: { name: string; label: string; icon: LucideIcon; type?: string; autoComplete?: string; hint?: string; children?: ReactNode }) {
+  const { error, value, id } = useField(name);
+  const t = useTranslations("signIn");
+  const [shown, setShown] = useState(false);
+  return (
+    <Shell id={id} label={label} error={error} hint={hint} pill>
+      <div className="flex h-12.5 items-center gap-3 rounded-full border border-white/7 bg-[#16141c] pr-1 pl-4.5 transition-[border-color,box-shadow] duration-150 hover:border-white/15 has-[[aria-invalid]]:border-down has-[input:focus]:border-brand-400 has-[input:focus]:shadow-[0_0_0_3px_rgb(109_64_210/0.3)]">
+        <Icon aria-hidden className="size-[18px] shrink-0 text-dim" />
+        <input
+          key={value}
+          id={id}
+          name={name}
+          type={shown ? "text" : type}
+          placeholder={label}
+          autoComplete={autoComplete}
+          autoCapitalize={type === "text" ? undefined : "none"}
+          defaultValue={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint autofill:bg-clip-text autofill:[-webkit-text-fill-color:#fff]"
+        />
+        {type === "password" && (
+          <button type="button" aria-label={t("showPassword")} aria-pressed={shown} onClick={() => setShown(!shown)} className="press grid size-10 shrink-0 place-items-center rounded-full text-dim hover:text-white">
+            {shown ? <EyeOff aria-hidden className="size-[18px]" /> : <Eye aria-hidden className="size-[18px]" />}
+          </button>
+        )}
+        {children}
+      </div>
+    </Shell>
+  );
+}
+
+// The round arrow at the end of a PillField; its name is for screen readers and the tooltip.
+export function RoundSubmit({ label }: { label: string }) {
+  const { pending } = use(FormContext);
+  return (
+    <button type="submit" disabled={pending} aria-busy={pending} aria-label={label} title={label} className="btn-violet group size-10 shrink-0 p-0 shadow-[0_0_22px_rgb(109_64_210/0.55)] disabled:cursor-wait">
+      {pending ? <LoaderCircle aria-hidden className="size-[18px] animate-spin" /> : <ArrowRight aria-hidden className="size-[18px] transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:translate-x-0.5" />}
+    </button>
   );
 }
 

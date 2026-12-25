@@ -14,6 +14,8 @@ const name = z.string().trim().min(2).max(100);
 const email = z.string().trim().toLowerCase().pipe(z.email());
 const password = z.string().min(10).max(128);
 
+const checkbox = z.preprocess((v) => v === "on" || v === "true", z.boolean());
+
 // A checkbox group: absent = none ticked, one value = a string, several = an array.
 const list = <T extends z.ZodType>(item: T, min = 0) =>
   z.preprocess((v) => (v === undefined ? [] : [v].flat()), z.array(item).min(min).max(100));
@@ -29,7 +31,7 @@ export const formatPhone = (d: string) => `+${d.slice(0, 3)} ${d.slice(3, 5)} ${
 
 export const storeInput = z.object({ storeName: name, slug });
 export const signUpInput = storeInput.extend({ name, email, password });
-export const signInInput = z.object({ email, password: z.string().min(1).max(128) });
+export const signInInput = z.object({ email, password: z.string().min(1).max(128), rememberMe: checkbox });
 export const resetRequestInput = z.object({ email });
 export const resetPasswordInput = z.object({ token: z.string().min(1), password });
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(128), password });
@@ -46,7 +48,6 @@ const uzs = z.string().transform((v, ctx) => {
 const positiveUzs = uzs.refine((n) => n > 0n);
 const text = (max: number, min = 0) => z.string().trim().min(min).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).transform((v) => v || null);
-const checkbox = z.preprocess((v) => v === "on" || v === "true", z.boolean());
 const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 const optionalInt = (min: number, max: number) => z.string().trim().transform((v) => (v === "" ? null : Number(v))).pipe(z.number().int().min(min).max(max).nullable());
 export const isoDate = z.string().refine(isIsoDate);

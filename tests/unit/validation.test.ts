@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseForm, signUpInput, slug } from "@/lib/validation";
+import { parseForm, signInInput, signUpInput, slug } from "@/lib/validation";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -14,6 +14,14 @@ describe("slug", () => {
 
   it.each(["ab", "a".repeat(41), "my store", "do'kon", "магазин", "a_b"])("rejects %j", (value) => {
     expect(slug.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("signInInput", () => {
+  it("reads the checkbox: unticked sends nothing and means the session ends with the browser", () => {
+    const fields = { email: "owner@example.test", password: "x" };
+    expect(parseForm(signInInput, form(fields))).toMatchObject({ data: { rememberMe: false } });
+    expect(parseForm(signInInput, form({ ...fields, rememberMe: "on" }))).toMatchObject({ data: { rememberMe: true } });
   });
 });
 

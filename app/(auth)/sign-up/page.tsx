@@ -1,25 +1,16 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getSession } from "@/server/auth/session";
+import { AuthPage } from "../auth-page";
+import { SocialButtons } from "../social-buttons";
 import { SignUpForm } from "./sign-up-form";
 
 export default async function SignUpPage() {
   if (await getSession()) redirect("/app");
   const [t, nav] = await Promise.all([getTranslations("signUp"), getTranslations("nav")]);
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-medium">{t("title")}</h1>
-        <p className="text-dim">{t("lead")}</p>
-      </div>
+    <AuthPage title={t("title")} lead={t("lead")} more={<SocialButtons />} question={t("haveAccount")} href="/sign-in" link={nav("signIn")}>
       <SignUpForm />
-      <p className="text-sm text-dim">
-        {t("haveAccount")}{" "}
-        <Link href="/sign-in" className="text-brand-300 underline">
-          {nav("signIn")}
-        </Link>
-      </p>
-    </div>
+    </AuthPage>
   );
 }

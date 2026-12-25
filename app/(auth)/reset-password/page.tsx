@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { AuthPage } from "../auth-page";
 import { NewPasswordForm, RequestResetForm } from "./reset-forms";
 
 // Better Auth sends the emailed link here as ?token=…, or ?error=INVALID_TOKEN when it has expired.
@@ -7,27 +8,23 @@ export default async function ResetPasswordPage({
 }: {
   searchParams: Promise<{ token?: string; error?: string }>;
 }) {
-  const [t, { token, error }] = await Promise.all([getTranslations("reset"), searchParams]);
+  const [t, nav, { token, error }] = await Promise.all([getTranslations("reset"), getTranslations("nav"), searchParams]);
+  const back = { href: "/sign-in", link: nav("signIn") };
   if (token) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-medium">{t("newTitle")}</h1>
+      <AuthPage title={t("newTitle")} {...back}>
         <NewPasswordForm token={token} />
-      </div>
+      </AuthPage>
     );
   }
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-medium">{t("requestTitle")}</h1>
-        <p className="text-dim">{t("requestLead")}</p>
-      </div>
+    <AuthPage title={t("requestTitle")} lead={t("requestLead")} {...back}>
       {error && (
-        <p role="alert" className="rounded-md bg-down/10 px-3 py-2 text-sm text-down">
+        <p role="alert" className="mb-3 rounded-2xl bg-down/10 px-4 py-3 text-sm text-down">
           {t("invalidLink")}
         </p>
       )}
       <RequestResetForm />
-    </div>
+    </AuthPage>
   );
 }
