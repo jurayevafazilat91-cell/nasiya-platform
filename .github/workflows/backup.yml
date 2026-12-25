@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           docker run --rm -e BACKUP_DATABASE_URL -e PGSSLROOTCERT=/ca.crt -v /etc/ssl/certs/ca-certificates.crt:/ca.crt:ro postgres:18 \
             sh -c 'pg_dump --format=custom "$BACKUP_DATABASE_URL"' |
-            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out backup.cms backup/public-cert.pem
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out backup.cms backup/public.crt
           ls -l backup.cms
           curl -sS --fail-with-body --retry 3 -T backup.cms -H "authorization: Bearer $BACKUP_SECRET" \
             -H "x-sha256: $(sha256sum backup.cms | cut -d' ' -f1)" https://nasiya-backup.nasiya-uz.workers.dev/
