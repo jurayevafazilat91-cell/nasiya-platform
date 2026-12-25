@@ -1,6 +1,6 @@
-// Customer portal access and the reminders sent to customers (PRD H, I).
+// Customer portal access, the store's Telegram bot and the reminders sent to customers (PRD H, I).
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, date, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, tenantRef, userRef } from "./catalog";
 import { customers } from "./sales";
 
@@ -24,6 +24,23 @@ export const portalTokens = pgTable(
     unique("portal_tokens_tenant_id_id_key").on(t.tenantId, t.id),
     foreignKey({ columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
   ],
+);
+
+// The store's own Telegram bot (DECISIONS D-035). `token` is encrypted; null means disconnected: the row stays,
+// so the same bot finds the chats of its customers (customers.telegram_chat_id) when it comes back.
+export const telegramBots = pgTable(
+  "telegram_bots",
+  {
+    tenantId: tenantRef().primaryKey(),
+    botId: bigint("bot_id", { mode: "number" }).notNull(),
+    username: text("username").notNull(),
+    token: text("token"),
+    // Where the seller gets the daily list, and the last day it was sent.
+    sellerChatId: bigint("seller_chat_id", { mode: "number" }),
+    listSentOn: date("list_sent_on"),
+  },
+  // A bot has one webhook, so it serves one store.
+  (t) => [uniqueIndex("telegram_bots_bot_id_key").on(t.botId).where(sql`${t.token} is not null`)],
 );
 
 export const OUTBOX_STATUSES = ["pending", "sent", "failed", "cancelled"] as const;

@@ -1,21 +1,22 @@
 import { getTranslations } from "next-intl/server";
 import { Field, Form, Select, Submit, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
+import { PortalLink } from "@/components/portal-link";
 import { Card, CardHeader } from "@/components/ui";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { formatUzs } from "@/lib/money";
-import { customerMessagingEnabled } from "@/server/adapters/notify";
 import { requireMember } from "@/server/auth/session";
 import { getStoreSettings } from "@/server/services/settings";
-import { updateStoreSettingsAction } from "./actions";
+import { botStatus } from "@/server/services/telegram";
+import { connectBotAction, disconnectBotAction, issueSellerLinkAction, unlinkSellerAction, updateStoreSettingsAction } from "./actions";
 import { ChangePasswordForm } from "./change-password-form";
 
 // Everything a store can set (PRD K-1): contacts on receipts and contracts, instalment rules,
-// reminders, and the seller's own password.
+// reminders, the Telegram bot, and the seller's own password.
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, s] = await Promise.all([getTranslations("settings"), getStoreSettings(member)]);
+  const [t, s, bot] = await Promise.all([getTranslations("settings"), getStoreSettings(member), botStatus(member)]);
 
   return (
     <>
@@ -45,14 +46,51 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               <CardHeader title={t("reminders")} subtitle={t("remindersLead")} />
             </div>
             <Toggle name="reminders" label={t("remindersSend")} defaultChecked={s.reminders} />
-            {!customerMessagingEnabled() && <p className="rounded-xl bg-warn/10 px-4 py-3 text-xs text-warn">{t("messagingOff")}</p>}
+            {!bot && <p className="rounded-xl bg-warn/10 px-4 py-3 text-xs text-warn">{t("messagingOff")}</p>}
             <Submit>{t("save")}</Submit>
           </Form>
         </Card>
-        <Card>
-          <CardHeader title={t("password")} subtitle={t("passwordLead")} />
-          <ChangePasswordForm />
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title={t("bot")} subtitle={t("botLead")} />
+            {bot ? (
+              <div className="space-y-5">
+                <a href={`https://t.me/${bot.username}`} target="_blank" rel="noreferrer" className="block break-words text-sm font-medium hover:underline">
+                  @{bot.username}
+                </a>
+                {!s.reminders && <p className="rounded-xl bg-warn/10 px-4 py-3 text-xs text-warn">{t("botRemindersOff")}</p>}
+                <div className="space-y-3 border-t border-line pt-5">
+                  <h3 className="text-sm font-medium text-soft">{t("botList")}</h3>
+                  <p className="text-xs text-dim">{t(bot.sellerLinked ? "botListOn" : "botListLead")}</p>
+                  {bot.sellerLinked ? (
+                    <Form action={unlinkSellerAction.bind(null, slug)}>
+                      <Submit compact>{t("botListStop")}</Submit>
+                    </Form>
+                  ) : (
+                    <PortalLink kind="telegram" action={issueSellerLinkAction.bind(null, slug)} />
+                  )}
+                </div>
+                <Form action={disconnectBotAction.bind(null, slug)} className="border-t border-line pt-5">
+                  <Submit compact>{t("botDisconnect")}</Submit>
+                </Form>
+              </div>
+            ) : (
+              <Form action={connectBotAction.bind(null, slug)}>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm text-dim">
+                  <li>{t("botStep1")}</li>
+                  <li>{t("botStep2")}</li>
+                  <li>{t("botStep3")}</li>
+                </ol>
+                <Field name="botToken" label={t("botToken")} type="password" autoComplete="off" />
+                <Submit>{t("botConnect")}</Submit>
+              </Form>
+            )}
+          </Card>
+          <Card>
+            <CardHeader title={t("password")} subtitle={t("passwordLead")} />
+            <ChangePasswordForm />
+          </Card>
+        </div>
       </div>
     </>
   );

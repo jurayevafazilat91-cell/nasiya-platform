@@ -67,6 +67,7 @@ Each invariant has at least one integration test that tries to break it.
 | `tests/integration/audit.test.ts` | Append-only, hash chain per tenant, tampering shows |
 | `tests/integration/auth.test.ts` | Sign-up, audited sign-ins, rate limit 3 per 10 s |
 | `tests/integration/operations.test.ts` | Product search; IMEI check; one sale and one payment per idempotency key; discount limit; returns; schedule with item 0; payments only after confirmation; allocation, credit, reversal, refund; immutable ledger; cancellation only while unpaid; consented reminders once; customer merge; reports equal the ledger, CSV escapes formulas; the store's own BHM; another store's agreements invisible; customer link: phone check, lockout, revoke; start page: empty store, cash in and out, who has to pay |
+| `tests/integration/telegram.test.ts` | Bot: encrypted token, foreign and wrong bots refused, webhook secret, signed links, "Qarzim"; job: one reminder in the right chat, retry, paid or stale reminders cancelled, blocked chat and withdrawn token forgotten, one list a day |
 | `tests/unit/*.test.ts` | Money, dates, schedule, PQ-294, allocation, IMEI (`finance`); form parsing (`validation`); greeting, day change, chart axis (`dashboard`); same keys and letters in uz and ru (`messages`); the landing page's story adds up (`story`) |
 
 ## E2E journeys

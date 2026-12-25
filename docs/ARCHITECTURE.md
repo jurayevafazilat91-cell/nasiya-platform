@@ -15,7 +15,7 @@ Next.js App Router (Cloudflare Workers, one Durable Object in Frankfurt, D-030)
   ├─ server actions / route handlers  ── thin: requireMember → parse → call service
   ├─ server/ services (sales, agreements, payments, …)
   │     └─ db.transaction(tenantCtx, fn)  ── sets app.tenant_id, app.user_id
-  └─ adapters: storage (R2), email, customer messages (telegram*, sms*), clock
+  └─ adapters: storage (R2), email, customer messages (telegram, sms*), clock
         │
         ▼
 PostgreSQL (Neon Frankfurt in pilot; local PG 18 in dev)  — RLS on all tenant tables
@@ -46,7 +46,7 @@ tests/               unit / integration / e2e
 docs/
 ```
 
-Modules (`server/services`): `tenancy`, `settings`, `catalog`, `customers`, `sales`, `agreements`, `payments`, `reports`, `reminders`, `portal`; `context` holds what they share (audit, numbering, RLS transaction).
+Modules (`server/services`): `tenancy`, `settings`, `catalog`, `customers`, `sales`, `agreements`, `payments`, `reports`, `reminders`, `portal`, `telegram`; `context` holds what they share (audit, numbering, RLS transaction).
 Rule: a module calls another module only through its service functions, never its tables.
 
 ## 3. Request lifecycle (write)

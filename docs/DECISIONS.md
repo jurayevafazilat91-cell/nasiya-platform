@@ -270,3 +270,15 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **Joining accounts.** The same email as an existing account signs in to it only if that email was confirmed here. Otherwise somebody could sign up first with another person's address and share the account after that person comes with Google. The refusal says to sign in with the password.
 - **Without a password.** Such an account has none; "Forgot password" sets one.
 - **Keys** come from the owner's Google Cloud project through `npm run google:setup`; the code works without them and the button then says so.
+
+## D-035 — A Telegram bot of the store's own (2026-12-25, requested by the owner, who chose "every store its own bot")
+
+Replaces the last line of D-025: reminders now have a real channel.
+
+- **What it does.** Reminds a customer (1 day before, on the day, 1 and 7 days late), answers "Qarzim" with what is left and the next payment, and sends the seller a list of today's and late payments at 09:00. Uzbek only, like the reminders.
+- **Connecting.** The seller makes a bot in BotFather and puts its token into the settings. The site checks it, refuses a bot that already answers for another site or store, and sets the webhook `/api/telegram/{tenant id}`. Telegram proves itself with a secret derived from `BETTER_AUTH_SECRET`, the store and the bot.
+- **The token** is stored encrypted with `BETTER_AUTH_SECRET` (Better Auth's `symmetricEncrypt`), never shown again and never logged. Replacing that secret disconnects every bot: each seller enters the token again.
+- **Who is who.** A bot cannot write first, so a person opens a link and presses Start. The link is signed, works for 24 hours and connects the first chat that opens it. Pressing Start counts as consent; blocking the bot makes the store forget the chat. Asking for the phone number instead was rejected: more personal data in Telegram, and many people use another number there.
+- **Sending.** The job runs hourly from 09:00 to 13:00, so a failed message gets another try. One message per transaction, so nothing goes out twice. A reminder that is no longer true (paid, or written for yesterday) is cancelled.
+- **Personal data.** Telegram's servers see sums, dates, agreement numbers and the store's name; the seller's list also has customers' names. That is part of question R4 for counsel: synthetic data only until it is answered.
+- shortcut: 40 reminders per run for all stores together, because a free Worker may make 50 requests in one; raise it on Workers Paid.

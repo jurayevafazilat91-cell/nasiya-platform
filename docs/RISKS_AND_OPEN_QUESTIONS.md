@@ -18,7 +18,7 @@ Last reviewed: 2026-12-21. Owner of each item is the project owner unless stated
 | R1 | PQ-294 interpretation differs from ours (e.g. the "half of the annual installment amount" cap, early-repayment markup rebate) | Medium | High | Rules are configurable, default to warnings; legal review (G2) |
 | R2 | A tenant falls under PQ-294 3(к) and needs DTI checks, identification and credit-bureau reporting that MVP does not provide | Medium | High | Turnover/share monitor and warning; export; separate phase (D-003) |
 | R3 | Customer phone numbers classed as "telecom subscriber data" that must stay in Uzbekistan | Low (our assumption) | High | Counsel question; keep storage behind adapters so a local provider can be used |
-| R4 | Telegram notifications transfer personal data abroad | Medium | Medium | Opt-in only; minimal message content; counsel review before enabling |
+| R4 | Telegram notifications transfer personal data abroad | Medium | Medium | Opt-in only; no names or phone numbers in customer messages; the seller's daily list has customers' names (D-035). The bot is live for synthetic data; counsel review before a real customer |
 | R5 | Drizzle ORM is pre-1.0 | Medium | Medium | Pin versions; review SQL migrations; integration tests |
 | R6 | RLS tenant context leaks across pooled connections | Low | High | `set_config(..., true)` inside each transaction; automated test against the real pooler |
 | R7 | Free tiers mistaken for production reliability (Neon Free keeps 6 h history, 1 snapshot) | High | High | Nightly encrypted dump to R2 (D-031), up to a day of work can be lost; paid Neon plan for the pilot; G4 |

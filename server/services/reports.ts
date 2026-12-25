@@ -109,31 +109,29 @@ export async function dashboard(actor: Membership) {
 
 export const DUE_AHEAD = 3;
 
-// Who has to pay: one row per agreement with money due up to three days ahead, the longest overdue
+// Who has to pay: one row per agreement with money due up to `ahead` days ahead, the longest overdue
 // first. The amount is everything due up to today or, when nothing is due yet, the next instalment.
-export async function dueList(actor: Membership, limit = 8) {
-  const today = businessDate();
-  const rows = await inTenant(actor, (tx) =>
-    tx
-      .select({
-        id: agreements.id,
-        number: agreements.number,
-        disputed: sql<boolean>`${agreements.status} = 'disputed'`,
-        customerId: agreements.customerId,
-        customerName: customers.fullName,
-        phone: customers.phone,
-        amount: agreementOverdue(sql`greatest(${today}::date, ${nextDue}) + 1`),
-        dueDate: sql<string>`${nextDue}::text`,
-        matches: sql<number>`count(*) over ()::int`,
-      })
-      .from(agreements)
-      .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(and(owed, sql`${nextDue} <= ${addDays(today, DUE_AHEAD)}`))
-      .orderBy(nextDue, agreements.number)
-      .limit(limit),
-  );
+export async function dueRows(tx: Tx, today: string, ahead: number, limit: number) {
+  const rows = await tx
+    .select({
+      id: agreements.id,
+      number: agreements.number,
+      disputed: sql<boolean>`${agreements.status} = 'disputed'`,
+      customerId: agreements.customerId,
+      customerName: customers.fullName,
+      phone: customers.phone,
+      amount: agreementOverdue(sql`greatest(${today}::date, ${nextDue}) + 1`),
+      dueDate: sql<string>`${nextDue}::text`,
+      matches: sql<number>`count(*) over ()::int`,
+    })
+    .from(agreements)
+    .innerJoin(customers, eq(customers.id, agreements.customerId))
+    .where(and(owed, sql`${nextDue} <= ${addDays(today, ahead)}`))
+    .orderBy(nextDue, agreements.number)
+    .limit(limit);
   return { total: rows[0]?.matches ?? 0, items: rows.map((r) => ({ ...r, days: daysBetween(r.dueDate, today) })) };
 }
+export const dueList = (actor: Membership, limit = 8) => inTenant(actor, (tx) => dueRows(tx, businessDate(), DUE_AHEAD, limit));
 export type DueItem = Awaited<ReturnType<typeof dueList>>["items"][number];
 
 export async function salesReport(actor: Membership, from: string, to: string) {

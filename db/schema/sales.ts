@@ -16,6 +16,8 @@ export const customers = pgTable(
     notes: text("notes"), // for the seller, never shown in the portal
     // Communication consent per channel (PRD D-1, I-2).
     consent: jsonb("consent").$type<{ telegram?: boolean; sms?: boolean }>().notNull().default({}),
+    // The chat with the store's bot, set when the customer opens their link in Telegram (D-035).
+    telegramChatId: bigint("telegram_chat_id", { mode: "number" }),
     // A merged profile is a tombstone pointing at the profile that survived (PRD D-3).
     mergedIntoId: uuid("merged_into_id"),
     // Set when the seller deletes a customer who has sales: hidden, but receipts keep their name.
