@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, CalendarDays, Columns3, X } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, Columns3, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { EASE_OUT, SPRING } from "@/components/motion";
 import { calendarRows, DUE_AHEAD, DUE_BACK, DUE_STATES, DUE_VIEW_COOKIE, type DueState, type DueView } from "@/lib/dashboard";
@@ -12,8 +12,10 @@ import { addDays, formatDate } from "@/lib/dates";
 import { formatUzs, sum } from "@/lib/money";
 import type { DueAgreement } from "@/server/services/reports";
 import { DueCalendar } from "./due-calendar";
+import type { Flight } from "./due-card";
 import { DueDetail } from "./due-detail";
 import { DueList } from "./due-list";
+import { type Ask, PayDialog, type Taken } from "./due-pay";
 import { type Picked, STATE } from "./due-state";
 
 const ICONS = { calendar: CalendarDays, list: Columns3 };
@@ -55,11 +57,14 @@ export function DueViews({
   const [moved, setMoved] = useState<{ first: string; side: number } | null>(null); // null: around today
   const [states, setStates] = useState<DueState[]>([]); // none chosen: all of them
   const [picked, setPicked] = useState<Picked | null>(); // null: the details are closed
+  const [dropped, setDropped] = useState<Ask>(); // on "recently paid", while the payment is asked about
+  const [receipt, setReceipt] = useState<Taken & { agreementId: string }>();
   const [all, setAll] = useState(false);
   const [switched, setSwitched] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const before = useRef<number | null>(null);
+  const flight = useRef<Flight>(undefined);
 
   useEffect(() => {
     document.cookie = `${DUE_VIEW_COOKIE}=${view}; path=/app; max-age=31536000; SameSite=Lax`;
@@ -67,7 +72,7 @@ export function DueViews({
 
   // What is below glides instead of jumping when the calendar or the list gets another height.
   const change = (update: () => void) => {
-    before.current = box.current!.offsetHeight;
+    before.current = box.current?.offsetHeight ?? null;
     update();
   };
   useLayoutEffect(() => {
@@ -81,6 +86,11 @@ export function DueViews({
     // Cut off at the bottom only: the view that leaves keeps its place on the page, which may be above the box.
     const clipPath = "inset(-10rem -1rem 0)";
     el.animate([{ height: `${old}px`, clipPath }, { height: `${height}px`, clipPath }], { duration: 300, easing: `cubic-bezier(${EASE_OUT})` });
+  });
+
+  // The card that came to its new column has read it by now (due-card.tsx); one that comes later must not fly.
+  useLayoutEffect(() => {
+    flight.current = undefined;
   });
 
   const first = moved?.first ?? home;
@@ -104,11 +114,25 @@ export function DueViews({
     if (e.detail === 0) box.current!.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
     setPicked(null);
   };
-  const toggle = (state: DueState) =>
-    change(() => {
-      const next = states.includes(state) ? states.filter((s) => s !== state) : [...states, state];
-      setStates(next.length === DUE_STATES.length ? [] : next);
-    });
+  const add = (now: DueState[], state: DueState) => (now.length + 1 === DUE_STATES.length ? [] : [...now, state]);
+  const toggle = (state: DueState) => change(() => setStates(states.includes(state) ? states.filter((s) => s !== state) : add(states, state)));
+  // To "recently paid" and back: the card flies from where it is now.
+  const carry = (id: string, update: () => void) => {
+    const at = box.current?.querySelector(`[data-card="${id}"]`)?.getBoundingClientRect();
+    flight.current = at && { id, left: at.left, top: at.top };
+    change(update);
+  };
+  // Together with the new figures from the server, so the card is never seen in the wrong column. On a slow
+  // connection the seller may have closed the question, dropped another card or left the list by then.
+  const taken = ({ row, key }: Ask, payment: Taken) =>
+    startTransition(() =>
+      carry(row.id, () => {
+        setDropped((now) => (now?.key === key ? undefined : now));
+        setReceipt({ ...payment, agreementId: row.id });
+        setPicked({ id: row.id, seq: row.main.seq });
+        setStates((now) => (now.length && !now.includes("paid") ? add(now, "paid") : now));
+      }),
+    );
   const show = (v: DueView) =>
     v !== view &&
     change(() => {
@@ -191,7 +215,7 @@ export function DueViews({
             {view === "calendar" ? (
               <DueCalendar rows={shown} first={first} side={moved?.side ?? 0} today={today} from={from} to={to} months={months} weekdays={weekdays} picked={current} onPick={pick} onMove={move} />
             ) : (
-              <DueList rows={shown} states={states} today={today} all={all} picked={current} empty={empty} onPick={pick} onAll={() => change(() => setAll(true))} />
+              <DueList rows={shown} states={states} today={today} all={all} picked={current} dropped={dropped?.row.id} flight={flight} empty={empty} onPick={pick} onAll={() => change(() => setAll(true))} onDrop={(row) => carry(row.id, () => setDropped({ row, key: crypto.randomUUID() }))} />
             )}
           </motion.div>
         </AnimatePresence>
@@ -220,6 +244,15 @@ export function DueViews({
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }} className="p-3 sm:p-4">
                 <DueDetail slug={slug} store={store} today={today} row={row} bar={bar} />
+                {receipt?.agreementId === row.id && (
+                  <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-up/10 px-3 py-2 text-sm font-medium text-up">
+                    <CircleCheck aria-hidden className="size-4 shrink-0" />
+                    {t("taken", { sum: formatUzs(receipt.amount) })}
+                    <Link href={`/app/${slug}/payments/${receipt.id}`} className="ml-auto rounded underline underline-offset-4 hover:text-white">
+                      {t("receipt")}
+                    </Link>
+                  </p>
+                )}
               </motion.div>
             </AnimatePresence>
             <button type="button" onClick={close} aria-label={t("detailClose")} className="press absolute top-1 right-1 grid size-10 place-items-center rounded-lg text-dim hover:bg-white/10 hover:text-white sm:top-2 sm:right-2 sm:size-8">
@@ -228,6 +261,7 @@ export function DueViews({
           </motion.div>
         )}
       </AnimatePresence>
+      <PayDialog slug={slug} today={today} ask={dropped} onClose={() => dropped && carry(dropped.row.id, () => setDropped(undefined))} onTaken={taken} />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <p className="min-w-0 flex-[1_1_16rem] text-xs text-dim text-pretty">{t(view === "calendar" ? "calendarHint" : "listHint")}</p>

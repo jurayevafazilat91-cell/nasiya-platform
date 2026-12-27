@@ -303,3 +303,12 @@ Replaces the bars and the list of D-036; the place on the page, the cookie and t
 - **"Eslatma"** sends only after the seller has seen the text, and at most once a day per agreement (`notification_outbox`, key `{agreement}:manual:{day}`). Without the bot it opens the seller's own SMS app or copies the text: we have no SMS provider.
 - **Motion.** The store stays still by itself (D-027); these views move only in answer to a press, for at most 0.4 s, and every movement can be turned back halfway.
 - **The card sticks to the bottom of the window**, so pressing a bar at the top of a long list is answered in sight.
+
+## D-038 — A payment by carrying the card to "recently paid" (2026-12-27, requested by the owner)
+
+- **The drop asks, it does not record.** A payment cannot be edited or deleted, only reversed, so the card stands in the new column while the window is open and goes back when it is closed. The method is never chosen beforehand: a wrong guess would be recorded unseen.
+- **The same service** (`recordPayment`) as the payment form; only the ending differs: the seller stays in the list, with a link to the receipt. The form in the details stays and is the keyboard's way.
+- **Always dated today**, like every payment here. Money that came earlier is told in the note.
+- **While it is sent the window cannot be closed**, because what is sent cannot be called back. Without a connection it stays open with the same idempotency key, so trying again cannot record a second payment.
+- **A finger holds the card for 0.25 s first**; a swipe before that scrolls the page. When the column is off the screen, a place to drop comes up at the bottom of the window.
+- **No library**: Motion's drag and the browser's own `<dialog>`.

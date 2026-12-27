@@ -146,6 +146,34 @@ export function RoundSubmit({ label }: { label: string }) {
   );
 }
 
+// One of a few options as tiles. None is chosen beforehand, so the answer is always the user's own.
+export function Choice({ name, label, options }: { name: string; label: string; options: { value: string; label: string; icon: LucideIcon }[] }) {
+  const { error, value, id } = useField(name);
+  const t = useTranslations("errors");
+  return (
+    <fieldset key={value} aria-describedby={error ? `${id}-error` : undefined}>
+      <legend className="mb-1.5 text-sm font-medium text-soft">{label}</legend>
+      <div className="grid auto-cols-fr grid-flow-col gap-2">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`press relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border bg-inset px-2 py-3 text-sm font-medium text-soft hover:text-white has-checked:border-ahead has-checked:bg-ahead/25 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-300 ${error ? "border-down" : "border-line"}`}
+          >
+            <input type="radio" name={name} value={o.value} defaultChecked={o.value === value} className="sr-only" />
+            <o.icon aria-hidden className="size-5" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-sm font-medium text-down">
+          {t(error)}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 // A single checkbox (consent, flags). Unticked sends nothing, which the schemas read as false.
 export function Toggle({ name, label, defaultChecked = false }: { name: string; label: string; defaultChecked?: boolean }) {
   const { state } = use(FormContext);

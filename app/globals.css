@@ -237,6 +237,57 @@ body {
   }
 }
 
+/* A question over the page: a card in the middle, a sheet at the bottom of a phone. The page can be used as
+   soon as it is closed; `overlay` keeps it on top while it fades. */
+.sheet {
+  --away: 0 12px;
+  width: min(100%, 26rem);
+  margin: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-raised);
+  color: #fff;
+  overscroll-behavior: contain;
+  opacity: 0;
+  translate: var(--away);
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+  &::backdrop {
+    background: rgb(0 0 0 / 0.6);
+    opacity: 0;
+    transition:
+      opacity 200ms var(--ease-out),
+      display 200ms allow-discrete,
+      overlay 200ms allow-discrete;
+  }
+  &[open],
+  &[open]::backdrop {
+    opacity: 1;
+    translate: none;
+  }
+  @starting-style {
+    &[open] {
+      opacity: 0;
+      translate: var(--away);
+    }
+    &[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (width < 40rem) {
+    --away: 0 40%;
+    width: 100%;
+    max-width: none;
+    margin-bottom: 0;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
 .checkbox {
   appearance: none;
   flex-shrink: 0;
@@ -471,6 +522,7 @@ body {
     transition: none;
   }
   .appear,
+  .sheet,
   [data-reveal] {
     translate: none !important;
   }
