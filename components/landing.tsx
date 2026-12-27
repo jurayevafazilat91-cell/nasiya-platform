@@ -7,7 +7,6 @@ import {
   Ellipsis,
   EllipsisVertical,
   Eye,
-  FileText,
   Laptop,
   LayoutGrid,
   Nfc,
@@ -293,7 +292,6 @@ export async function DashboardMock() {
   const [t, nav] = await Promise.all([getTranslations("home.mock"), getTranslations("storeNav")]);
   const links = [
     [ShoppingCart, nav("pos")],
-    [FileText, nav("agreements")],
     [Users, nav("customers")],
     [Smartphone, nav("products")],
     [ChartNoAxesColumn, nav("reports")],

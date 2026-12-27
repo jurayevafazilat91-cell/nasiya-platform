@@ -29,7 +29,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
     <>
       <PageHero
         title={t("number", { number: a.number })}
-        breadcrumb={[{ href: `${base}/agreements`, label: t("title") }]}
+        breadcrumb={[{ href: `${base}/customers/${a.customerId}`, label: data.customerName }]}
         badge={
           <Badge tone={AGREEMENT_TONE[data.view]} dot>
             {t(`views.${data.view}`)}

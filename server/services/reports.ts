@@ -92,7 +92,12 @@ export async function dashboard(actor: Membership) {
     const [sold] = await tx.select(money(sales.total, sales.method)).from(sales).where(isToday(sales.createdAt));
     const [returned] = await tx.select(money(saleReturns.amount, saleReturns.method)).from(saleReturns).where(isToday(saleReturns.createdAt));
     const [refunded] = await tx.select(money(refunds.amount, refunds.method)).from(refunds).where(isToday(refunds.createdAt));
-    const [pending] = await tx.select({ n: sql<number>`count(*)::int` }).from(agreements).where(eq(agreements.status, "pending"));
+    const pendingAgreements = await tx
+      .select({ id: agreements.id, number: agreements.number, customerName: customers.fullName })
+      .from(agreements)
+      .innerJoin(customers, eq(customers.id, agreements.customerId))
+      .where(eq(agreements.status, "pending"))
+      .orderBy(agreements.number);
     const todaySales = byDay.find((d) => d.day === today);
     return {
       today,
@@ -101,7 +106,7 @@ export async function dashboard(actor: Membership) {
       collected: paid.total - reversed.total,
       // Negative when more cash was handed back than taken in.
       cash: sold.cash + paid.cash - reversed.cash - returned.cash - refunded.cash,
-      pendingAgreements: pending.n,
+      pendingAgreements,
       week: days(weekStart, today).map((d) => ({ day: d, total: byDay.find((x) => x.day === d)?.total ?? 0n })),
       ...(await openDebt(tx, today)),
     };
@@ -181,7 +186,7 @@ export async function dueCalendar(actor: Membership) {
       .innerJoin(customers, eq(customers.id, agreements.customerId))
       .where(inArray(agreements.id, [...byAgreement.keys()]))
       .orderBy(agreements.number);
-    return { from, to, today, total: await tx.$count(agreements), agreements: rows.map((r) => ({ ...r, payments: byAgreement.get(r.id)! })) };
+    return { from, to, today, agreements: rows.map((r) => ({ ...r, payments: byAgreement.get(r.id)! })) };
   });
 }
 export type DueAgreement = Awaited<ReturnType<typeof dueCalendar>>["agreements"][number];

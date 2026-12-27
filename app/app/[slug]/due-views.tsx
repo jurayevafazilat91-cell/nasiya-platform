@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarDays, CircleCheck, Columns3, X } from "lucide-react";
+import { CalendarDays, CircleCheck, Columns3, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -30,7 +30,6 @@ export function DueViews({
   today,
   from,
   to,
-  total,
   agreements,
   months,
   weekdays,
@@ -43,7 +42,6 @@ export function DueViews({
   today: string;
   from: string;
   to: string;
-  total: number; // agreements of the store, all of them
   agreements: (DueAgreement & { phoneText: string })[];
   months: { day: string; label: string }[];
   weekdays: string[];
@@ -263,13 +261,7 @@ export function DueViews({
       </AnimatePresence>
       <PayDialog slug={slug} today={today} ask={dropped} onClose={() => dropped && carry(dropped.row.id, () => setDropped(undefined))} onTaken={taken} />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <p className="min-w-0 flex-[1_1_16rem] text-xs text-dim text-pretty">{t(view === "calendar" ? "calendarHint" : "listHint")}</p>
-        <Link href={`/app/${slug}/agreements`} className="btn group ml-auto min-h-10">
-          {t("showAll", { count: total })}
-          <ArrowRight aria-hidden className="size-4 transition-transform duration-200 ease-(--ease-out) motion-safe:group-hover:translate-x-0.5" />
-        </Link>
-      </div>
+      <p className="mt-4 text-xs text-dim text-pretty">{t(view === "calendar" ? "calendarHint" : "listHint")}</p>
     </>
   );
 }

@@ -1,11 +1,10 @@
-import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { agreements, customers, payments, productVariants, products, saleItems, scheduleItems } from "@/db/schema";
 import { businessDate } from "@/lib/dates";
 import { itemStatus } from "@/lib/installments";
 import { sum } from "@/lib/money";
 import type { Tx } from "@/server/db";
-import { contains } from "@/server/services/catalog";
-import { audit, inTenant, LIST_LIMIT, outer, requireId, ServiceError } from "@/server/services/context";
+import { audit, inTenant, outer, requireId, ServiceError } from "@/server/services/context";
 import type { Membership } from "@/server/services/tenancy";
 
 // Installment agreements (PRD E, USER_FLOWS 6). Terms and schedule are written once by
@@ -31,58 +30,6 @@ export type AgreementView = "pending" | "active" | "overdue" | "completed" | "di
 // due item is open (PRD E-6).
 export const viewStatus = (a: { status: string; total: bigint; paid: bigint; overdue: bigint }): AgreementView =>
   a.status !== "active" ? (a.status as AgreementView) : a.paid >= a.total ? "completed" : a.overdue > 0n ? "overdue" : "active";
-
-const matching = (q = "") => {
-  const text = q.trim();
-  return text ? or(ilike(customers.fullName, contains(text)), /^\d{1,9}$/.test(text) ? eq(agreements.number, Number(text)) : undefined) : undefined;
-};
-
-// How many agreements each view has, all of them, not only the rows a list shows.
-export async function countAgreements(actor: Membership, q?: string) {
-  const row = { status: agreements.status, total: agreements.total, paid: agreementPaid, overdue: agreementOverdue(businessDate()) };
-  const rows = await inTenant(actor, (tx) => tx.select(row).from(agreements).innerJoin(customers, eq(customers.id, agreements.customerId)).where(matching(q)));
-  const counts: Record<AgreementView | "all", number> = { all: rows.length, pending: 0, active: 0, overdue: 0, completed: 0, disputed: 0, cancelled: 0 };
-  for (const r of rows) counts[viewStatus(r)]++;
-  return counts;
-}
-
-export async function listAgreements(actor: Membership, filter: { q?: string; view?: AgreementView | "all" } = {}) {
-  const today = businessDate();
-  const byView: Record<string, SQL | undefined> = {
-    pending: eq(agreements.status, "pending"),
-    disputed: eq(agreements.status, "disputed"),
-    cancelled: eq(agreements.status, "cancelled"),
-    active: and(eq(agreements.status, "active"), sql`${agreementPaid} < ${agreements.total}`, sql`${agreementOverdue(today)} = 0`),
-    overdue: and(eq(agreements.status, "active"), sql`${agreementOverdue(today)} > 0`),
-    completed: and(eq(agreements.status, "active"), sql`${agreementPaid} >= ${agreements.total}`),
-  };
-  return inTenant(actor, async (tx) => {
-    const rows = await tx
-      .select({
-        id: agreements.id,
-        number: agreements.number,
-        status: agreements.status,
-        total: agreements.total,
-        createdAt: agreements.createdAt,
-        customerId: agreements.customerId,
-        customerName: customers.fullName,
-        paid: agreementPaid,
-        overdue: agreementOverdue(today),
-        nextDue,
-      })
-      .from(agreements)
-      .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(
-        and(
-          matching(filter.q),
-          filter.view && filter.view !== "all" ? byView[filter.view] : undefined,
-        ),
-      )
-      .orderBy(desc(agreements.createdAt))
-      .limit(LIST_LIMIT);
-    return rows.map((r) => ({ ...r, view: viewStatus(r) }));
-  });
-}
 
 // Schedule with the amount paid and the status of each item.
 export async function scheduleOf(tx: Tx, agreementId: string, today = businessDate()) {

@@ -40,7 +40,7 @@ export function FilterChips({
   items,
 }: {
   label: string;
-  items: { href: string; label: string; count?: number; dot?: string; active: boolean }[];
+  items: { href: string; label: string; dot?: string; active: boolean }[];
 }) {
   return (
     <nav aria-label={label}>
@@ -57,7 +57,6 @@ export function FilterChips({
               <span className="relative flex items-center gap-2">
                 {item.dot && <span aria-hidden className={`size-1.5 rounded-full ${item.dot}`} />}
                 {item.label}
-                {item.count !== undefined && <span className="text-faint tabular-nums">{item.count}</span>}
               </span>
             </Link>
           </li>

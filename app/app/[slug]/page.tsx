@@ -40,7 +40,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   // Before the first sale "−100%" would only say that the day is young.
   const change = d.salesCount > 0 ? dayChange(d.week.at(-2)!.total, d.salesTotal) : null;
   const calm = calendarRows(calendar.agreements, addDays(calendar.today, -DUE_BACK), calendar.today).every((r) => r.main.state === "paid");
-  const started = d.agreements + d.pendingAgreements > 0;
+  const started = d.agreements + d.pendingAgreements.length > 0;
   const recent = [
     ...sales.map((s) => ({ href: `${base}/sales/${s.id}`, title: s.customerName ?? t("walkIn"), kind: t("sale", { number: s.number }), at: s.createdAt, amount: s.total, icon: <ShoppingCart aria-hidden className="size-4" /> })),
     ...payments.map((p) => ({ href: `${base}/payments/${p.id}`, title: p.customerName, kind: t("payment", { number: p.number }), at: p.receivedAt, amount: p.amount, icon: <Banknote aria-hidden className="size-4" /> })),
@@ -48,11 +48,18 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, RECENT);
 
-  const pending = d.pendingAgreements > 0 && (
-    <Link href={`${base}/agreements?view=pending`} className="press mb-3 flex items-center gap-2.5 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn hover:bg-warn/15">
-      <Clock3 aria-hidden className="size-4 shrink-0" />
-      {t("pendingAgreements", { count: d.pendingAgreements })}
-    </Link>
+  const pending = d.pendingAgreements.length > 0 && (
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-warn/10 px-4 py-2 text-sm text-warn">
+      <span className="flex items-center gap-2.5 py-1">
+        <Clock3 aria-hidden className="size-4 shrink-0" />
+        {t("pendingAgreements", { count: d.pendingAgreements.length })}
+      </span>
+      {d.pendingAgreements.map((a) => (
+        <Link key={a.id} href={`${base}/agreements/${a.id}`} className="rounded py-1 underline underline-offset-4 hover:text-white">
+          №{a.number} {a.customerName}
+        </Link>
+      ))}
+    </div>
   );
 
   return (
@@ -83,7 +90,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           <Figure title={t("cashToday")} caption={t("cashTodayCaption")} value={d.cash} href={`${report("payments")}&f=cash`} />
         </StaggerItem>
         <StaggerItem className="xl:col-span-3">
-          <Figure title={t("overdue")} caption={t("overdueCaption", { sum: formatUzs(d.receivable) })} value={d.overdue} href={`${base}/agreements?view=overdue`} alert={d.overdue > 0n} />
+          <Figure title={t("overdue")} caption={t("overdueCaption", { sum: formatUzs(d.receivable) })} value={d.overdue} href={report("debt")} alert={d.overdue > 0n} />
         </StaggerItem>
 
         <StaggerItem className={`col-span-2 ${calm ? "xl:col-span-12" : "xl:col-span-8"}`}>
