@@ -15,7 +15,7 @@ The start page answers "who has to pay me today?".
 3. The card below shows the payment that is pressed (at first the most urgent one); X closes it until another payment is pressed or the page is opened again. "Qoʻngʻiroq" calls the customer. "Eslatma" shows the text and sends it through the store's bot, once a day per agreement; a customer who is not connected gets it from the seller's own phone (SMS) or copied. "Toʻlov qabul qilish" opens the payment form with the amount filled in → section 7, step 3.
 4. The week of sales and the five latest operations.
 
-Agreements that wait for confirmation are named above the list. A new store sees what to do first: add a product.
+Agreements that wait for confirmation are named above the list, each with a link to its page. A new store sees what to do first: add a product.
 
 ## 1. Sign-up (A-2)
 
@@ -49,7 +49,7 @@ Fail: customer leaves before signing → the agreement stays `pending` until the
 
 ## 7. Recording a payment (G-1…G-6)
 
-1. From the start page's list, or Nasiya → agreement (search by number or customer).
+1. From the start page's list, or Mijozlar → customer → agreement.
 2. The agreement shows the schedule, the overdue amount and the remaining balance.
 3. Enter amount and method → the oldest instalment is paid first, the excess goes to the customer's credit.
 4. The receipt opens with the remaining balance.
@@ -91,7 +91,7 @@ Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link →
 | `/app`, `/app/new` | Seller | Opens the store; another store |
 | `/app/{slug}` | Seller | Today's work |
 | `/app/{slug}/pos` | Seller | Point of sale |
-| `/app/{slug}/agreements`, `/[id]`, `/[id]/contract` | Seller | Agreements, their payments, the printed contract |
+| `/app/{slug}/agreements/[id]`, `/[id]/contract` | Seller | One agreement, its payments, the printed contract; there is no list of them (D-039) |
 | `/app/{slug}/customers`, `/[id]` | Seller | Customers, credit, customer link, Telegram link |
 | `/app/{slug}/products`, `/[id]` | Seller | Catalogue |
 | `/app/{slug}/reports` | Seller | Tabs: sales, payments (reconciliation), debt; CSV |

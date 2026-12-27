@@ -5,7 +5,7 @@ import { agreements, productVariants, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
 import { withContext } from "@/server/db";
-import { confirmAgreement, countAgreements, getAgreement, listAgreements, setDisputed } from "@/server/services/agreements";
+import { confirmAgreement, getAgreement, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { inTenant, ServiceError } from "@/server/services/context";
 import { createCustomer, deleteCustomer, getCustomer, listCustomers, mergeCustomers } from "@/server/services/customers";
@@ -288,7 +288,8 @@ describe("reminders, customers, reports", () => {
     const dup = (await createCustomer(owner, { fullName: "Test Customer 2", phone: "998900000001", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } }, true)) as { id: string };
     await mergeCustomers(owner, customerId, dup.id);
     expect((await getCustomer(owner, dup.id)).credit).toBe(500_000n);
-    expect((await listAgreements(owner)).every((a) => a.customerId === dup.id)).toBe(true);
+    const owners = await adminQuery<{ customer_id: string }>("select distinct customer_id from installment_agreements where tenant_id = $1", [t.tenantId]);
+    expect(owners).toEqual([{ customer_id: dup.id }]);
     customerId = dup.id;
   });
 
@@ -326,13 +327,6 @@ describe("reminders, customers, reports", () => {
     const kept = await add("998900000078");
     await rejects(deleteCustomer(await actor(other.userId, other.slug), kept), "notFound");
     expect(await listed(kept)).toBe(true);
-  });
-
-  it("counts each view of the agreements like its list", async () => {
-    const counts = await countAgreements(owner);
-    expect(counts.all).toBeGreaterThan(3);
-    for (const [view, n] of Object.entries(counts)) expect(await listAgreements(owner, { view: view as "all" }), view).toHaveLength(n);
-    expect(await countAgreements(owner, "no such customer")).toMatchObject({ all: 0 });
   });
 
   it("reports agree with the ledger", async () => {
@@ -382,10 +376,11 @@ describe("tenant isolation of the ledger (FI-10)", () => {
   it("never shows or touches another store's agreements", async () => {
     const other = await createTenant();
     const stranger = await actor(other.userId, other.slug);
-    const [a] = await listAgreements(owner);
+    const [a] = await adminQuery<{ id: string }>("select id from installment_agreements where tenant_id = $1 limit 1", [t.tenantId]);
     await rejects(getAgreement(stranger, a.id), "notFound");
     await rejects(recordPayment(stranger, { agreementId: a.id, amount: 1n, method: "card", idempotencyKey: key() }), "notFound");
-    expect(await listAgreements(stranger)).toEqual([]);
+    expect((await dueCalendar(stranger)).agreements).toEqual([]);
+    expect((await dashboard(stranger)).pendingAgreements).toEqual([]);
   });
 });
 
@@ -451,7 +446,7 @@ describe("today at a glance (PRD B-1)", () => {
 
   it("is empty for a new store", async () => {
     expect(await dueList()).toEqual({ total: 0, items: [] });
-    expect(await dashboard(store)).toMatchObject({ salesTotal: 0n, collected: 0n, cash: 0n, receivable: 0n, overdue: 0n, pendingAgreements: 0 });
+    expect(await dashboard(store)).toMatchObject({ salesTotal: 0n, collected: 0n, cash: 0n, receivable: 0n, overdue: 0n, pendingAgreements: [] });
   });
 
   it("counts cash in and out, also below zero", async () => {
@@ -485,14 +480,14 @@ describe("today at a glance (PRD B-1)", () => {
     const todays = await due([0, 30]);
     const soon = await due([3, 33]);
     await due([4]); // more than three days ahead
-    await due([-5], { confirm: false }); // takes no payments yet
+    const waiting = await due([-5], { confirm: false }); // takes no payments yet
     expect(await listed()).toEqual([
       [late, 170_000n, 40], // two late instalments of 100 000 less the part paid
       [todays, 150_000n, 0],
       [soon, 150_000n, -3],
     ]);
     expect(await dueList(1)).toMatchObject({ total: 3, items: [{ customerName: "Due Customer", disputed: false }] });
-    expect(await dashboard(store)).toMatchObject({ overdue: 170_000n, overdueAgreements: 1, pendingAgreements: 1 });
+    expect(await dashboard(store)).toMatchObject({ overdue: 170_000n, overdueAgreements: 1, pendingAgreements: [{ id: waiting, customerName: "Due Customer" }] });
 
     await setDisputed(store, late, true);
     expect((await dueList()).items[0]).toMatchObject({ id: late, disputed: true });
@@ -531,7 +526,6 @@ describe("today at a glance (PRD B-1)", () => {
     const c = await dueCalendar(store);
     const month = `${today.slice(0, 8)}01`;
     expect([c.from, c.to]).toEqual([addMonthsClamped(month, -1), addDays(addMonthsClamped(month, 3), -1)]);
-    expect(c.total).toBe((await countAgreements(store)).all);
   });
 
   it("leaves a paid down payment off the calendar", async () => {

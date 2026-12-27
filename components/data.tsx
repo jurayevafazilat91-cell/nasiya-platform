@@ -43,7 +43,7 @@ export function RollingUzs({ value }: { value: bigint }) {
 }
 
 // GET search inside a PageHero: works without JavaScript, the query stays in the URL.
-export function SearchForm({ label, placeholder, q, submit, children }: { label: string; placeholder: string; q?: string; submit: string; children?: ReactNode }) {
+export function SearchForm({ label, placeholder, q, submit }: { label: string; placeholder: string; q?: string; submit: string }) {
   return (
     <form role="search" className="flex flex-wrap items-center gap-2">
       <label className="relative min-w-0 flex-1 sm:max-w-sm">
@@ -51,7 +51,6 @@ export function SearchForm({ label, placeholder, q, submit, children }: { label:
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
         <input name="q" type="search" defaultValue={q} placeholder={placeholder} className="field py-2 pl-9 text-sm" />
       </label>
-      {children}
       <button className="btn">{submit}</button>
     </form>
   );

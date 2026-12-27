@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, FileText, LayoutGrid, Search, Settings, ShoppingCart, Smartphone, Users } from "lucide-react";
+import { ChartNoAxesColumn, LayoutGrid, Search, Settings, ShoppingCart, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -21,7 +21,6 @@ export default async function StoreLayout({ children, params }: { children: Reac
       links={[
         { href: base, label: t("home"), icon: <LayoutGrid aria-hidden /> },
         { href: `${base}/pos`, label: t("pos"), icon: <ShoppingCart aria-hidden /> },
-        { href: `${base}/agreements`, label: t("agreements"), icon: <FileText aria-hidden /> },
         { href: `${base}/customers`, label: t("customers"), icon: <Users aria-hidden /> },
         { href: `${base}/products`, label: t("products"), icon: <Smartphone aria-hidden /> },
         { href: `${base}/reports`, label: t("reports"), icon: <ChartNoAxesColumn aria-hidden /> },

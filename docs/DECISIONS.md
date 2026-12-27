@@ -312,3 +312,11 @@ Replaces the bars and the list of D-036; the place on the page, the cookie and t
 - **While it is sent the window cannot be closed**, because what is sent cannot be called back. Without a connection it stays open with the same idempotency key, so trying again cannot record a second payment.
 - **A finger holds the card for 0.25 s first**; a swipe before that scrolls the page. When the column is off the screen, a place to drop comes up at the bottom of the window.
 - **No library**: Motion's drag and the browser's own `<dialog>`.
+
+## D-039 — No list of agreements (2026-12-27, requested by the owner: "Saytdan "Nasiya" bo'limini olib tashla!")
+
+- **What.** The menu entry "Nasiya" and its page `/app/{slug}/agreements` (list, search, filter by state) are gone; the menu of D-029 has six entries. Selling on instalments, and the page of one agreement with its contract, stay: confirming, paying and disputing happen there.
+- **Where an agreement is found now.** Open debts: the start page and the "debt" tab of the reports. Any that is pending, active, disputed or paid off: the customer's card. A cancelled one: its sale in the reports. All of them: the CSV export.
+- **Links that led to the list.** The notice about agreements waiting for confirmation names each one; the overdue figure opens the debt report; an agreement's breadcrumb leads to its customer; "show all" under the calendar is gone.
+- **Lost:** searching by the agreement's number, and filtering all agreements by state.
+- No data changed.
