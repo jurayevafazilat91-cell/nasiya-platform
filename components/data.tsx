@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { ListFilter, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatUzs } from "@/lib/money";
 
@@ -57,18 +57,21 @@ export function SearchForm({ label, placeholder, q, submit }: { label: string; p
 }
 
 export function DateRangeForm({ from, to, labels, children }: { from: string; to: string; labels: { from: string; to: string; apply: string }; children?: ReactNode }) {
+  const day = (name: string, label: string, value: string) => (
+    <label className="field flex w-auto items-center gap-1.5 rounded-full py-2 text-[13px] text-dim max-sm:flex-1 max-sm:gap-1 max-sm:px-2 max-sm:text-xs has-[input:focus]:border-brand-400 has-[input:focus]:shadow-[0_0_0_3px_rgb(109_64_210/0.3)]">
+      {label}:
+      <input type="date" name={name} defaultValue={value} required className="flex-1 bg-transparent font-medium text-white tabular-nums outline-none [&::-webkit-calendar-picker-indicator]:ms-1" />
+    </label>
+  );
   return (
-    <form className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs text-dim">
-        {labels.from}
-        <input type="date" name="from" defaultValue={from} className="field w-auto py-2 text-sm" />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-dim">
-        {labels.to}
-        <input type="date" name="to" defaultValue={to} className="field w-auto py-2 text-sm" />
-      </label>
+    <form className="flex flex-wrap items-center gap-2">
+      {day("from", labels.from, from)}
+      {day("to", labels.to, to)}
       {children}
-      <button className="btn">{labels.apply}</button>
+      <button className="btn-violet py-2 max-sm:w-full">
+        <ListFilter aria-hidden className="size-4" />
+        {labels.apply}
+      </button>
     </form>
   );
 }
@@ -94,25 +97,6 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-// Horizontal bars for money series (a week of sales, takings by method). The figures are in the
-// text, so the bars are decorative.
-export function MoneyBars({ items }: { items: { label: string; value: bigint }[] }) {
-  const max = items.reduce((m, i) => (i.value > m ? i.value : m), 1n);
-  return (
-    <ul className="space-y-2">
-      {items.map((i) => (
-        <li key={i.label} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3 text-sm">
-          <span className="truncate text-dim">{i.label}</span>
-          <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-inset">
-            <span className="block h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400" style={{ width: `${Number((i.value * 1000n) / max) / 10}%` }} />
-          </span>
-          <Uzs value={i.value} />
-        </li>
-      ))}
-    </ul>
   );
 }
 

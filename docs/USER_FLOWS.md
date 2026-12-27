@@ -96,7 +96,7 @@ Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link →
 | `/app/{slug}/agreements/[id]`, `/[id]/contract` | Seller | One agreement, its payments, the printed contract; there is no list of them (D-039) |
 | `/app/{slug}/customers`, `/[id]` | Seller | Customers, credit, customer link, Telegram link |
 | `/app/{slug}/products`, `/[id]` | Seller | Catalogue |
-| `/app/{slug}/reports` | Seller | Tabs: sales, payments (reconciliation), debt; CSV |
+| `/app/{slug}/reports` | Seller | Three tabs under one head with the period and CSV: sales (figures, list, types, days, best products), payments (list with filters, reconciliation, methods), debt as of today (age of the delay, worst agreements with a reminder) |
 | `/app/{slug}/settings` | Seller | One page: store, installment rules, reminders, Telegram bot, password |
 | `/app/{slug}/sales/[id]`, `/payments/[id]` | Seller | Receipts |
 

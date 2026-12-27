@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, isIsoDate } from "@/lib/dates";
+import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, withCheckDigit } from "@/lib/imei";
 import { allocate, buildSchedule, computeAgreement, DEFAULT_PQ294, itemStatus, pq294Warnings, TermsError } from "@/lib/installments";
-import { formatUzs, parseUzs, percent, sum } from "@/lib/money";
+import { formatUzs, parseUzs, percent, share, sum } from "@/lib/money";
 
 describe("money", () => {
   it("groups digits with no-break spaces and parses them back", () => {
@@ -21,11 +21,27 @@ describe("money", () => {
     expect(percent(1n, 8n)).toBe("12.5");
     expect(percent(1n, 3n)).toBe("33.3");
     expect(percent(5n, 0n)).toBe("0");
+  });
+
+  it("rounds a share to the nearest tenth, also below zero", () => {
+    expect(share(1_800_000n, 12_250_000n)).toBe("14.7");
+    expect(share(550_000n, 11_522_000n)).toBe("4.8");
+    expect(share(1n, 1n)).toBe("100");
+    expect(share(1n, 20_000n)).toBe("0");
+    expect(share(-1n, 8n)).toBe("−12.5");
+    expect(share(-1n, 20_000n)).toBe("0");
+    expect(share(5n, 0n)).toBe("0");
     expect(percent(2n, 1n)).toBe("200");
   });
 });
 
 describe("dates", () => {
+  it("writes a range as short as it can be", () => {
+    expect(formatRange("2026-11-28", "2026-12-27")).toBe("28.11 – 27.12.2026");
+    expect(formatRange("2025-12-28", "2026-01-03")).toBe("28.12.2025 – 03.01.2026");
+    expect(formatRange("2026-12-27", "2026-12-27")).toBe("27.12.2026");
+  });
+
   it("uses the Tashkent business day, not UTC", () => {
     expect(businessDate(new Date("2026-12-21T19:30:00Z"))).toBe("2026-12-22");
     expect(businessDate(new Date("2026-12-21T18:59:00Z"))).toBe("2026-12-21");

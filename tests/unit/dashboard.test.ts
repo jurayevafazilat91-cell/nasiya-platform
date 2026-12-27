@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { niceMax } from "@/components/charts";
-import { calendarRows, dayChange, greetingKey, initials } from "@/lib/dashboard";
+import { agingOf, calendarRows, dayChange, greetingKey, initials } from "@/lib/dashboard";
 import { reminderText } from "@/lib/reminder";
 
 describe("greetingKey", () => {
@@ -17,6 +17,12 @@ describe("dayChange", () => {
     expect(dayChange(1000n, 1028n)).toBe(2.8);
     expect(dayChange(3n, 0n)).toBe(-100);
     expect(dayChange(0n, 500n)).toBeNull();
+  });
+});
+
+describe("agingOf", () => {
+  it("changes the group after a week and after thirty days", () => {
+    expect([1, 7, 8, 30, 31, 400].map(agingOf)).toEqual(["d1_7", "d1_7", "d8_30", "d8_30", "d31", "d31"]);
   });
 });
 

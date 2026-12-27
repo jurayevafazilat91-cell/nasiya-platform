@@ -21,5 +21,12 @@ export function percent(part: bigint, whole: bigint): string {
   return tenths % 10n === 0n ? (tenths / 10n).toString() : `${tenths / 10n}.${tenths % 10n}`;
 }
 
+// The same for a share on screen: to the nearest tenth, so that the shares of a whole add up to about 100.
+export function share(part: bigint, whole: bigint): string {
+  if (whole <= 0n) return "0";
+  const tenths = ((part < 0n ? -part : part) * 2000n + whole) / (2n * whole);
+  return `${part < 0n && tenths > 0n ? "−" : ""}${tenths / 10n}${tenths % 10n ? `.${tenths % 10n}` : ""}`;
+}
+
 export const sum = (values: Iterable<bigint>) => [...values].reduce((a, b) => a + b, 0n);
 export const min = (a: bigint, b: bigint) => (a < b ? a : b);

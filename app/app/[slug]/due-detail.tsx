@@ -23,6 +23,8 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
   const labelOf = useStateLabel(today);
   // One key per opened form: a second tap on submit cannot record a second payment.
   const [open, setOpen] = useState<{ what: "pay" | "remind"; key: string } | null>(null);
+  // What the customer has to pay first, whichever instalment was pressed (reminders.ts remind says the same).
+  const next = row.payments.find((p) => !p.paidOn);
   const toggle = (what: "pay" | "remind") => setOpen(open?.what === what ? null : { what, key: crypto.randomUUID() });
 
   return (
@@ -89,7 +91,7 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
           <motion.div key={open.what} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }} className="overflow-hidden">
             <div className="mt-3 rounded-xl bg-inset p-4">
               {open.what === "remind" ? (
-                <Reminder slug={slug} store={store} today={today} row={row} />
+                next && <Reminder slug={slug} id={row.id} phone={row.phone} telegram={row.telegram} text={reminderText(daysBetween(next.dueDate, today), { amount: String(next.amount), dueDate: next.dueDate, number: String(row.number), store })} />
               ) : (
                 <Form action={recordPaymentAction.bind(null, slug, row.id)} className="space-y-4">
                   <input type="hidden" name="idempotencyKey" value={open.key} />
@@ -112,22 +114,19 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
 
 // The text first, then the ways to send it: the store's bot when the customer is connected, otherwise the
 // seller's own phone.
-function Reminder({ slug, store, today, row }: { slug: string; store: string; today: string; row: Row }) {
+export function Reminder({ slug, id, phone, telegram, text }: { slug: string; id: string; phone: string; telegram: boolean; text: string }) {
   const t = useTranslations("overview");
-  // What the customer has to pay first, whichever instalment was pressed (reminders.ts remind says the same).
-  const next = row.payments.find((p) => !p.paidOn)!;
-  const text = reminderText(daysBetween(next.dueDate, today), { amount: String(next.amount), dueDate: next.dueDate, number: String(row.number), store });
   return (
     <div className="space-y-3">
       <p className="text-sm text-pretty">{text}</p>
-      {row.telegram ? (
-        <Form action={remindAction.bind(null, slug, row.id)} className="space-y-3">
+      {telegram ? (
+        <Form action={remindAction.bind(null, slug, id)} className="space-y-3">
           <Submit>{t("remindTelegram")}</Submit>
         </Form>
       ) : (
         <p className="text-xs text-dim text-pretty">{t("remindManual")}</p>
       )}
-      <ByHand phone={row.phone} text={text} />
+      <ByHand phone={phone} text={text} />
     </div>
   );
 }

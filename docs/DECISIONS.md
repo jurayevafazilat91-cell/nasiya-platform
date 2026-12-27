@@ -341,3 +341,15 @@ Replaces "over the page" and the place of the button in D-040.
 - **From 64rem to 80rem** the menu gives its place to the window and is reached by the button in the top bar. Below 64rem (phone, upright tablet) there is no room for two, so the window covers the page as before.
 - **The sums follow.** After something is written (a payment, a sale) the open window reads its figures again, because the page beside it shows the new ones.
 - **The button** stays in the bottom right corner while the page scrolls. What sticks to the bottom of a page keeps clear of it (`--clear`), so it never lies on "Toʻlov qabul qilish".
+
+## D-042 — Reports by the owner's three pictures (2026-12-28, requested by the owner)
+
+The section "Hisobot" follows the pictures: one head card (headline, period, tabs, dates, CSV), figures in tiles, the documents on the left and what they add up to on the right. Where the pictures and the shop's data disagree, the data wins:
+
+- **Debt is always as of today.** The pictures show the same period on all tabs. On this one the pill says "{date} holatiga" and the line under the headline says that the dates only concern the CSV files.
+- **Shares** are rounded to the nearest tenth (`share` in `lib/money.ts`). The share of a product is of the net sales; its bar is measured against the first product, so the list can be compared by eye.
+- **One colour per age of a delay**: 1–7 days amber, 8–30 violet, 31 and more red, in tiles, bar and list alike (`agingOf`). "Mijoz" counts people, not agreements.
+- **By method, the sums are net of reversals**, so they add up to the money collected. A method whose reversals of earlier payments outweigh it is shown with its negative sum and without a bar.
+- **"Eslatma" opens the text first**, then the ways to send it: the same `Reminder` as on the start page, so nothing is sent by one press.
+- **"Barchasi yakunlangan"** appears only when every sale of the period is listed and completed.
+- **Not taken from the pictures**: the menu entry "Nasiya" (removed in D-039) and the monospaced figures (the site has one font, with figures of equal width).
