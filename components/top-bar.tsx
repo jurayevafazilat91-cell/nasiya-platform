@@ -5,6 +5,7 @@ import { useId } from "react";
 import { signOut } from "@/app/actions";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { Menu } from "@/components/menu";
+import { STAR } from "@/components/stars";
 import { LOCALES } from "@/i18n/request";
 import { getSession } from "@/server/auth/session";
 
@@ -19,7 +20,7 @@ export function Star({ className = "" }: { className?: string }) {
           <stop offset="1" stopColor="#3f278c" />
         </linearGradient>
       </defs>
-      <path fill={`url(#${id})`} d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0Z" />
+      <path fill={`url(#${id})`} d={STAR} />
     </svg>
   );
 }

@@ -114,8 +114,6 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
 // seller's own phone.
 function Reminder({ slug, store, today, row }: { slug: string; store: string; today: string; row: Row }) {
   const t = useTranslations("overview");
-  const customers = useTranslations("customers");
-  const [copied, setCopied] = useState(false);
   // What the customer has to pay first, whichever instalment was pressed (reminders.ts remind says the same).
   const next = row.payments.find((p) => !p.paidOn)!;
   const text = reminderText(daysBetween(next.dueDate, today), { amount: String(next.amount), dueDate: next.dueDate, number: String(row.number), store });
@@ -129,16 +127,26 @@ function Reminder({ slug, store, today, row }: { slug: string; store: string; to
       ) : (
         <p className="text-xs text-dim text-pretty">{t("remindManual")}</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <a href={`sms:+${row.phone}?&body=${encodeURIComponent(text)}`} className="btn min-h-10">
-          <MessageSquareText aria-hidden className="size-4" />
-          {t("remindSms")}
-        </a>
-        <button type="button" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))} className="btn min-h-10">
-          {copied ? <Check aria-hidden className="pop-icon size-4 text-up" /> : <Copy aria-hidden className="size-4" />}
-          {customers("copy")}
-        </button>
-      </div>
+      <ByHand phone={row.phone} text={text} />
+    </div>
+  );
+}
+
+// The seller sends the text: from their own SMS app, or copied into any other.
+export function ByHand({ phone, text }: { phone: string; text: string }) {
+  const t = useTranslations("overview");
+  const customers = useTranslations("customers");
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a href={`sms:+${phone}?&body=${encodeURIComponent(text)}`} className="btn min-h-10">
+        <MessageSquareText aria-hidden className="size-4" />
+        {t("remindSms")}
+      </a>
+      <button type="button" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))} className="btn min-h-10">
+        {copied ? <Check aria-hidden className="pop-icon size-4 text-up" /> : <Copy aria-hidden className="size-4" />}
+        {customers("copy")}
+      </button>
     </div>
   );
 }

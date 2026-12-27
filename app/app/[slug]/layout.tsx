@@ -7,6 +7,7 @@ import { StoreNav } from "@/components/store-nav";
 import { LocalePicker, SignOut, Star } from "@/components/top-bar";
 import { Avatar } from "@/components/ui";
 import { requireMember } from "@/server/auth/session";
+import { Assistant } from "./assistant/assistant";
 
 // Navigation only. Each page still checks access itself with requireMember (a layout does not
 // re-run on client navigation). Every page starts with a PageHero, whose title moves up into this
@@ -63,6 +64,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
           <div className="hidden lg:block">
             <LocalePicker />
           </div>
+          <Assistant slug={slug} />
           <Menu label={t("menu")}>
             {nav}
             <LocalePicker />
