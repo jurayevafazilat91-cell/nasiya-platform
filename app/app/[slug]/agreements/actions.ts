@@ -23,8 +23,7 @@ export async function setDisputedAction(slug: string, id: string, disputed: bool
   return attempt(slug, () => setDisputed(actor, id, disputed), { notice: "common.saved" });
 }
 
-// The receipt opens right after the payment (USER_FLOWS 7, step 4).
-export async function recordPaymentAction(slug: string, agreementId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+async function pay(slug: string, agreementId: string, formData: FormData): Promise<FormState | { id: string; amount: bigint }> {
   const actor = await requireMember(slug);
   const parsed = parseForm(paymentInput, formData);
   if (!parsed.ok) return parsed.state;
@@ -35,7 +34,19 @@ export async function recordPaymentAction(slug: string, agreementId: string, _pr
     return failed(e, parsed.values);
   }
   revalidatePath(`/app/${slug}`, "layout");
-  redirect(`/app/${slug}/payments/${id}`);
+  return { id, amount: parsed.data.amount };
+}
+
+// The receipt opens right after the payment (USER_FLOWS 7, step 4).
+export async function recordPaymentAction(slug: string, agreementId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const done = await pay(slug, agreementId, formData);
+  if (!("id" in done)) return done;
+  redirect(`/app/${slug}/payments/${done.id}`);
+}
+
+// The seller stays in the list, which links to the receipt (USER_FLOWS, start page).
+export async function takePaymentAction(slug: string, agreementId: string, _prev: FormState, formData: FormData) {
+  return pay(slug, agreementId, formData);
 }
 
 export async function remindAction(slug: string, agreementId: string): Promise<FormState> {

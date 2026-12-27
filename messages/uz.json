@@ -239,6 +239,7 @@
     "financedTooSmall": "Qolgan summa oylar soniga nisbatan juda kichik.",
     "nothingFinanced": "Boshlangʻich toʻlov butun summaga teng — bu naqd savdo.",
     "pq294Blocked": "Doʻkon sozlamasiga koʻra PQ-294 chegarasidan oshgan shartnoma tuzilmaydi.",
+    "offline": "Internetga ulanib boʻlmadi. Qayta urining: toʻlov ikki marta yozilmaydi.",
     "badRequest": "Soʻrov notoʻgʻri. Sahifani yangilang.",
     "emptyReturn": "Qaytariladigan tovarni tanlang.",
     "returnInstallment": "Nasiya savdosi qaytarilmaydi, uni bekor qiling.",
@@ -426,7 +427,13 @@
     "more": "Yana {count} ta",
     "detailClose": "Kartani yopish",
     "calendarHint": "Istalgan chiziqni bosib toʻlov tafsilotlarini koʻring yoki holat tugmalari bilan filtrlang.",
-    "listHint": "Istalgan mijozni bosib tez toʻlov oling yoki eslatma yuboring.",
+    "listHint": "Istalgan mijozni bosib tez toʻlov oling yoki eslatma yuboring. Toʻlagan mijozni bosib turib «Yaqinda toʻlangan»ga sudrang.",
+    "dropHere": "Toʻlagan boʻlsa, shu yerga tashlang",
+    "payAsk": "Toʻlov qanday qilindi?",
+    "payPart": "Kamroq yozsangiz, mijoz qolgan qarzi bilan oʻz joyida qoladi.",
+    "payNote": "Izoh (shart emas)",
+    "taken": "Toʻlov yozildi: {sum} UZS",
+    "receipt": "Chekni ochish",
     "all": "Hammasi"
   },
   "products": {

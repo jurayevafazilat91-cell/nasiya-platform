@@ -48,7 +48,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
     </div>
   );
   return (
-    <div className="store min-h-dvh bg-[radial-gradient(50%_360px_at_60%_0,#232130,transparent)] lg:grid lg:grid-cols-[212px_minmax(0,1fr)] print:block">
+    <div className="store min-h-dvh overflow-x-clip bg-[radial-gradient(50%_360px_at_60%_0,#232130,transparent)] lg:grid lg:grid-cols-[212px_minmax(0,1fr)] print:block">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-7 overflow-y-auto border-r border-line bg-panel px-4 pt-6 pb-4 lg:flex print:hidden">
         {brand()}
         {nav}
