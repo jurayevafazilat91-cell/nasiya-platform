@@ -288,6 +288,52 @@ body {
   }
 }
 
+/* The assistant: the same window along the right edge, as high as the screen. */
+.sheet.side {
+  --away: 100% 0;
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 25rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  padding: 0;
+  background: var(--color-panel);
+  box-shadow: -24px 0 70px -12px rgb(0 0 0 / 0.75);
+  &[open] {
+    transition-duration: 300ms;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 1;
+  }
+}
+/* It counts: tally strokes, one after another. */
+.tally path {
+  stroke-dasharray: 1;
+  animation: tally 1.6s var(--ease-out) infinite backwards;
+}
+@keyframes tally {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  5% {
+    opacity: 1;
+  }
+  25%,
+  85% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  to {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
 .checkbox {
   appearance: none;
   flex-shrink: 0;
@@ -514,6 +560,7 @@ body {
   .bar-draw,
   .card-in,
   .bar-tip,
+  .tally path,
   .animate-shimmer {
     animation: none;
   }

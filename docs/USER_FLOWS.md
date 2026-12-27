@@ -15,6 +15,8 @@ The start page answers "who has to pay me today?".
 3. The card below shows the payment that is pressed (at first the most urgent one); X closes it until another payment is pressed or the page is opened again. "Qoʻngʻiroq" calls the customer. "Eslatma" shows the text and sends it through the store's bot, once a day per agreement; a customer who is not connected gets it from the seller's own phone (SMS) or copied. "Toʻlov qabul qilish" opens the payment form with the amount filled in → section 7, step 3.
 4. The week of sales and the five latest operations.
 
+"Tally AI" at the top right of every store page opens a window with the same figures: what is due today and late, whom to ask first, reminder texts to send from the seller's own phone, and the largest sums. It answers ready questions only; to a free one it says that it is still learning (D-040).
+
 Agreements that wait for confirmation are named above the list, each with a link to its page. A new store sees what to do first: add a product.
 
 ## 1. Sign-up (A-2)

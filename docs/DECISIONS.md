@@ -320,3 +320,14 @@ Replaces the bars and the list of D-036; the place on the page, the cookie and t
 - **Links that led to the list.** The notice about agreements waiting for confirmation names each one; the overdue figure opens the debt report; an agreement's breadcrumb leads to its customer; "show all" under the calendar is gone.
 - **Lost:** searching by the agreement's number, and filtering all agreements by state.
 - No data changed.
+
+## D-040 — Tally AI: the assistant's button and window (2026-12-27, requested by the owner with two pictures)
+
+- **What.** A violet button at the top right of every store page opens a window along the right edge: what is due today and what is late, a summary, whom to ask first, texts to send, the largest sums.
+- **The name** is the owner's choice. A tally stick was a debt cut across a piece of wood and split between the seller and the buyer. "Tally" is a common word that other software also uses; no trademark search was made.
+- **No model is connected yet: this is the design.** The ready questions are answered by code from the store's own figures, and a free question gets the answer that the assistant is still learning. Nothing leaves our server. Connecting a model sends customers' data to a third party, so it needs its own decision and belongs to question R4 for counsel.
+- **The same rows as the start page** (`dueCalendar`, `calendarRows`), so the two never show different sums. Hence four days of reminders, not the picture's three (D-037), and the total under "share of debt" includes what is coming, so that the parts add up.
+- **"SMS yozish", not "yuborish".** We have no SMS provider: the button opens the seller's own SMS app or copies the text (D-037). A disputed agreement keeps its mark there.
+- **Over the page, not beside it** (owner's choice). On a computer the page stays usable, so the window is a non-modal `<dialog>`; below 64rem it is modal and as wide as a phone.
+- **"PRO"** is kept from the picture; there are no plans to buy.
+- The conversation is not stored: every opening starts again with fresh figures.

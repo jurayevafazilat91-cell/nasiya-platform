@@ -176,6 +176,7 @@ export async function dueCalendar(actor: Membership) {
         number: agreements.number,
         disputed: sql<boolean>`${agreements.status} = 'disputed'`,
         count: agreements.installmentsCount,
+        customerId: agreements.customerId,
         customerName: customers.fullName,
         phone: customers.phone,
         // Whether a reminder can go out through the store's bot (reminders.ts remind).
