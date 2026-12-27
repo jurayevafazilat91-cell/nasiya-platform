@@ -22,8 +22,8 @@ export default async function CustomersPage({ params, searchParams }: { params: 
       <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
         <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
       </PageHero>
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <div className="space-y-4 wide:col-span-2">
           {dupes.length > 0 && (
             <Card className="border border-warn/40 bg-warn/10">
               <CardHeader title={t("duplicates")} subtitle={t("duplicatesLead", { count: dupes.length })} />

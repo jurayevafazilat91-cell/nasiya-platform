@@ -20,8 +20,8 @@ export default async function ProductsPage({ params, searchParams }: { params: P
       <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
         <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
       </PageHero>
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <Card className="wide:col-span-2">
           <CardHeader title={t("list")} subtitle={t("listLead", { count: list.length })} />
           <div className={table.wrap}>
             <table className={table.table}>

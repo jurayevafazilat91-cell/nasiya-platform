@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ChartNoAxesColumn, LayoutGrid, Search, Settings, ShoppingCart, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -48,31 +49,32 @@ export default async function StoreLayout({ children, params }: { children: Reac
     </div>
   );
   return (
-    <div className="store min-h-dvh overflow-x-clip bg-[radial-gradient(50%_360px_at_60%_0,#232130,transparent)] lg:grid lg:grid-cols-[212px_minmax(0,1fr)] print:block">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-7 overflow-y-auto border-r border-line bg-panel px-4 pt-6 pb-4 lg:flex print:hidden">
+    <div className="store min-h-dvh overflow-x-clip bg-[radial-gradient(50%_360px_at_60%_0,#232130,transparent)] lg:grid print:block">
+      <aside className="sticky top-0 hidden h-dvh w-53 flex-col gap-7 justify-self-end overflow-y-auto border-r border-line bg-panel px-4 pt-6 pb-4 lg:flex tight:invisible print:hidden">
         {brand()}
         {nav}
         {user}
       </aside>
-      <div className="mx-auto w-full max-w-[1400px] min-w-0 px-4 pb-12 lg:px-5">
+      <div className="mx-auto w-full max-w-[1400px] min-w-0 px-4 pb-24 lg:px-5">
         <header className="z-20 flex h-[68px] items-center gap-2 max-lg:sticky max-lg:top-0 max-lg:-mx-4 max-lg:bg-canvas/95 max-lg:px-4 lg:relative lg:justify-end print:hidden">
           <div className="mr-auto min-w-0 lg:hidden">{brand()}</div>
           <form action={`${base}/customers`} role="search" className="relative hidden w-56 lg:block">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <input name="q" type="search" aria-label={t("search")} placeholder={t("search")} className="field py-[7px] pl-9 text-[13px]" />
           </form>
-          <div className="hidden lg:block">
+          <div className="hidden lg:block tight:hidden">
             <LocalePicker />
           </div>
-          <Assistant slug={slug} />
           <Menu label={t("menu")}>
             {nav}
             <LocalePicker />
             {user}
           </Menu>
         </header>
-        <main>{children}</main>
+        {/* Pages lay out by its width (`mid:`, `wide:`), not the window's: the assistant makes it narrower. */}
+        <main className="@container/page print:[container-type:normal]">{children}</main>
       </div>
+      <Assistant slug={slug} stamp={randomUUID()} />
     </div>
   );
 }

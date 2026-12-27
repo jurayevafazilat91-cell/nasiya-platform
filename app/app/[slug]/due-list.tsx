@@ -162,7 +162,7 @@ export function DueList({
         </AnimatePresence>
       </div>
       {/* On a phone the column is often off the screen: the place to drop comes to the bottom of the window. */}
-      <div className="pointer-events-none sticky bottom-3 z-15">
+      <div className="pointer-events-none sticky bottom-(--clear) wide:bottom-3 z-15">
         <AnimatePresence>
           {lifted?.below && (
             <motion.p
