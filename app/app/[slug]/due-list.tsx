@@ -9,11 +9,11 @@ import { formatDate } from "@/lib/dates";
 import { formatUzs, sum } from "@/lib/money";
 import { Mark, type Picked, type Row, STATE, StateBadge, useStateLabel } from "./due-state";
 
-const COLUMNS: DueState[][] = [["overdue"], ["due"], ["upcoming", "paid"]];
+const COLUMNS: DueState[][] = [["overdue"], ["paid"], ["upcoming", "due"]]; // the owner's order
 const CARDS = 6; // in a column, until "more" is pressed
 const GLIDE = { duration: 0.3, ease: EASE_OUT };
 
-// Who has to pay as a board: late, today, then the coming ones with those who have just paid. States that
+// Who has to pay as a board: late, those who have just paid, then the coming ones with today's. States that
 // are switched off leave, and the rest take their room.
 export function DueList({ rows, states, today, all, picked, empty, onPick, onAll }: { rows: Row[]; states: DueState[]; today: string; all: boolean; picked?: Picked; empty: ReactNode; onPick: (picked: Picked, e: MouseEvent) => void; onAll: () => void }) {
   const t = useTranslations("overview");
