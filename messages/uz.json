@@ -424,6 +424,7 @@
     "remindManual": "Mijoz Telegram botga ulanmagan. Xabarni SMS bilan yuboring yoki nusxalab oling.",
     "reminded": "Eslatma mijozning Telegramiga yuborildi.",
     "more": "Yana {count} ta",
+    "detailClose": "Kartani yopish",
     "calendarHint": "Istalgan chiziqni bosib toʻlov tafsilotlarini koʻring yoki holat tugmalari bilan filtrlang.",
     "listHint": "Istalgan mijozni bosib tez toʻlov oling yoki eslatma yuboring.",
     "all": "Hammasi"

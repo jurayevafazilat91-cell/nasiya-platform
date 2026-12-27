@@ -27,10 +27,11 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
 
   return (
     <>
-      {/* A phone keeps the sum beside the name and the actions in one row: the panel covers little of the list. */}
+      {/* A phone keeps the sum beside the name and the actions in one row: the panel covers little of the list.
+          The top right corner is left to the close button (due-views.tsx). */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 sm:flex sm:flex-wrap">
         <Mark name={row.customerName} state={bar.state} className="size-10 text-sm sm:size-11 sm:text-base" />
-        <div className="min-w-0 sm:flex-[1_1_22rem]">
+        <div className="min-w-0 sm:flex-1 sm:pr-8">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/app/${slug}/agreements/${row.id}`} className="rounded text-[15px] leading-tight font-semibold break-words hover:underline max-sm:line-clamp-2">
               {row.customerName}
@@ -54,8 +55,8 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
             <span className="whitespace-nowrap max-sm:hidden">{bar.paidOn ? t("paidOn", { date: formatDate(bar.paidOn) }) : t("dueOn", { date: formatDate(bar.dueDate) })}</span>
           </div>
         </div>
-        <div className="max-sm:contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-3 sm:gap-y-2.5">
-          <div className="text-right leading-tight">
+        <div className="max-sm:contents sm:flex sm:basis-full sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-3 sm:gap-y-2.5">
+          <div className="text-right leading-tight max-sm:self-end max-sm:pt-8">
             <span className="block text-[11px] text-dim max-sm:sr-only">{t(bar.paidOn ? "amountPaid" : "amountDue")}</span>
             <span className="font-medium whitespace-nowrap tabular-nums sm:text-lg">
               {formatUzs(bar.amount)} <span className="text-[0.7em]">UZS</span>

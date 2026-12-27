@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, CalendarDays, Columns3 } from "lucide-react";
+import { ArrowRight, CalendarDays, Columns3, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { EASE_OUT, SPRING } from "@/components/motion";
 import { calendarRows, DUE_AHEAD, DUE_BACK, DUE_STATES, DUE_VIEW_COOKIE, type DueState, type DueView } from "@/lib/dashboard";
 import { addDays, formatDate } from "@/lib/dates";
@@ -53,7 +54,7 @@ export function DueViews({
   const [view, setView] = useState(initial);
   const [moved, setMoved] = useState<{ first: string; side: number } | null>(null); // null: around today
   const [states, setStates] = useState<DueState[]>([]); // none chosen: all of them
-  const [picked, setPicked] = useState<Picked>();
+  const [picked, setPicked] = useState<Picked | null>(); // null: the details are closed
   const [all, setAll] = useState(false);
   const [switched, setSwitched] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -89,14 +90,19 @@ export function DueViews({
   const chosen = states.length ? rows.filter((r) => states.includes(r.main.state)) : rows;
   const shown = view === "calendar" && !all ? chosen.slice(0, ROWS) : chosen;
   // The most urgent one is open until another is picked; what is picked may be paid or filtered away.
-  const row = shown.find((r) => r.id === picked?.id) ?? shown[0];
+  const row = picked === null ? undefined : (shown.find((r) => r.id === picked?.id) ?? shown[0]);
   const bar = (view === "calendar" && row?.id === picked?.id && row?.bars.find((b) => b.seq === picked?.seq)) || row?.main;
   const current = row && bar && { id: row.id, seq: bar.seq };
 
   const pick = (next: Picked, e: MouseEvent) => {
-    setPicked(next);
+    flushSync(() => setPicked(next)); // the details may have been closed until now
     // From the keyboard: the details come after every other bar in the page.
     if (e.detail === 0) panel.current?.focus({ preventScroll: true });
+  };
+  const close = (e: MouseEvent) => {
+    // From the keyboard: back to the bar the details were about.
+    if (e.detail === 0) box.current!.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
+    setPicked(null);
   };
   const toggle = (state: DueState) =>
     change(() => {
@@ -197,15 +203,31 @@ export function DueViews({
       </div>
 
       {/* Sticks to the bottom of the window, so what was pressed at the top of a long list is answered in sight. */}
-      {row && bar && (
-        <div ref={panel} tabIndex={-1} role="region" aria-live="polite" aria-label={row.customerName} className="sticky bottom-3 z-10 mt-3 overflow-clip rounded-xl border border-line bg-raised p-3 shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] outline-none sm:p-4">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }}>
-              <DueDetail slug={slug} store={store} today={today} row={row} bar={bar} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {row && bar && (
+          <motion.div
+            ref={panel}
+            tabIndex={-1}
+            role="region"
+            aria-live="polite"
+            aria-label={row.customerName}
+            initial={CLOSED}
+            animate={{ height: "auto", marginTop: 12, opacity: 1 }}
+            exit={{ ...CLOSED, pointerEvents: "none" }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            className="sticky bottom-3 z-10 overflow-clip rounded-xl border border-line bg-raised shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] outline-none"
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }} className="p-3 sm:p-4">
+                <DueDetail slug={slug} store={store} today={today} row={row} bar={bar} />
+              </motion.div>
+            </AnimatePresence>
+            <button type="button" onClick={close} aria-label={t("detailClose")} className="press absolute top-1 right-1 grid size-10 place-items-center rounded-lg text-dim hover:bg-white/10 hover:text-white sm:top-2 sm:right-2 sm:size-8">
+              <X aria-hidden className="size-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <p className="min-w-0 flex-[1_1_16rem] text-xs text-dim text-pretty">{t(view === "calendar" ? "calendarHint" : "listHint")}</p>
@@ -218,4 +240,5 @@ export function DueViews({
   );
 }
 
+const CLOSED = { height: 0, marginTop: -2, opacity: 0 }; // -2: the panel's own border, so it leaves no step behind
 const CHIP = "press inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap max-sm:min-h-10 max-sm:px-3";
