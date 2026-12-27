@@ -70,6 +70,7 @@ async function queueReminders(tx: Tx, tenantId: string, today: string, totals: J
 const MAX_ATTEMPTS = 5;
 
 // Sends one reminder in its own transaction, so a failure later never sends it twice. False when nothing is left.
+// What is due is told by the database's clock: it has queued the reminder, and ours may be behind it.
 // A failure retries with backoff (5, 10, 20, 40 minutes) when the job runs again, then gives up.
 async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals) {
   return withContext({ tenantId }, async (tx) => {
@@ -77,7 +78,7 @@ async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals
       .select({ row: outbox, phone: customers.phone, chatId: customers.telegramChatId })
       .from(outbox)
       .innerJoin(customers, eq(customers.id, outbox.customerId))
-      .where(and(eq(outbox.status, "pending"), lte(outbox.nextAttemptAt, new Date())))
+      .where(and(eq(outbox.status, "pending"), lte(outbox.nextAttemptAt, sql`now()`)))
       .orderBy(asc(outbox.nextAttemptAt))
       .limit(1)
       .for("update", { of: outbox, skipLocked: true });
