@@ -147,6 +147,8 @@ export async function refundCredit(
 
 const reversedSql = sql<boolean>`exists (select 1 from payment_reversals r where r.payment_id = ${outer(payments.id)})`;
 const reconciledSql = sql<boolean>`exists (select 1 from reconciliation_marks m where m.payment_id = ${outer(payments.id)})`;
+// Money that must show up on a bank statement and has not been ticked off yet.
+export const unreconciledSql = sql<boolean>`(not ${reconciledSql} and not ${reversedSql} and ${payments.method} in ('card', 'transfer'))`;
 
 export async function listPayments(actor: Membership, filter: { from: string; to: string; method?: PaymentMethod; unreconciled?: boolean; limit?: number }) {
   const { start, end } = dayRange(filter.from, filter.to);
@@ -174,7 +176,7 @@ export async function listPayments(actor: Membership, filter: { from: string; to
           gte(payments.receivedAt, start),
           lt(payments.receivedAt, end),
           filter.method ? eq(payments.method, filter.method) : undefined,
-          filter.unreconciled ? sql`not ${reconciledSql} and not ${reversedSql} and ${payments.method} in ('card', 'transfer')` : undefined,
+          filter.unreconciled ? unreconciledSql : undefined,
         ),
       )
       .orderBy(desc(payments.receivedAt))

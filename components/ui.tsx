@@ -55,9 +55,9 @@ export function Badge({ tone, dot = false, children }: { tone: Tone; dot?: boole
 
 const AVATAR_SIZES = { sm: "size-8 text-xs", md: "size-9 text-sm" };
 
-export function Avatar({ name, size = "md" }: { name: string; size?: keyof typeof AVATAR_SIZES }) {
+export function Avatar({ name, size = "md", look = "card-inner text-soft" }: { name: string; size?: keyof typeof AVATAR_SIZES; look?: string }) {
   return (
-    <span aria-hidden className={`card-inner grid shrink-0 place-items-center rounded-full! font-medium text-soft ${AVATAR_SIZES[size]}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full! font-medium ${look} ${AVATAR_SIZES[size]}`}>
       {initials(name)}
     </span>
   );

@@ -57,6 +57,12 @@ export function formatDate(date: string): string {
   return `${d}.${m}.${y}`;
 }
 
+// "28.11 – 27.12.2026"; the first year only when it is another one, a single day once.
+export function formatRange(from: string, to: string): string {
+  if (from === to) return formatDate(to);
+  return `${from.slice(0, 4) === to.slice(0, 4) ? formatDate(from).slice(0, 5) : formatDate(from)} – ${formatDate(to)}`;
+}
+
 export function formatDateTime(at: Date | string, timeZone = BUSINESS_TZ): string {
   const p = parts(new Date(at), timeZone, true);
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;

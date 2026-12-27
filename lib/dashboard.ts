@@ -26,6 +26,10 @@ export function dayChange(before: bigint, now: bigint): number | null {
   return before > 0n ? Number(((now - before) * 1000n) / before) / 10 : null;
 }
 
+// How long a debt has been late (PRD J-3), by its oldest unpaid instalment.
+export const AGING = ["d1_7", "d8_30", "d31"] as const;
+export const agingOf = (daysLate: number): (typeof AGING)[number] => (daysLate <= 7 ? "d1_7" : daysLate <= 30 ? "d8_30" : "d31");
+
 export function initials(name: string): string {
   const letters = name
     .trim()

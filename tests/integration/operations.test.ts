@@ -411,6 +411,95 @@ describe("customer portal", () => {
   });
 });
 
+describe("reports (PRD J)", () => {
+  let store: Actor;
+  let kettle: string;
+  let lamp: string;
+  const line = (variantId: string, qty = 1) => ({ variantId, qty, discount: 0n });
+  const person = async (fullName: string, phone: string) => ((await createCustomer(store, { fullName, phone, phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string }).id;
+  const cashSale = (lines: ReturnType<typeof line>[], buyer?: string) => completeSale(store, { type: "cash", method: "cash", customerId: buyer, lines, idempotencyKey: key() });
+  // One instalment of 300 000 that fell due the given number of days ago.
+  async function late(buyer: string, days: number) {
+    const terms = { markup: 0n, downPayment: 0n, count: 1, firstDue: addDays(today, 5), downMethod: "cash" as const };
+    const { agreementId } = await completeSale(store, { type: "installment", customerId: buyer, lines: [line(kettle)], idempotencyKey: key(), terms });
+    await confirmAgreement(store, agreementId!, false);
+    await adminQuery("update installment_schedule_items set due_date = $2 where agreement_id = $1", [agreementId, addDays(today, -days)]);
+    return agreementId!;
+  }
+  const pay = (agreementId: string, amount: bigint, method: "cash" | "card" | "transfer") => recordPayment(store, { agreementId, amount, method, idempotencyKey: key() });
+
+  beforeAll(async () => {
+    const own = await createTenant();
+    store = await actor(own.userId, own.slug);
+    const add = async (name: string, sku: string, price: bigint, cost: bigint) => {
+      const { id } = await createProduct(store, { name, brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku, barcode: null, price, cost });
+      const [v] = await withContext({ tenantId: own.tenantId }, (tx) => tx.select({ id: productVariants.id }).from(productVariants).where(eq(productVariants.productId, id)));
+      return v.id;
+    };
+    kettle = await add("Kettle", "RK-1", 300_000n, 200_000n);
+    lamp = await add("Lamp", "RL-1", 100_000n, 90_000n);
+  });
+
+  it("is empty for a new store", async () => {
+    expect(await salesReport(store, today, today)).toMatchObject({ count: 0, net: 0n, margin: 0n, revenue: 0n, positions: 0, byType: [], topProducts: [] });
+    expect(await collectionsReport(store, today, today)).toMatchObject({ total: 0n, byMethod: [], listed: { all: { count: 0, total: 0n } } });
+    expect(await receivablesReport(store)).toMatchObject({ overdue: 0n, worst: [] });
+  });
+
+  it("names the buyer of a day's only sale and leaves out goods that came back", async () => {
+    const yesterday = addDays(today, -1);
+    const buyer = await person("Day Buyer", "998900000081");
+    const old = await cashSale([line(kettle)], buyer);
+    await adminQuery("update sales set created_at = created_at - interval '1 day' where id = $1", [old.id]);
+    await cashSale([line(lamp, 2)]);
+    const back = await cashSale([line(kettle)]);
+    const [item] = (await getSale(store, back.id)).lines;
+    await returnSaleLines(store, back.id, [item.id], "Faulty");
+
+    const r = await salesReport(store, addDays(today, -2), today);
+    expect(r).toMatchObject({ count: 3, subtotal: 800_000n, returned: 300_000n, net: 500_000n, revenue: 500_000n, margin: 120_000n, positions: 2 });
+    expect(r.topProducts.map((p) => [p.name, p.qty, p.revenue])).toEqual([["Kettle", 1, 300_000n], ["Lamp", 2, 200_000n]]);
+    expect(r.byDay.map((d) => [d.day, d.count, d.total])).toEqual([[addDays(today, -2), 0, 0n], [yesterday, 1, 300_000n], [today, 2, 500_000n]]);
+    expect(r.byDay[1].customerName).toBe("Day Buyer");
+  });
+
+  it("splits the money by method so that the parts are the total", async () => {
+    const agreement = await late(await person("Payer", "998900000082"), 3);
+    await pay(agreement, 50_000n, "card");
+    await pay(agreement, 20_000n, "transfer");
+    const wrong = await pay(agreement, 30_000n, "cash");
+    await pay(agreement, 10_000n, "cash");
+    await reversePayment(store, wrong.id, "Mistake");
+
+    const r = await collectionsReport(store, today, today);
+    expect(r.byMethod).toEqual([{ method: "card", total: 50_000n }, { method: "transfer", total: 20_000n }, { method: "cash", total: 10_000n }]);
+    expect(r).toMatchObject({ total: 80_000n, reversed: { count: 1, total: 30_000n } });
+    expect(r.listed).toMatchObject({ all: { count: 3, total: 80_000n }, cash: { count: 1, total: 10_000n }, unreconciled: { count: 2, total: 70_000n } });
+
+    // Received yesterday, reversed today: yesterday keeps the money, today gives it back.
+    await adminQuery("update payments set created_at = created_at - interval '1 day' where id = $1", [wrong.id]);
+    expect(await collectionsReport(store, addDays(today, -1), addDays(today, -1))).toMatchObject({ total: 30_000n, byMethod: [{ method: "cash", total: 30_000n }], listed: { all: { count: 0, total: 0n } } });
+    expect(await collectionsReport(store, today, today)).toMatchObject({ total: 50_000n });
+  });
+
+  it("groups late debts by age, counting each customer once", async () => {
+    const before = (await receivablesReport(store)).aging.d1_7; // the payer above
+    const twice = await person("Late Twice", "998900000083");
+    await late(twice, 7);
+    await late(twice, 1);
+    await late(twice, 8);
+    const oldest = await late(await person("Late Long", "998900000084"), 31);
+    await pay(oldest, 100_000n, "cash");
+
+    const { aging, worst, overdue } = await receivablesReport(store);
+    expect([aging.d1_7.total - before.total, aging.d1_7.customers.size - before.customers.size]).toEqual([600_000n, 1]);
+    expect([aging.d8_30.total, aging.d8_30.customers.size]).toEqual([300_000n, 1]);
+    expect([aging.d31.total, aging.d31.customers.size]).toEqual([200_000n, 1]);
+    expect(aging.d1_7.total + aging.d8_30.total + aging.d31.total).toBe(overdue);
+    expect(worst.find((w) => w.id === oldest)).toMatchObject({ customerName: "Late Long", daysLate: 31, overdue: 200_000n, due: 200_000n, telegram: false, disputed: false });
+  });
+});
+
 describe("today at a glance (PRD B-1)", () => {
   let store: Actor;
   let variant: string;

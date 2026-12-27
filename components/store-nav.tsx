@@ -33,29 +33,31 @@ export function StoreNav({ label, links }: { label: string; links: NavLink[] }) 
   );
 }
 
-// Filter chips (links, so filtering works without JavaScript too). A page may have several groups:
-// each highlight slides within its own, named by its label.
+// Filter chips (links, so filtering works without JavaScript too), or the tabs of a page in one box. A page may
+// have several groups: each highlight slides within its own, named by its label.
 export function FilterChips({
   label,
   items,
+  boxed = false,
 }: {
   label: string;
-  items: { href: string; label: string; dot?: string; active: boolean }[];
+  items: { href: string; label: string; icon?: ReactNode; active: boolean }[];
+  boxed?: boolean;
 }) {
   return (
-    <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-1.5">
+    <nav aria-label={label} className={boxed ? "max-sm:w-full" : undefined}>
+      <ul className={boxed ? "flex gap-1 rounded-xl border border-line bg-inset p-1" : "flex flex-wrap gap-1.5"}>
         {items.map((item) => (
-          <li key={item.href}>
+          <li key={item.href} className={boxed ? "flex-auto" : undefined}>
             <Link
               href={item.href}
               scroll={false}
               aria-current={item.active ? "page" : undefined}
-              className="press relative flex items-center whitespace-nowrap rounded-[9px] px-3.5 py-2 text-sm text-dim hover:text-white aria-[current=page]:text-white"
+              className={`press relative flex items-center justify-center text-sm whitespace-nowrap text-dim hover:text-white aria-[current=page]:text-white ${boxed ? "rounded-[9px] px-3 py-2 sm:px-3.5" : "rounded-full border border-line px-3.5 py-1.5 max-sm:py-2"}`}
             >
-              {item.active && <motion.span layoutId={`chip-${label}`} transition={SPRING} className="card-inner absolute inset-0 rounded-[9px]!" />}
+              {item.active && <motion.span layoutId={`chip-${label}`} transition={SPRING} className={boxed ? "card-inner absolute inset-0 rounded-[9px]!" : "absolute -inset-px rounded-full border border-brand-500 bg-brand-500/20"} />}
               <span className="relative flex items-center gap-2">
-                {item.dot && <span aria-hidden className={`size-1.5 rounded-full ${item.dot}`} />}
+                {item.icon}
                 {item.label}
               </span>
             </Link>
