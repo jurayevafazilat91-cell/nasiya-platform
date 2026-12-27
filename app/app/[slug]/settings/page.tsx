@@ -21,8 +21,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageHero title={t("title")} lead={t("lead")} />
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 wide:grid-cols-3">
+        <Card className="wide:col-span-2">
           <Form action={updateStoreSettingsAction.bind(null, slug)}>
             <CardHeader title={t("contacts")} subtitle={t("contactsLead")} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

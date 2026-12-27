@@ -45,6 +45,28 @@
   }
 }
 
+/* The width of a store's page, where `lg:` and `xl:` would ask for the window's: the same steps beside the menu
+   and a scrollbar. */
+@custom-variant mid {
+  @container page (width >= 47rem) {
+    @slot;
+  }
+}
+@custom-variant wide {
+  @container page (width >= 63rem) {
+    @slot;
+  }
+}
+
+/* The assistant is open and has taken the menu's place. */
+@custom-variant tight {
+  @media screen and (64rem <= width < 80rem) {
+    .store:has(> .side[open]) & {
+      @slot;
+    }
+  }
+}
+
 /* The landing story as a plain list: reduced motion, no JavaScript, a window too low for the pinned
    layout (a phone on its side), or its scene did not load. */
 @custom-variant still {
@@ -288,10 +310,33 @@ body {
   }
 }
 
+/* The store: menu, page and, once it is open, the assistant. The window has a track of its own, so the page gets
+   narrower and nothing is covered. A track, not a padding: a change of padding turns scroll anchoring off, and a
+   scrolled page would jump. The page is laid out once and only the window slides: a layout per frame stutters on a
+   slow computer. `--clear` keeps what sticks to the bottom above the assistant's button. */
+.store {
+  --beside: 0px;
+  --clear: 5rem;
+  @media screen and (width >= 64rem) {
+    grid-template-columns: var(--menu, 13.25rem) minmax(0, 1fr) var(--beside);
+    &:has(> .side[open]) {
+      --beside: 25rem;
+      --clear: 0.75rem;
+    }
+  }
+  /* No room for both: the menu steps aside and its button comes into the top bar. */
+  @media screen and (64rem <= width < 80rem) {
+    &:has(> .side[open]) {
+      --menu: 0px;
+    }
+  }
+}
+
 /* The assistant: the same window along the right edge, as high as the screen. */
 .sheet.side {
   --away: 100% 0;
   position: fixed;
+  z-index: 30;
   inset: 0 0 0 auto;
   width: min(100%, 25rem);
   max-width: none;
@@ -302,7 +347,6 @@ body {
   border-radius: 0;
   padding: 0;
   background: var(--color-panel);
-  box-shadow: -24px 0 70px -12px rgb(0 0 0 / 0.75);
   &[open] {
     transition-duration: 300ms;
   }

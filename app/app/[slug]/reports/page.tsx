@@ -73,9 +73,9 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
 // The documents on the left, what they add up to on the right (first on small screens).
 function Split({ side, children }: { side: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-      <div className="min-w-0 space-y-4 xl:order-last">{side}</div>
-      <div className="min-w-0 xl:col-span-2">{children}</div>
+    <div className="grid grid-cols-1 items-start gap-4 wide:grid-cols-3">
+      <div className="min-w-0 space-y-4 wide:order-last">{side}</div>
+      <div className="min-w-0 wide:col-span-2">{children}</div>
     </div>
   );
 }
@@ -90,7 +90,7 @@ async function Sales({ member, base, from, to }: Props) {
   return (
     <>
       <Card>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 mid:grid-cols-6">
           <InfoTile label={t("count")}>{r.count}</InfoTile>
           <InfoTile label={t("gross")}>
             <Uzs value={r.subtotal} />
@@ -331,7 +331,7 @@ async function Debt({ member, base }: Props) {
   return (
     <>
       <Card>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 mid:grid-cols-6">
           <InfoTile label={t("receivable")}>
             <Uzs value={r.receivable} />
           </InfoTile>

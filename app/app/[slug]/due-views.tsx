@@ -237,7 +237,7 @@ export function DueViews({
             animate={{ height: "auto", marginTop: 12, opacity: 1 }}
             exit={{ ...CLOSED, pointerEvents: "none" }}
             transition={{ duration: 0.25, ease: EASE_OUT }}
-            className="sticky bottom-3 z-10 overflow-clip rounded-xl border border-line bg-raised shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] outline-none"
+            className="sticky bottom-(--clear) wide:bottom-3 z-10 overflow-clip rounded-xl border border-line bg-raised shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] outline-none"
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }} className="p-3 sm:p-4">

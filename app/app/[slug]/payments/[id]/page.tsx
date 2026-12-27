@@ -36,8 +36,8 @@ export default async function PaymentPage({ params }: { params: Promise<{ slug: 
           ) : undefined
         }
       />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <Card className="wide:col-span-2">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-3xl font-medium">

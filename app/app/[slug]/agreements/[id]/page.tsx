@@ -46,8 +46,8 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
           </>
         }
       />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <div className="space-y-4 wide:col-span-2">
           <Card>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <InfoTile label={t("customer")}>

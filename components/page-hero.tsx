@@ -27,7 +27,7 @@ export async function PageHero({
   const t = await getTranslations("common");
   return (
     <div className="mb-5">
-      <Reveal className="flex min-h-9 flex-wrap items-center gap-3 lg:in-[.store]:-mt-13 lg:in-[.store]:max-w-[calc(100%-30rem)]">
+      <Reveal className="flex min-h-9 flex-wrap items-center gap-3 lg:in-[.store]:-mt-13 lg:in-[.store]:max-w-[calc(100%-22rem)]">
         <h1 className="text-[22px] font-medium leading-tight text-balance">{title}</h1>
         {badge}
       </Reveal>

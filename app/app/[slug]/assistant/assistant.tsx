@@ -3,7 +3,7 @@
 import { ArrowUp, CalendarClock, RotateCw, TrendingUp, X } from "lucide-react";
 import { Red_Hat_Mono } from "next/font/google";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { STAR, Stars } from "@/components/stars";
 import type { Facts } from "@/lib/assistant";
 import { DUE_AHEAD } from "@/lib/dashboard";
@@ -17,9 +17,10 @@ const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-mono", display
 
 type Question = { id: number; kind: Kind; text: string; at: string };
 
-// The store's assistant (DECISIONS D-040): a button in the top bar and a window along the right edge. No model
-// is connected yet: the ready questions are answered from the store's own figures, a free one says so.
-export function Assistant({ slug }: { slug: string }) {
+// The store's assistant (DECISIONS D-040, D-041): a button in the bottom corner and a window along the right edge.
+// No model is connected yet: the ready questions are answered from the store's own figures, a free one says so.
+// `stamp` is new whenever something was written and the store drawn again.
+export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const t = useTranslations("assistant");
   const status = useTranslations("agreements.itemStatus");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -31,17 +32,18 @@ export function Assistant({ slug }: { slug: string }) {
 
   const question = (id: number, kind: Kind, text: string) => ({ id, kind, text, at: formatDateTime(new Date()).slice(-5) });
   const ask = (kind: Kind, text: string) => setAsked((now) => [...now, question(now.length, kind, text)]);
+  const load = useCallback(() => factsAction(slug).then(setFacts, () => setFacts("failed")), [slug]);
   const start = () => {
     setFacts(undefined);
     setAsked([question(0, "today", t("ask.today"))]);
-    factsAction(slug).then(setFacts, () => setFacts("failed"));
+    load();
   };
   const close = () => dialog.current!.close();
   const toggle = () => {
     const panel = dialog.current!;
     if (panel.open) return close();
     start(); // a payment may have come in since the last time
-    // Beside the page on a computer, so both can be used; over it on a phone.
+    // Beside the page on a computer, so both can be used; over it on a phone, which has no room for two.
     if (matchMedia("(width >= 64rem)").matches) panel.show();
     else panel.showModal();
     title.current!.focus();
@@ -62,10 +64,16 @@ export function Assistant({ slug }: { slug: string }) {
     if (last && asked.length > 1) talk.current!.scrollTop = last.offsetTop - 16;
   }, [asked.length]);
 
+  // A payment taken on the page beside changes the sums here too.
+  useEffect(() => {
+    if (dialog.current!.open) load();
+  }, [stamp, load]);
+
   const known = typeof facts === "object" ? facts : undefined;
   return (
     <>
-      <button type="button" aria-haspopup="dialog" aria-expanded={open} title={t("open")} onClick={toggle} className="btn-violet min-h-9 px-3.5 py-1.5 font-semibold shadow-[0_0_24px_-2px_rgb(109_64_210/0.55)] max-lg:min-h-10">
+      {/* The open window lies over the button: out of the way of Tab, and focus still comes back to it. */}
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} tabIndex={open ? -1 : undefined} title={t("open")} onClick={toggle} className="btn-violet fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 min-h-12 px-5 font-semibold shadow-[0_0_28px_-2px_rgb(109_64_210/0.6),0_10px_30px_-8px_rgb(0_0_0/0.8)] lg:right-6 lg:bottom-6 print:hidden">
         <span aria-hidden className="size-2 rounded-full bg-up" />
         <Stars className="size-4.5" />
         {NAME}
@@ -75,9 +83,9 @@ export function Assistant({ slug }: { slug: string }) {
         aria-labelledby="assistant-title"
         onClose={() => setOpen(false)}
         onKeyDown={(e) => e.key === "Escape" && close()}
-        // Pressed outside the window, or a link to a page of the store.
-        onClick={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).closest("a[href^='/']")) && close()}
-        className={`sheet side ${mono.variable}`}
+        // Over the page: pressed outside the window, or a link to a page of the store. Beside it the window stays.
+        onClick={(e) => e.currentTarget.matches(":modal") && (e.target === e.currentTarget || (e.target as HTMLElement).closest("a[href^='/']")) && close()}
+        className={`sheet side print:hidden ${mono.variable}`}
       >
         <div className="flex h-full flex-col">
           <header className="flex items-center gap-3 border-b border-line bg-linear-to-b from-[#1e1438] to-panel px-4 py-3.5">

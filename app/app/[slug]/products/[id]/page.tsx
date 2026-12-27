@@ -26,8 +26,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         }
         lead={[product.brand, product.category, product.isSerialized && t("serialized"), product.warrantyMonths != null && t("warrantyValue", { months: product.warrantyMonths })].filter(Boolean).join(" · ")}
       />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <div className="space-y-4 wide:col-span-2">
           <Card>
             <CardHeader title={t("variants")} />
             <div tabIndex={0} role="region" aria-label={t("variants")} className={table.wrap}>

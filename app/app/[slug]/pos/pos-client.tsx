@@ -108,8 +108,8 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const ready = lines.length > 0 && lines.every((l) => !l.isSerialized || l.serial.trim()) && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
 
   return (
-    <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-      <section aria-labelledby="pos-search" className="card space-y-4 p-5 xl:col-span-3">
+    <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-5">
+      <section aria-labelledby="pos-search" className="card space-y-4 p-5 wide:col-span-3">
         <label className="block">
           <span id="pos-search" className={label}>
             {t("search")}
@@ -190,7 +190,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
         )}
       </section>
 
-      <section aria-label={t("checkout")} className="card h-fit space-y-4 p-5 xl:sticky xl:top-4 xl:col-span-2">
+      <section aria-label={t("checkout")} className="card h-fit space-y-4 p-5 wide:sticky wide:top-4 wide:col-span-2">
         <div className="flex items-baseline justify-between">
           <span className="text-sm text-dim">{t("total")}</span>
           <span className="text-2xl font-medium">

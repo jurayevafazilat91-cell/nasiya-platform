@@ -70,8 +70,8 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         leadBesideActions
         actions={<HeroButton href={`${base}/pos`}>{t("newSale")}</HeroButton>}
       />
-      <Stagger className="grid grid-cols-2 gap-3 xl:grid-cols-12">
-        <StaggerItem className="xl:col-span-3">
+      <Stagger className="grid grid-cols-2 gap-3 wide:grid-cols-12">
+        <StaggerItem className="wide:col-span-3">
           <Figure title={t("salesToday")} caption={t("salesTodayCaption", { count: d.salesCount })} value={d.salesTotal} href={report("sales")}>
             {change !== null && (
               <span title={t("vsYesterday")} className={`flex items-center gap-1 ${change >= 0 ? "text-up" : "text-down"}`}>
@@ -83,17 +83,17 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             )}
           </Figure>
         </StaggerItem>
-        <StaggerItem className="xl:col-span-3">
+        <StaggerItem className="wide:col-span-3">
           <Figure title={t("collectedToday")} caption={t("collectedTodayCaption")} value={d.collected} href={report("payments")} />
         </StaggerItem>
-        <StaggerItem className="xl:col-span-3">
+        <StaggerItem className="wide:col-span-3">
           <Figure title={t("cashToday")} caption={t("cashTodayCaption")} value={d.cash} href={`${report("payments")}&f=cash`} />
         </StaggerItem>
-        <StaggerItem className="xl:col-span-3">
+        <StaggerItem className="wide:col-span-3">
           <Figure title={t("overdue")} caption={t("overdueCaption", { sum: formatUzs(d.receivable) })} value={d.overdue} href={report("debt")} alert={d.overdue > 0n} />
         </StaggerItem>
 
-        <StaggerItem className={`col-span-2 ${calm ? "xl:col-span-12" : "xl:col-span-8"}`}>
+        <StaggerItem className={`col-span-2 ${calm ? "wide:col-span-12" : "wide:col-span-8"}`}>
           <Card id="due" className="flex h-full flex-col">
             {d.agreements > 0 ? (
               <DueViews
@@ -129,7 +129,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             )}
           </Card>
         </StaggerItem>
-        <StaggerItem className={`col-span-2 grid grid-cols-1 content-start gap-3 ${calm ? "lg:grid-cols-2 xl:col-span-12" : "xl:col-span-4"}`}>
+        <StaggerItem className={`col-span-2 grid grid-cols-1 content-start gap-3 ${calm ? "mid:grid-cols-2 wide:col-span-12" : "wide:col-span-4"}`}>
           <Card>
             <CardHeader title={t("week")} subtitle={t("weekLead")} />
             <Bars

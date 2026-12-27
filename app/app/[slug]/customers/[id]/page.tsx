@@ -25,8 +25,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageHero title={customer.fullName} breadcrumb={[{ href: `${base}/customers`, label: t("title") }]} lead={formatPhone(customer.phone)} badge={customer.removedAt && <Badge tone="gray">{t("removed")}</Badge>} />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <div className="space-y-4 wide:col-span-2">
           <Card>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <InfoTile label={t("phone")}>{formatPhone(customer.phone)}</InfoTile>

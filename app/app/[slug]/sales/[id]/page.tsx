@@ -39,8 +39,8 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
           )
         }
       />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
+        <Card className="wide:col-span-2">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="text-sm">
               <p className="font-medium">{member.tenant.name}</p>

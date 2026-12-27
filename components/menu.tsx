@@ -21,7 +21,7 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
     };
   }, [open]);
   return (
-    <div className="lg:hidden">
+    <div className="lg:hidden tight:block">
       <button
         type="button"
         aria-expanded={open}
@@ -44,7 +44,7 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
             transition={{ duration: 0.2, ease: EASE_OUT }}
             onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}
             style={{ top }}
-            className="fixed inset-x-0 bottom-0 z-50 flex flex-col gap-6 overflow-y-auto border-t border-line bg-panel p-5"
+            className="fixed right-(--beside,0px) bottom-0 left-0 z-50 flex flex-col gap-6 overflow-y-auto border-t border-line bg-panel p-5 tight:-mt-2"
           >
             {children}
           </motion.div>

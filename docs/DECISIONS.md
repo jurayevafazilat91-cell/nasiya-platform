@@ -328,6 +328,16 @@ Replaces the bars and the list of D-036; the place on the page, the cookie and t
 - **No model is connected yet: this is the design.** The ready questions are answered by code from the store's own figures, and a free question gets the answer that the assistant is still learning. Nothing leaves our server. Connecting a model sends customers' data to a third party, so it needs its own decision and belongs to question R4 for counsel.
 - **The same rows as the start page** (`dueCalendar`, `calendarRows`), so the two never show different sums. Hence four days of reminders, not the picture's three (D-037), and the total under "share of debt" includes what is coming, so that the parts add up.
 - **"SMS yozish", not "yuborish".** We have no SMS provider: the button opens the seller's own SMS app or copies the text (D-037). A disputed agreement keeps its mark there.
-- **Over the page, not beside it** (owner's choice). On a computer the page stays usable, so the window is a non-modal `<dialog>`; below 64rem it is modal and as wide as a phone.
+- **Over the page, not beside it** (owner's choice; changed in D-041). On a computer the page stays usable, so the window is a non-modal `<dialog>`; below 64rem it is modal and as wide as a phone.
 - **"PRO"** is kept from the picture; there are no plans to buy.
 - The conversation is not stored: every opening starts again with fresh figures.
+
+## D-041 — Tally AI beside the page, its button in the bottom corner (2026-12-27, requested by the owner after seeing D-040)
+
+Replaces "over the page" and the place of the button in D-040.
+
+- **The page gets narrower** on a computer (from 64rem): the store's grid has a third track for the window. Nothing is covered, both can be used, and a link in the window opens its page beside it. The page takes its new width at once and only the window slides: narrowing the page frame by frame stuttered.
+- **Pages lay out by their own width.** In a store page use `mid:` and `wide:` (container queries on `main`, `app/globals.css`) where `lg:` and `xl:` would be used elsewhere: those ask for the window's width and do not know about the assistant.
+- **From 64rem to 80rem** the menu gives its place to the window and is reached by the button in the top bar. Below 64rem (phone, upright tablet) there is no room for two, so the window covers the page as before.
+- **The sums follow.** After something is written (a payment, a sale) the open window reads its figures again, because the page beside it shows the new ones.
+- **The button** stays in the bottom right corner while the page scrolls. What sticks to the bottom of a page keeps clear of it (`--clear`), so it never lies on "Toʻlov qabul qilish".
