@@ -164,6 +164,20 @@ export function withoutPeople(question: string, people: { name: string; numbers:
   return parts.map((p) => (typeof p === "string" ? p : p.size ? [...p].sort((a, b) => a - b).map((n) => `№${n}`).join(", ") : "(mijoz)")).join("");
 }
 
+// The language to answer in: the question's, not the site's. Told by code, a small model gets it wrong.
+// shortcut: Uzbek is known by the words sellers ask with. Latin letters without one of them ("iPhone 15?") and a bare
+// number say nothing, so the site's language stays.
+const UZBEK = "bugun kecha ertaga qancha necha qachon qaysi qanday qayer kimlar kimdan kimga kimning kimda qarz savdo sotil sotdi sotuv narx foyda mijoz shartnoma tolov tola kerak qoldi qolgan boyicha turadi oylik haftada hafta kechik olish yigil berdi keldi tushdi tushgan bormi uchun bilan otgan nima yilda oyda nechta nechi muddat tushum naqd jami menga hisob korsat".split(" ").map(spell);
+const UZBEK_SHORT = new Set("eng kim bu pul oy yil kun kop kopmi".split(" ").map(spell));
+export function languageOf(question: string, site: "uz" | "ru"): "uz" | "ru" {
+  if (/[ўқғҳ]/iu.test(question)) return "uz";
+  const words = plain(question).replaceAll("(mijoz)", "").match(WORD) ?? [];
+  const uzbek = (word: string) => UZBEK.some((stem) => spell(word).startsWith(stem)) || UZBEK_SHORT.has(spell(word));
+  const [told, russian] = [words.filter(uzbek).length, words.filter((w) => /\p{Script=Cyrillic}/u.test(w) && !uzbek(w)).length];
+  if (!russian) return told ? "uz" : site;
+  return told >= russian ? "uz" : "ru"; // "Сколько савдо сегодня?" is Russian, "Бугун канча савдо килдик" is not
+}
+
 // What a question is about decides what a model is told: the free allowance is small (server/ai/config.ts), and it
 // should not get more of the store than the question needs.
 export type Period = { label: string; from: string; to: string };

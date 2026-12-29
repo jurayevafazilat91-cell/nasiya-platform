@@ -47,6 +47,9 @@ describe("a free question to the assistant", () => {
     expect(rows).toEqual([{ diff: null }]);
     await askAssistant(owner, "1-shartnoma boʻyicha qancha qarz qoldi?", "uz");
     expect(callAi.mock.calls[1][1].user.replaceAll("\u00a0", " ")).toContain("№1: whole debt left 3 000 000 UZS");
+    // The answer comes in the language of the question, not of the site.
+    await askAssistant(owner, "Сколько денег собрали за этот месяц", "uz");
+    expect(callAi.mock.calls.map(([, { system }]) => /Answer in (\w+)/.exec(system)![1])).toEqual(["Uzbek", "Uzbek", "Russian"]);
   });
 
   it("hides the name of a deleted customer, and believes no sum the seller typed", async () => {

@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { agreements, auditLogs, customers, payments, productVariants, products } from "@/db/schema";
-import { assistantContext, assistantFacts, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
+import { assistantContext, assistantFacts, languageOf, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
 import { businessDate, dayRange } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { callAi } from "@/server/ai/router";
@@ -76,7 +76,7 @@ export async function askAssistant(actor: Membership, question: string, locale: 
   const history = await paymentLines(actor, open.filter((a) => numbersIn(asked).has(a.number)).slice(0, HISTORY));
   const figures = [assistantContext(facts, counted), ...periodLines(periods, totals), ...priceLines(question, goods), ...whole, ...history].join("\n");
   // Checked against the figures only: a sum the seller typed is a question, not a fact.
-  const result = await callAi("chat", { system: RULES(locale === "ru" ? "Russian" : "Uzbek (Latin script)"), user: `FIGURES\n${figures}\n\nQUESTION\n${asked}` }, (text) => onlyKnownNumbers(text, figures));
+  const result = await callAi("chat", { system: RULES(languageOf(asked, locale) === "ru" ? "Russian" : "Uzbek (Latin script)"), user: `FIGURES\n${figures}\n\nQUESTION\n${asked}` }, (text) => onlyKnownNumbers(text, figures));
   if (!result.ok) return result;
   // The page puts the names back beside the numbers.
   const said = numbersIn(result.text);
