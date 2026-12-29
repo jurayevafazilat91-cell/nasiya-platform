@@ -3,7 +3,7 @@
 import { Minus, Plus, Search, Trash2, UserRound, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 import { Uzs } from "@/components/data";
 import { SPRING } from "@/components/motion";
 import { formatDate } from "@/lib/dates";
@@ -19,6 +19,15 @@ const digits = (v: string) => v.replace(/\D/g, "").slice(0, 15);
 const big = (v: string) => BigInt(v || "0");
 const input = "field text-sm";
 const label = "mb-1 block text-xs font-medium text-dim";
+const TERMS = ["3", "6", "12"];
+
+// A sum's field with its unit inside, so nobody types a percent. The unit is part of the label's text.
+const Sum = ({ children }: { children: ReactNode }) => (
+  <span className="relative block [&>input]:pr-11">
+    {children}
+    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] text-faint">UZS</span>
+  </span>
+);
 
 // Point of sale (USER_FLOWS 5 and 6): search, cart, then a cash or an installment checkout.
 // Prices are only shown here; the server reprices and rechecks everything.
@@ -188,7 +197,9 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
                 )}
                 <label className="w-32">
                   <span className={label}>{t("discount")}</span>
-                  <input className={`${input} py-1.5`} inputMode="numeric" value={l.discount} onChange={(e) => change(l.key, { discount: digits(e.target.value) })} />
+                  <Sum>
+                    <input className={`${input} py-1.5`} inputMode="numeric" value={l.discount} onChange={(e) => change(l.key, { discount: digits(e.target.value) })} />
+                  </Sum>
                 </label>
                 <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setSold([]), setQuote(null))} aria-label={t("remove")} className="press grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
                   <Trash2 aria-hidden className="size-4" />
@@ -269,16 +280,29 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
             <div className="grid grid-cols-2 gap-3">
               <label>
                 <span className={label}>{t("markup")}</span>
-                <input className={input} inputMode="numeric" value={terms.markup} onChange={(e) => setTerm({ markup: digits(e.target.value) })} />
+                <Sum>
+                  <input className={input} inputMode="numeric" value={terms.markup} onChange={(e) => setTerm({ markup: digits(e.target.value) })} />
+                </Sum>
               </label>
               <label>
                 <span className={label}>{t("downPayment")}</span>
-                <input className={input} inputMode="numeric" value={terms.downPayment} onChange={(e) => setTerm({ downPayment: digits(e.target.value) })} />
+                <Sum>
+                  <input className={input} inputMode="numeric" value={terms.downPayment} onChange={(e) => setTerm({ downPayment: digits(e.target.value) })} />
+                </Sum>
               </label>
-              <label>
-                <span className={label}>{t("count")}</span>
-                <input className={input} inputMode="numeric" value={terms.count} onChange={(e) => setTerm({ count: digits(e.target.value).slice(0, 2) })} />
-              </label>
+              <div>
+                <label>
+                  <span className={label}>{t("count")}</span>
+                  <input className={input} inputMode="numeric" value={terms.count} onChange={(e) => setTerm({ count: digits(e.target.value).slice(0, 2) })} />
+                </label>
+                <div role="group" aria-label={t("count")} className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  {TERMS.map((n) => (
+                    <button key={n} type="button" aria-pressed={terms.count === n} onClick={() => setTerm({ count: n })} className={`press rounded-lg border py-1.5 text-xs font-medium tabular-nums ${terms.count === n ? "border-brand-400 bg-brand-500/20 text-white" : "border-line text-dim hover:text-white"}`}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label>
                 <span className={label}>{t("firstDue")}</span>
                 <input className={input} type="date" value={terms.firstDue} onChange={(e) => setTerm({ firstDue: e.target.value })} />

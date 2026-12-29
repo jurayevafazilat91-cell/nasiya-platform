@@ -98,7 +98,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
             </span>
             <div className="min-w-0 flex-1">
               <h2 ref={title} id="assistant-title" tabIndex={-1} className="flex items-center gap-2 text-[17px] leading-tight font-semibold outline-none">
-                {NAME}
+                {NAME}{" "}
                 <span className="rounded-full border border-brand-500/60 bg-brand-500/20 px-1.5 py-px font-sans text-[10px] font-bold tracking-wide text-brand-200">PRO</span>
               </h2>
               <p className="mt-0.5 truncate text-xs text-dim">{t("lead")}</p>

@@ -30,6 +30,8 @@ export function dayChange(before: bigint, now: bigint): number | null {
 export const AGING = ["d1_7", "d8_30", "d31"] as const;
 export const agingOf = (daysLate: number): (typeof AGING)[number] => (daysLate <= 7 ? "d1_7" : daysLate <= 30 ? "d8_30" : "d31");
 
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function initials(name: string): string {
   const letters = name
     .trim()

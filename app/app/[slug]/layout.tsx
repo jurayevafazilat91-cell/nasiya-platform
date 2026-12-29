@@ -58,7 +58,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
       <div className="mx-auto w-full max-w-[1400px] min-w-0 px-4 pb-24 lg:px-5">
         <header className="z-20 flex h-[68px] items-center gap-2 max-lg:sticky max-lg:top-0 max-lg:-mx-4 max-lg:bg-canvas/95 max-lg:px-4 lg:relative lg:justify-end print:hidden">
           <div className="mr-auto min-w-0 lg:hidden">{brand()}</div>
-          <form action={`${base}/customers`} role="search" className="relative hidden w-56 lg:block">
+          <form action={`${base}/customers`} role="search" className="relative hidden w-56 lg:block [.store:has(#customer-search)_&]:hidden!">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <input name="q" type="search" aria-label={t("search")} placeholder={t("search")} className="field py-[7px] pl-9 text-[13px]" />
           </form>
