@@ -11,6 +11,7 @@ import { completeSaleAction, quoteAction, searchCustomersAction, searchProductsA
 
 type Hit = Extract<Awaited<ReturnType<typeof searchProductsAction>>, { items: unknown }>["items"][number];
 type Person = Awaited<ReturnType<typeof searchCustomersAction>>["items"][number];
+type Sold = NonNullable<Awaited<ReturnType<typeof completeSaleAction>>["sold"]>;
 type Quote = Extract<Awaited<ReturnType<typeof quoteAction>>, { items: unknown }>;
 type Line = { key: string; variantId: string; label: string; price: string; isSerialized: boolean; serial: string; qty: number; discount: string };
 
@@ -36,6 +37,9 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const [terms, setTerms] = useState({ markup: "0", downPayment: "0", count: "6", firstDue: props.defaultFirstDue, downMethod: "cash" as "cash" | "card" | "transfer" });
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Devices of the cart that were sold before, and the seller's word that they came back.
+  const [sold, setSold] = useState<Sold>([]);
+  const [resell, setResell] = useState(false);
   // One key per checkout screen: a retried submit cannot create a second sale.
   const [key] = useState(() => crypto.randomUUID());
   const [searching, startSearch] = useTransition();
@@ -65,6 +69,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
 
   const change = (k: string, patch: Partial<Line>) => {
     setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
+    setSold([]);
     setQuote(null);
   };
   const add = (h: Hit) => {
@@ -99,13 +104,17 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
         idempotencyKey: key,
         lines: lines.map((l) => ({ variantId: l.variantId, serial: l.isSerialized ? l.serial : null, qty: l.qty, discount: l.discount || "0" })),
         terms: type === "installment" ? { markup: terms.markup || "0", downPayment: terms.downPayment || "0", count: Number(terms.count), firstDue: terms.firstDue, downMethod: terms.downMethod } : null,
+        resold: sold.map((s) => s.serial),
       };
       // On success the action redirects; only refusals come back.
       const r = await completeSaleAction(props.slug, JSON.stringify(payload));
-      if (r?.error) setError(r.error);
+      if (r?.sold) {
+        setSold(r.sold);
+        setResell(false);
+      } else if (r?.error) setError(r.error);
     });
 
-  const ready = lines.length > 0 && lines.every((l) => !l.isSerialized || l.serial.trim()) && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
+  const ready = (sold.length === 0 || resell) && lines.length > 0 && lines.every((l) => !l.isSerialized || l.serial.trim()) && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
 
   return (
     <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-5">
@@ -181,7 +190,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
                   <span className={label}>{t("discount")}</span>
                   <input className={`${input} py-1.5`} inputMode="numeric" value={l.discount} onChange={(e) => change(l.key, { discount: digits(e.target.value) })} />
                 </label>
-                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setQuote(null))} aria-label={t("remove")} className="press grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
+                <button type="button" onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setSold([]), setQuote(null))} aria-label={t("remove")} className="press grid size-9 place-items-center rounded-lg text-down hover:bg-down/10">
                   <Trash2 aria-hidden className="size-4" />
                 </button>
               </li>
@@ -325,6 +334,27 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
           </div>
         )}
 
+        {sold.length > 0 && (
+          <div className="appear space-y-2 rounded-xl bg-warn/10 px-3 py-2.5 text-sm text-warn">
+            <div role="alert">
+              <p className="font-medium">{errors("serialSold")}</p>
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {sold.map((s) => (
+                  <li key={s.serial}>
+                    <span className="font-mono break-all">{s.serial}</span>:{" "}
+                    <a href={`/app/${props.slug}/sales/${s.saleId}`} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white">
+                      {t("soldIn", { number: s.number, date: formatDate(s.date) })}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <label className="flex items-center gap-2.5 py-1 text-white">
+              <input type="checkbox" className="checkbox" checked={resell} onChange={(e) => setResell(e.target.checked)} />
+              {t("resell")}
+            </label>
+          </div>
+        )}
         {error && (
           <p role="alert" className="appear rounded-xl bg-down/10 px-3 py-2 text-sm font-medium text-down">
             {errors(error)}

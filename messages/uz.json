@@ -309,7 +309,8 @@
     "telegramBotTaken": "Bu bot boshqa doʻkonga ulangan. BotFather orqali yangi bot oching.",
     "telegramOff": "Avval sozlamalarda Telegram botni ulang.",
     "telegramNotLinked": "Mijoz Telegram botga ulanmagan yoki botni bloklagan. Unga SMS yozing.",
-    "alreadyReminded": "Bu mijozga bugun eslatma yuborilgan."
+    "alreadyReminded": "Bu mijozga bugun eslatma yuborilgan.",
+    "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -674,7 +675,9 @@
     "completeInstallment": "Shartnoma tuzish",
     "needCustomer": "Nasiya uchun mijozni tanlang.",
     "needQuote": "Shartnoma tuzishdan oldin jadvalni hisoblang.",
-    "serial": "IMEI yoki seriya raqami"
+    "serial": "IMEI yoki seriya raqami",
+    "soldIn": "savdo №{number}, {date}",
+    "resell": "Qurilma qaytib kelgan, qayta sotaman"
   },
   "sales": {
     "title": "Savdolar",

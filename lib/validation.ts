@@ -105,6 +105,7 @@ export const saleInput = z.object({
   idempotencyKey: key,
   lines: z.array(z.object({ variantId: z.uuid(), serial: z.string().max(100).nullable(), qty: z.number().int().min(1).max(1000), discount: jsonUzs })).min(1).max(50),
   terms: z.object({ markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate, downMethod: z.enum(["cash", "card", "transfer"]) }).nullable(),
+  resold: z.array(z.string().max(100)).max(50).default([]),
 });
 export const quoteInput = z.object({ cashPrice: jsonUzs, markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate });
 

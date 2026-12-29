@@ -7,7 +7,7 @@ import { requireMember } from "@/server/auth/session";
 import { searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
 import { listCustomers } from "@/server/services/customers";
-import { completeSale, quoteInstallment } from "@/server/services/sales";
+import { completeSale, quoteInstallment, type SoldBefore } from "@/server/services/sales";
 
 // The POS screen's server calls (USER_FLOWS 5 and 6). Money crosses the wire as digit strings.
 
@@ -62,7 +62,7 @@ export async function quoteAction(slug: string, raw: string) {
 }
 
 // Success leaves the screen: the receipt for a cash sale, the agreement for an installment one.
-export async function completeSaleAction(slug: string, raw: string): Promise<Refusal> {
+export async function completeSaleAction(slug: string, raw: string): Promise<Refusal & { sold?: SoldBefore[] }> {
   const actor = await requireMember(slug);
   const parsed = saleInput.safeParse(json(raw));
   if (!parsed.success) return { error: "badRequest" };
@@ -71,6 +71,7 @@ export async function completeSaleAction(slug: string, raw: string): Promise<Ref
   try {
     done = await completeSale(actor, { ...rest, terms: terms ?? undefined });
   } catch (e) {
+    if (e instanceof ServiceError && e.code === "serialSold") return { error: e.code, sold: e.data as SoldBefore[] };
     return refuse(e);
   }
   revalidatePath(`/app/${slug}`, "layout");

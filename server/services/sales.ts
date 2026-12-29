@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { agreements, customers, payments, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants } from "@/db/schema";
 import { addMonthsClamped, businessDate, dayRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, serialLabel } from "@/lib/imei";
@@ -27,7 +27,11 @@ export type SaleInput = {
   lines: SaleLine[];
   idempotencyKey: string;
   terms?: InstallmentInput;
+  resold?: string[]; // serial numbers the seller knows were sold before
 };
+export type SoldBefore = { serial: string; saleId: string; number: number; date: string };
+
+const sameSerial = (serial: string) => serial.trim().toUpperCase();
 
 // Lines priced from the catalogue. A product sold by IMEI or serial number needs that code: it is
 // printed on the receipt and in the contract.
@@ -40,7 +44,7 @@ async function priceLines(tx: Tx, lines: SaleLine[]) {
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(inArray(productVariants.id, variantIds));
-  const serials = lines.flatMap((l) => (l.serial?.trim() ? [l.serial.trim()] : []));
+  const serials = lines.flatMap((l) => (l.serial?.trim() ? [sameSerial(l.serial)] : []));
   if (new Set(serials).size !== serials.length) throw new ServiceError("serialRepeated");
   return lines.map((l) => {
     const v = variants.find((x) => x.id === l.variantId);
@@ -54,6 +58,22 @@ async function priceLines(tx: Tx, lines: SaleLine[]) {
     const gross = BigInt(qty) * v.price;
     if (l.discount < 0n || l.discount > gross) throw new ServiceError("discountInvalid");
     return { variantId: v.id, serial, qty, unitPrice: v.price, discount: l.discount, lineTotal: gross - l.discount, unitCost: v.cost };
+  });
+}
+
+// Devices of this cart that an earlier sale still holds: neither returned nor cancelled. The latest sale of each.
+// shortcut: reads every line of the store; past some 100 000 of them add an index on (tenant_id, upper(serial)).
+async function soldBefore(tx: Tx, serials: string[]): Promise<SoldBefore[]> {
+  if (!serials.length) return [];
+  const rows = await tx
+    .select({ serial: sql<string>`upper(${saleItems.serial})`, saleId: sales.id, number: sales.number, createdAt: sales.createdAt })
+    .from(saleItems)
+    .innerJoin(sales, eq(sales.id, saleItems.saleId))
+    .where(and(inArray(sql`upper(${saleItems.serial})`, serials.map(sameSerial)), isNull(saleItems.returnId), ne(sales.status, "cancelled")))
+    .orderBy(desc(sales.number));
+  return serials.flatMap((serial) => {
+    const last = rows.find((r) => r.serial === sameSerial(serial));
+    return last ? [{ serial, saleId: last.saleId, number: last.number, date: businessDate(last.createdAt) }] : [];
   });
 }
 
@@ -173,6 +193,10 @@ export async function completeSale(actor: Membership, input: SaleInput) {
     const method = cash ? (input.method ?? "cash") : null;
 
     const number = await nextNumber(tx, actor.tenant.id, "sale");
+    // Only after the number: its row is locked until the commit, so two sales of one store never check at the same time.
+    const again = await soldBefore(tx, lines.flatMap((l) => l.serial ?? []));
+    const known = (input.resold ?? []).map(sameSerial);
+    if (again.some((s) => !known.includes(sameSerial(s.serial)))) throw new ServiceError("serialSold", again);
     const [sale] = await tx
       .insert(sales)
       .values({ tenantId: actor.tenant.id, number, sellerId: actor.userId, customerId: customer?.id ?? null, type: input.type, subtotal, discount, total, method, idempotencyKey: input.idempotencyKey })
@@ -237,7 +261,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
         await insertPayment(tx, actor, { agreementId: agreement.id, customerId: customer.id, amount: terms.downPayment, method: input.terms.downMethod, idempotencyKey: downKey, note: null });
       }
     }
-    await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, diff: { number, type: input.type, total: total.toString(), discount: discount.toString() } });
+    await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, diff: { number, type: input.type, total: total.toString(), discount: discount.toString(), ...(again.length && { resold: again.map((s) => s.serial) }) } });
     return { id: sale.id, agreementId, replay: false };
   });
 }

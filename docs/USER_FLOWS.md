@@ -35,7 +35,7 @@ Products → add: name, price, cost, SKU; optional brand, category, barcode, war
 
 1. Sotuv → search by name, SKU or barcode → cart → optional customer → "Naqd savdo".
 2. Choose the method. For a device enter its IMEI or serial number.
-3. Server transaction: prices from the catalogue, discount limit, IMEI check digit → sale `completed`, receipt number, audit.
+3. Server transaction: prices from the catalogue, discount limit, IMEI check digit, device not sold before (or the seller confirms that it came back) → sale `completed`, receipt number, audit.
 
 Fail: discount above the store's limit → refused; the limit is in Settings. Network retry → the idempotency key returns the first result.
 
