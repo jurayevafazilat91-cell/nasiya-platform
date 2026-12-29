@@ -275,12 +275,21 @@ describe("the figures a question needs", () => {
     ["25-dekabrda savdo qancha?", ["December 2026 so far 2026-12-01..2026-12-29", "That day 2026-12-25..2026-12-25"]],
     ["2025 noyabr savdosi", ["November 2025, the whole month 2025-11-01..2025-11-30"]],
     ["Bu hafta savdo qanday?", ["This week from Monday 2026-12-28..2026-12-29", "Last week 2026-12-21..2026-12-27", "The last 7 days 2026-12-23..2026-12-29"]],
-    ["Прибыль за квартал?", ["This quarter so far 2026-10-01..2026-12-29", "Last quarter 2026-07-01..2026-09-30"]],
+    ["Birinchi chorakda savdo?", ["This quarter so far, Quarter 4 of 2026 2026-10-01..2026-12-29", "Quarter 3 of 2026 2026-07-01..2026-09-30", "Quarter 2 of 2026 2026-04-01..2026-06-30", "Quarter 1 of 2026 2026-01-01..2026-03-31"]],
+    ["15.03.2026 kuni savdo qancha?", ["That day 2026-03-15..2026-03-15"]],
+    ["2026-03-15 da savdo?", ["That day 2026-03-15..2026-03-15"]],
+    ["Сколько продали позавчера?", ["That day 2026-12-27..2026-12-27"]],
+    ["Oʻtgan kuni savdo qancha edi?", ["That day 2026-12-27..2026-12-27"]],
+    ["Oxirgi 30 kun savdosi", ["The last 30 days 2026-11-30..2026-12-29"]],
+    ["Прибыль за последние 3 месяца", ["The last 3 months 2026-09-30..2026-12-29"]],
+    ["Noyabrning foydasi, в мае, mayda", ["May 2026, the whole month 2026-05-01..2026-05-31", "November 2026, the whole month 2026-11-01..2026-11-30"]],
+    ["Mayli, aktiv mijozlar, акт, майка, gadjetlar, гадать, sentr", []],
     ["Kimga qoʻngʻiroq qilay?", []],
   ])("%s", (question, expected) => expect(labels(question)).toEqual(expected));
   it("takes last year's month at the start of a year, and all of them for a year", () => {
     expect(labels("dekabrda qancha sotdik?", "2027-01-05")).toEqual(["December 2026, the whole month 2026-12-01..2026-12-31"]);
     expect(labels("Bu yil qancha foyda qildik?")).toHaveLength(14);
+    expect(labels("2025 yilda savdo", "2027-01-05")).toContain("The year 2025 2025-01-01..2025-12-31");
   });
 
   it("compares the months in code", () => {
@@ -296,16 +305,20 @@ describe("the figures a question needs", () => {
     { name: "iPhone 14 128GB", price: 9_000_000n },
     { name: "Samsung Galaxy A54", price: 4_500_000n },
     { name: "Xiaomi Redmi 13", price: 2_100_000n },
+    { name: "Pul sanash mashinasi Pro", price: 1_900_000n },
   ];
   it.each([
     ["iPhone 15 qancha turadi?", "iPhone 15 128GB"],
     ["Сколько стоит айфон 14?", "iPhone 14 128GB"],
     ["Samsungning narxi qancha", "Samsung Galaxy A54"],
     ["Почём редми 13?", "Xiaomi Redmi 13"],
-  ])("%s", (question, first) => expect(priceLines(question, goods)[1]).toMatch(new RegExp(`^${first}: `)));
+    ["a54 narxi qancha", "Samsung Galaxy A54"],
+  ])("%s", (question, first) => expect(priceLines(question, goods)[1]).toMatch(new RegExp(`^Price of ${first}: `)));
   it("says when there is no such product, and nothing when it was not asked", () => {
     expect(priceLines("Televizor narxi qancha?", goods)).toEqual(["Prices: no product in the catalogue has the words of the question"]);
     expect(priceLines("15 kun kechikkanlar kim?", goods)).toEqual([]);
+    expect(priceLines("Bugun qancha pul tushdi? Promo bormi?", goods)).toEqual([]);
+    expect(priceLines("Kabel narxi?", [{ name: "Kabel 90 123 45 67", price: 1n }])[1]).toMatch(/^Price of Kabel \(…\): /);
   });
 
   it.each([
@@ -315,7 +328,22 @@ describe("the figures a question needs", () => {
     ["№12 oxirgi marta 01.12.2026 kuni 500 000 soʻm toʻlagan.", true],
     ["№12 oxirgi marta 11.12.2026 kuni 500 000 soʻm toʻlagan.", false],
     ["2026-12-25 haqida maʼlumot yoʻq.", true],
+    ["Artel 4K narxi 12 000 000 soʻm.", false],
+    ["iPhone 15 128GB 12 000 000 soʻm, Artel 4K 3 000 000 soʻm turadi.", true],
+    ["№12 qarzi 500 000 soʻm.", false],
+    ["№12 500 000 soʻm toʻlashi kerak.", false],
+    ["№12 qoldigʻi 6 500 000 soʻm.", false],
+    ["№12 jami 1 500 000 UZS toʻlagan, 5 000 000 UZS qoldi.", true],
+    ["№12 заплатил 1 500 000 UZS, осталось 5 000 000 UZS.", true],
+    ["Последний платёж по №12: 500 000 UZS, 01.12.2026.", true],
+    ["Позвоните по №12 к вечеру.", true],
+    ["№12 shartnoma summasi 6 500 000 UZS.", true],
+    ["Последний платёж по №12 был 01.12.2026. Сумма составила 500 000 UZS.", true],
+    ["№12 boʻyicha toʻliq qarz 6 500 000 UZS.", false],
+    ["Сумма долга по №12: 6 500 000 UZS.", false],
   ])("%s", (answer, believed) =>
-    expect(onlyKnownNumbers(answer, "Today: 2026-12-29\niPhone 15 128GB: 12 000 000 UZS\nArtel 4K: 3 000 000 UZS\n№12: paid 500 000 UZS on 2026-12-01, cash")).toBe(believed),
+    expect(
+      onlyKnownNumbers(answer, "Today: 2026-12-29\nPrice of iPhone 15 128GB: 12 000 000 UZS\nPrice of Artel 4K: 3 000 000 UZS\n№12: whole debt left 5 000 000 UZS\n№12: paid so far 1 500 000 UZS of 6 500 000 UZS\n№12: paid 500 000 UZS on 2026-12-01, cash"),
+    ).toBe(believed),
   );
 });

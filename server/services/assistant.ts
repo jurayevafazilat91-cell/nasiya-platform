@@ -70,7 +70,7 @@ export async function askAssistant(actor: Membership, question: string, locale: 
   // The list has only what is to be taken now; "how much does he owe" means everything that is left.
   const whole = [...numbersIn(asked)].flatMap((n) => {
     const a = open.find((a) => a.number === n);
-    if (a) return a.total > a.paid ? `№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS, paid ${formatUzs(a.paid)} UZS of ${formatUzs(a.total)} UZS` : `№${n}: fully paid, ${formatUzs(a.total)} UZS`;
+    if (a) return a.total > a.paid ? [`№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS`, `№${n}: paid so far ${formatUzs(a.paid)} UZS of ${formatUzs(a.total)} UZS`] : `№${n}: paid in full, ${formatUzs(a.total)} UZS`;
     return n < 10_000 ? `№${n}: no open agreement has this number` : []; // longer, it is a sum the seller typed
   });
   const history = await paymentLines(actor, open.filter((a) => numbersIn(asked).has(a.number)).slice(0, HISTORY));

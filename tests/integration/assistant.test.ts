@@ -75,9 +75,9 @@ describe("a free question to the assistant", () => {
     const today = businessDate();
     const user = callAi.mock.calls[0][1].user.replaceAll("\u00a0", " ");
     expect(user).toContain(`№1: paid 600 000 UZS on ${today}, cash`);
-    expect(user).toContain("№1: whole debt left 2 700 000 UZS, paid 600 000 UZS of 3 300 000 UZS");
+    expect(user).toContain("№1: whole debt left 2 700 000 UZS\n№1: paid so far 600 000 UZS of 3 300 000 UZS");
     expect(user).not.toContain("111 000");
-    expect(user).toContain("Demofon 15 128GB: 3 000 000 UZS");
+    expect(user).toContain("Price of Demofon 15 128GB: 3 000 000 UZS");
     expect(user).toMatch(/This month so far \([^)]+\): sales 3 000 000 UZS, 1 sales, profit 654 322 UZS, instalment money collected 600 000 UZS/);
     expect(user).not.toMatch(/2 345 678|2345678|Testova|Synthia/);
 
