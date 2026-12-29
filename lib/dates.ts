@@ -68,6 +68,20 @@ export function formatDateTime(at: Date | string, timeZone = BUSINESS_TZ): strin
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
 
+const NAMED = { full: { dateStyle: "full" }, month: { month: "long" }, weekday: { weekday: "long" }, short: { weekday: "short" } } as const;
+const UZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+const UZ_WEEKDAYS = ["yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"];
+
+// A business date in words. The Uzbek names are ours because Cloudflare's runtime has none: Intl (and
+// next-intl's formatter) gives "2026 M12 30, Wed" there, but the right words in Node, so tests never show it.
+export function formatNamed(date: string, style: keyof typeof NAMED, locale: string): string {
+  const at = new Date(`${date}T00:00:00Z`);
+  if (locale !== "uz") return new Intl.DateTimeFormat(locale, { ...NAMED[style], timeZone: "UTC" }).format(at);
+  const month = UZ_MONTHS[at.getUTCMonth()];
+  const weekday = UZ_WEEKDAYS[at.getUTCDay()];
+  return { full: `${weekday}, ${at.getUTCDate()}-${month}, ${at.getUTCFullYear()}`, month, weekday, short: weekday.slice(0, 2) }[style];
+}
+
 // [start, end) instants covering business days `from`..`to` inclusive, for timestamptz filters.
 export function dayRange(from: string, to: string): { start: Date; end: Date } {
   // Tashkent is UTC+5 all year.

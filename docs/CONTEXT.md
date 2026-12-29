@@ -31,7 +31,7 @@ A write goes: server action → `requireMember(slug)` → zod → service inside
 ## Rules that must hold
 
 - Money is `bigint` whole soʻm, computed on the server only. No floating point.
-- Business dates are `Asia/Tashkent` (`businessDate()`); monthly due dates clamp to the month's end.
+- Business dates are `Asia/Tashkent` (`businessDate()`); monthly due dates clamp to the month's end. A date in words goes through `formatNamed()`: the live runtime has no Uzbek names, Node does, so `Intl` and next-intl's formatter look right only locally.
 - Payments and the audit log are never edited or deleted: correct them with a reversal.
 - A payment covers the oldest instalment first; the excess is customer credit. No automatic late fees.
 - Sales, payments and refunds take an idempotency key.
