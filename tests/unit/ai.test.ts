@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assistantContext, assistantFacts, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
+import { assistantContext, assistantFacts, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock("@/lib/env", () => ({ env }));
@@ -346,4 +346,35 @@ describe("the figures a question needs", () => {
       onlyKnownNumbers(answer, "Today: 2026-12-29\nPrice of iPhone 15 128GB: 12 000 000 UZS\nPrice of Artel 4K: 3 000 000 UZS\n№12: whole debt left 5 000 000 UZS\n№12: paid so far 1 500 000 UZS of 6 500 000 UZS\n№12: paid 500 000 UZS on 2026-12-01, cash"),
     ).toBe(believed),
   );
+});
+
+describe("an agreement as it is written or said", () => {
+  it.each([
+    ["12-shartnoma boʻyicha qancha qarz qoldi?", "№12 shartnoma boʻyicha qancha qarz qoldi?"],
+    ["12 shartnomaning qarzi", "№12 shartnomaning qarzi"],
+    ["12 - shartnoma", "№12 shartnoma"],
+    ["12-chi shartnoma, 7nchi shartnoma", "№12 shartnoma, №7 shartnoma"],
+    ["12-sonli shartnoma", "№12 shartnoma"],
+    ["shartnoma 12 boʻyicha qarz", "shartnoma №12 boʻyicha qarz"],
+    ["Oʻn ikkinchi shartnoma boʻyicha", "№12 shartnoma boʻyicha"],
+    ["o'n to'rtinchi shartnoma", "№14 shartnoma"],
+    ["bir yuz yigirma uchinchi shartnoma", "№123 shartnoma"],
+    ["ikki ming oʻttiz toʻqqizinchi shartnoma", "№2039 shartnoma"],
+    ["Сколько осталось по 12-му договору?", "Сколько осталось по №12 договору?"],
+    ["Сколько осталось по 12 договору?", "Сколько осталось по №12 договору?"],
+    ["Сколько осталось по договору 12?", "Сколько осталось по договору №12?"],
+    ["долг 12-го договора", "долг №12 договора"],
+    ["договор номер 12", "договор номер №12"],
+  ])("%s", (said, asked) => expect(numbered(said)).toBe(asked));
+
+  it.each([
+    "№12 shartnoma qarzi qancha?",
+    "12 ta shartnoma bormi?",
+    "Ikkinchi shartnoma qachon tuzilgan?",
+    "Просрочены 2 договора или 12 договоров?",
+    "договор 12 месяцев",
+    "shartnoma 12 oyga, shartnoma 500 ming",
+    "15.03.2026 shartnoma, 5 000 000 shartnoma",
+    "Bu oy qancha savdo qildik, oʻtgan oydan koʻpmi?",
+  ])("leaves: %s", (question) => expect(numbered(question)).toBe(question));
 });

@@ -45,6 +45,8 @@ describe("a free question to the assistant", () => {
     expect(accept("Qarz 3 500 000 soʻm")).toBe(false);
     const rows = await adminQuery("select diff from audit_logs where tenant_id = $1 and action = 'assistant.ask'", [tenantId]);
     expect(rows).toEqual([{ diff: null }]);
+    await askAssistant(owner, "1-shartnoma boʻyicha qancha qarz qoldi?", "uz");
+    expect(callAi.mock.calls[1][1].user.replaceAll("\u00a0", " ")).toContain("№1: whole debt left 3 000 000 UZS");
   });
 
   it("hides the name of a deleted customer, and believes no sum the seller typed", async () => {

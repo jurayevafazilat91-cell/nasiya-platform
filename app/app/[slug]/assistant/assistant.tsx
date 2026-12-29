@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/dates";
 import { STATE } from "../due-state";
 import { factsAction } from "./actions";
 import { Answer, type Kind, NAME, type Reply, Sum } from "./answers";
+import { useDictation, useVoice, VoiceButton, VoiceNote } from "./voice";
 
 // Sums stand in the mono sister of the site's typeface, as in the owner's picture. Loaded when the window opens.
 const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", preload: false });
@@ -26,9 +27,12 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const talk = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Question[]>([]);
   const [facts, setFacts] = useState<Facts | "failed">(); // undefined: on their way
+  const able = useVoice();
+  const voice = useDictation(field, open);
 
   const question = (id: number, kind: Kind, text: string) => ({ id, kind, text, at: formatDateTime(new Date()).slice(-5) });
   const ask = (kind: Kind, text: string) => setAsked((now) => [...now, question(now.length, kind, text)]);
@@ -59,9 +63,10 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const input = e.currentTarget.elements.namedItem("question") as HTMLInputElement;
+    const input = field.current!;
     const text = input.value.trim();
     if (!text) return input.focus();
+    voice.drop(); // or the rest of the speech would fill the empty field again
     askFreely(text);
     input.value = "";
   };
@@ -160,11 +165,13 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
             </div>
             <form onSubmit={submit} className="flex items-center gap-1.5 rounded-2xl border border-line bg-canvas p-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-brand-400 focus-within:shadow-[0_0_0_3px_rgb(109_64_210/0.3)]">
               {/* 16 px on a phone: Safari zooms into a smaller field. */}
-              <input name="question" autoComplete="off" maxLength={300} aria-label={t("placeholder", { name: NAME })} placeholder={t("placeholder", { name: NAME })} className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-base outline-none placeholder:text-faint lg:text-sm" />
+              <input ref={field} name="question" autoComplete="off" maxLength={300} aria-label={t("placeholder", { name: NAME })} placeholder={t("placeholder", { name: NAME })} className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-base outline-none placeholder:text-faint lg:text-sm" />
+              {able && <VoiceButton {...voice} />}
               <button aria-label={t("send")} title={t("send")} className="btn-violet size-9 rounded-xl p-0 shadow-[0_0_18px_-4px_rgb(109_64_210/0.8)] max-lg:size-10">
                 <ArrowUp aria-hidden className="size-4.5" />
               </button>
             </form>
+            {able && <VoiceNote {...voice} />}
             <p className="text-[11px] leading-snug text-dim">{t("free.privacy")}</p>
           </footer>
         </div>
