@@ -12,6 +12,7 @@ import { daysBetween, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { reminderText } from "@/lib/reminder";
 import { recordPaymentAction, remindAction } from "./agreements/actions";
+import { ReceiptPhoto } from "./receipt-photo";
 import { type Bar, Mark, type Row, StateBadge, useStateLabel } from "./due-state";
 
 // The payment that is picked in the calendar or the list: whom to call, how much, and the two things to do
@@ -101,6 +102,7 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
                     <Field name="amount" label={a("amount")} inputMode="numeric" defaultValue={formatUzs(bar.amount)} />
                     <Select name="method" label={a("method")} options={["cash", "card", "transfer"].map((m) => ({ value: m, label: c(`methods.${m}`) }))} />
                   </div>
+                  <ReceiptPhoto slug={slug} />
                   <Submit>{a("paySubmit")}</Submit>
                 </Form>
               )}

@@ -36,12 +36,13 @@ export function Scan({ onCode }: { onCode: (code: string) => void }) {
       video.current!.srcObject = stream;
       await video.current!.play();
       const look = async () => {
-        const seen = await detector.detect(video.current!);
+        const seen = await detector.detect(video.current!).catch(() => []); // one bad frame is not the end
         if (over) return;
         const found = seen.flatMap(({ rawValue }) => codeOf(rawValue) ?? []);
         // A box has several codes (two SIMs, the serial number): the seller picks, so none is taken by chance.
-        if (found.length) setCodes((old) => (found.every((f) => old.includes(f)) ? old : [...new Set([...old, ...found])].sort((a, b) => Number(isValidImei(b)) - Number(isValidImei(a)))));
-        timer = setTimeout(() => look().catch(fail), 200);
+        // New ones go below: a button must not move under the finger.
+        if (found.length) setCodes((old) => (found.every((f) => old.includes(f)) ? old : [...new Set([...old, ...found])]));
+        timer = setTimeout(look, 200);
       };
       await look();
     })().catch(fail);
@@ -63,8 +64,6 @@ export function Scan({ onCode }: { onCode: (code: string) => void }) {
         type="button"
         aria-label={t("open")}
         onClick={() => {
-          setCodes([]);
-          setFailed(false);
           setOpen(true);
           dialog.current!.showModal();
         }}
@@ -72,7 +71,11 @@ export function Scan({ onCode }: { onCode: (code: string) => void }) {
       >
         <ScanBarcode aria-hidden className="size-4" />
       </button>
-      <dialog ref={dialog} aria-labelledby={title} onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && dialog.current!.close()} className="sheet text-left">
+      <dialog ref={dialog} aria-labelledby={title} onClose={() => {
+          setOpen(false);
+          setCodes([]);
+          setFailed(false);
+        }} onClick={(e) => e.target === e.currentTarget && dialog.current!.close()} className="sheet text-left">
         <div className="space-y-3 p-5">
           <h2 id={title} className="pr-10 text-lg leading-tight font-medium">
             {t("open")}

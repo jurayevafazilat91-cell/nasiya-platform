@@ -406,3 +406,10 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 
 - At the point of sale the browser's own barcode reader (`BarcodeDetector`, Chrome on Android) reads the box; no picture leaves the device and no AI is asked. Codes are listed and the seller picks one, because a box has several.
 - Without that reader (iPhone, computers) the button is not shown: the code is typed, or read by iPhone's "Scan Text" in the same field. A decoder library would bring the button there and waits until somebody needs it.
+
+## D-049 — A receipt's photo fills the sum of a payment (2026-12-29, chosen by the owner)
+
+- **An exception to D-045.** A receipt may show a name and a part of a card number, and a picture cannot be cleaned of them. So it goes only to Cloudflare Workers AI (Gemma 4), where the site itself runs: it does not train on it. The button's text says where the photo goes. Neither the photo nor the answer is stored; the audit log keeps that a receipt was read.
+- **A proposal only.** The field is emptied while a photo is read, so no other sum is sent in its place. Code turns the printed sum into whole soʻm and refuses anything that is not one plain sum; the seller checks and submits the form. A receipt of another day, one that did not go through and a picture that is no receipt are said so. A forged receipt is not recognised, so the text asks to check the bank's app.
+- **The page redraws the photo** (at most 1600 px, JPEG): smaller, and without the place a phone writes into it. The route takes a JPEG of at most 2 MB, and 60 receipts a day for a store.
+- **Tried** on 16 synthetic receipts, half of them turned, dim and noisy: 16 right, about 5 neurons each. Real photos of real receipts are not tried yet.

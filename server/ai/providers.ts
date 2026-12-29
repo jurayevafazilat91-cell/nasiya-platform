@@ -2,7 +2,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { env } from "@/lib/env";
 import type { Model } from "@/server/ai/config";
 
-export type Prompt = { system: string; user: string; maxTokens: number };
+// image: a data URL; only Workers AI is given one.
+export type Prompt = { system: string; user: string; maxTokens: number; image?: string };
 
 // A provider's refusal. The message is for the log only: a status, never the provider's text, which may repeat
 // the prompt or a part of the key.
@@ -26,7 +27,7 @@ async function post(url: string, headers: Record<string, string>, body: object, 
   throw new ProviderError(status, seconds > 0 ? seconds * 1000 : undefined);
 }
 
-type WorkersAi = { run(model: string, input: object): Promise<{ response?: unknown }> };
+type WorkersAi = { run(model: string, input: object): Promise<{ response?: unknown; choices?: { message?: { content?: unknown } }[] }> };
 function workersAi() {
   try {
     return (getCloudflareContext().env as { AI?: WorkersAi }).AI;
@@ -62,12 +63,15 @@ export function connect(model: Model): ((prompt: Prompt, signal: AbortSignal) =>
   }
   const ai = workersAi();
   if (!ai) return null;
-  return async ({ system, user, maxTokens }, signal) => {
-    const run = ai.run(model.id, { messages: [{ role: "system", content: system }, { role: "user", content: user }], max_tokens: maxTokens, temperature: 0.2 }).catch((e: Error) => {
+  return async ({ system, user, maxTokens, image }, signal) => {
+    const content = image ? [{ type: "image_url", image_url: { url: image } }, { type: "text", text: user }] : user;
+    const options = image ? { temperature: 0, chat_template_kwargs: { enable_thinking: false } } : { temperature: 0.2 };
+    const run = ai.run(model.id, { messages: [{ role: "system", content: system }, { role: "user", content }], max_tokens: maxTokens, ...options }).catch((e: Error) => {
       // 4006: the day's free neurons are used up; they come back at 00:00 UTC.
       throw /4006|neurons/i.test(e.message) ? new ProviderError(429, 3_600_000) : new ProviderError(500);
     });
     const late = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
-    return (await Promise.race([run, late])).response;
+    const { response, choices } = await Promise.race([run, late]);
+    return response ?? choices?.[0]?.message?.content;
   };
 }

@@ -7,6 +7,7 @@ import { Choice, Field, Form, Submit } from "@/components/form";
 import { formatUzs } from "@/lib/money";
 import type { FormState } from "@/lib/validation";
 import { takePaymentAction } from "./agreements/actions";
+import { ReceiptPhoto } from "./receipt-photo";
 import { Mark, type Row, StateBadge, useStateLabel } from "./due-state";
 
 const METHODS = { cash: Banknote, card: CreditCard, transfer: ArrowLeftRight };
@@ -67,6 +68,7 @@ export function PayDialog({ slug, today, ask, onClose, onTaken }: { slug: string
             <input type="hidden" name="reference" value="" />
             <Choice name="method" label={a("method")} options={(["cash", "card", "transfer"] as const).map((m) => ({ value: m, label: c(`methods.${m}`), icon: METHODS[m] }))} />
             <Field name="amount" label={a("amount")} inputMode="numeric" defaultValue={formatUzs(shown.row.main.amount)} hint={t("payPart")} />
+            <ReceiptPhoto slug={slug} />
             <Field name="note" label={t("payNote")} />
             <Submit>{a("paySubmit")}</Submit>
           </Form>

@@ -932,5 +932,19 @@
       "check": "Buni AI yozdi. Muhim qarordan oldin shartnomani tekshiring.",
       "privacy": "Erkin savol va unga kerakli doʻkon raqamlari (savdo, foyda, qarz, narx) tashqi AI xizmatiga yuboriladi. Mijozlarning ismi va telefoni yashiriladi, lekin xato yozilgan ism oʻtib ketishi mumkin. Shaxsiy maʼlumot yozmang."
     }
+  },
+  "receipt": {
+    "button": "Chek rasmidan oʻqish",
+    "reading": "Oʻqiyapman…",
+    "found": "Chekda {sum} soʻm, bugungi sana.",
+    "foundOther": "Chekda {sum} soʻm, sanasi {date}. Bugungi emas!",
+    "foundNoDate": "Chekda {sum} soʻm, sanasi oʻqilmadi.",
+    "check": "Summani solishtiring va pul kelganini bank ilovasida tekshiring.",
+    "declined": "Bu chekda toʻlov oʻtmagan yoki hali kutilmoqda.",
+    "other": "Bu rasm chekka oʻxshamaydi.",
+    "failed": "Chekni oʻqib boʻlmadi. Summani qoʻlda yozing yoki aniqroq rasm oling.",
+    "off": "Chek oʻqish bu yerda ulanmagan. Summani qoʻlda yozing.",
+    "limit": "Bugungi chek oʻqish limiti tugadi. Summani qoʻlda yozing.",
+    "privacy": "Rasm Cloudflare AI xizmatida oʻqiladi va saqlanmaydi."
   }
 }

@@ -11,6 +11,7 @@ import { titled } from "@/lib/title";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getAgreement } from "@/server/services/agreements";
+import { ReceiptPhoto } from "../../receipt-photo";
 import { confirmAgreementAction, recordPaymentAction, setDisputedAction } from "../actions";
 
 export const generateMetadata = titled("agreements.title");
@@ -189,6 +190,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
               <Form action={recordPaymentAction.bind(null, slug, a.id)}>
                 <input type="hidden" name="idempotencyKey" value={randomUUID()} />
                 <Field name="amount" label={t("amount")} inputMode="numeric" defaultValue={formatUzs(suggested)} />
+                <ReceiptPhoto slug={slug} />
                 <Select name="method" label={t("method")} options={["cash", "card", "transfer", "credit"].map((m) => ({ value: m, label: c(`methods.${m}`) }))} />
                 <Field name="reference" label={t("reference")} hint={t("referenceHint")} />
                 <Field name="note" label={t("note")} />
