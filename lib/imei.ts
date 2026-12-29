@@ -15,6 +15,12 @@ function luhnSum(digits: string) {
 
 export const isValidImei = (value: string) => /^\d{15}$/.test(value) && luhnSum(value) % 10 === 0;
 
+// What a barcode on a box says: the IMEI in it ("IMEI:49…"), or a serial number as it is. Links and long texts are neither.
+export function codeOf(raw: string) {
+  const imei = raw.match(/(?<!\d)\d{15}(?!\d)/g)?.find(isValidImei);
+  return imei ?? (/^[A-Za-z0-9-]{5,40}$/.test(raw.trim()) ? raw.trim() : undefined);
+}
+
 // How a sold item's code is printed: phones by IMEI, everything else by serial number.
 export const serialLabel = (value: string) => `${isValidImei(value) ? "IMEI" : "S/N"} ${value}`;
 

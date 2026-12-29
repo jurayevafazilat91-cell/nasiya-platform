@@ -401,3 +401,8 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 - **A date beside a sum or an agreement** has to be in the figures, like a sum. What is not caught: a right sum under a wrong period name, so the window says that AI wrote it.
 - **Not built, and why.** OpenRouter: its free models log what they get and forbid personal data. Reading PDFs: nothing in the product uses one. An AI report at 08:50: the morning list is ready without AI (D-046). SMS written by AI: ready templates exist (`lib/reminder.ts`). A hard PQ-294 block for everybody: the limits are for operators (D-044).
 - **Voice** waits for a test of how well Uzbek is recognised; a recording cannot be cleaned of names, so it would be an exception to D-045.
+
+## D-048 — The camera reads the IMEI, on the device (2026-12-29, chosen by the owner)
+
+- At the point of sale the browser's own barcode reader (`BarcodeDetector`, Chrome on Android) reads the box; no picture leaves the device and no AI is asked. Codes are listed and the seller picks one, because a box has several.
+- Without that reader (iPhone, computers) the button is not shown: the code is typed, or read by iPhone's "Scan Text" in the same field. A decoder library would bring the button there and waits until somebody needs it.
