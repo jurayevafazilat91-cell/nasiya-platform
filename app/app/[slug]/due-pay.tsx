@@ -39,9 +39,6 @@ export function PayDialog({ slug, today, ask, onClose, onTaken }: { slug: string
       if (!("id" in done)) return done;
       onTaken(ask, done);
       return {};
-    } catch (e) {
-      if (!(e instanceof TypeError)) throw e; // fetch: no connection
-      return { error: "offline", values: Object.fromEntries(data) as Record<string, string> };
     } finally {
       sending.current = false;
     }

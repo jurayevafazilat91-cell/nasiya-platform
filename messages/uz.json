@@ -239,7 +239,7 @@
     "financedTooSmall": "Qolgan summa oylar soniga nisbatan juda kichik.",
     "nothingFinanced": "Boshlangʻich toʻlov butun summaga teng — bu naqd savdo.",
     "pq294Blocked": "Doʻkon sozlamasiga koʻra PQ-294 chegarasidan oshgan shartnoma tuzilmaydi.",
-    "offline": "Internetga ulanib boʻlmadi. Qayta urining: toʻlov ikki marta yozilmaydi.",
+    "offline": "Javob kelmadi. Internetni tekshirib, qayta urining: ikki marta yozilmaydi.",
     "badRequest": "Soʻrov notoʻgʻri. Sahifani yangilang.",
     "emptyReturn": "Qaytariladigan tovarni tanlang.",
     "returnInstallment": "Nasiya savdosi qaytarilmaydi, uni bekor qiling.",
@@ -310,7 +310,8 @@
     "telegramOff": "Avval sozlamalarda Telegram botni ulang.",
     "telegramNotLinked": "Mijoz Telegram botga ulanmagan yoki botni bloklagan. Unga SMS yozing.",
     "alreadyReminded": "Bu mijozga bugun eslatma yuborilgan.",
-    "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring."
+    "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring.",
+    "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining."
   },
   "common": {
     "loading": "Yuklanmoqda…",
