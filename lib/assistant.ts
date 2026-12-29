@@ -1,5 +1,5 @@
 import { calendarRows, DUE_AHEAD, DUE_BACK, type DueState } from "@/lib/dashboard";
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, addMonthsClamped, daysBetween, isIsoDate, quarterStart } from "@/lib/dates";
 import { formatUzs, sum } from "@/lib/money";
 import { reminderText } from "@/lib/reminder";
 
@@ -164,18 +164,116 @@ export function withoutPeople(question: string, people: { name: string; numbers:
   return parts.map((p) => (typeof p === "string" ? p : p.size ? [...p].sort((a, b) => a - b).map((n) => `№${n}`).join(", ") : "(mijoz)")).join("");
 }
 
+// What a question is about decides what a model is told: the free allowance is small (server/ai/config.ts), and it
+// should not get more of the store than the question needs.
+export type Period = { label: string; from: string; to: string };
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyan", "iyal", "avgast", "sent", "akt", "nayabr", "dekabr"]; // as spell() writes them
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export function periodsFor(question: string, today: string): Period[] {
+  const words = [...plain(question).matchAll(WORD)].map((m) => ({ key: spell(m[0]), before: /(?<!\d)(\d{1,2})[\s-]*$/.exec(plain(question).slice(0, m.index))?.[1] }));
+  const says = (...starts: string[]) => words.some(({ key }) => starts.some((s) => key.startsWith(s)));
+  const monthStart = `${today.slice(0, 8)}01`;
+  const lastStart = addMonthsClamped(monthStart, -1);
+  const whole = (start: string): Period => {
+    const end = addDays(addMonthsClamped(start, 1), -1);
+    return { label: `${MONTH_NAMES[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}${end > today ? " so far" : ", the whole month"}`, from: start, to: end > today ? today : end };
+  };
+  const list: Period[] = [
+    { label: "Yesterday", from: addDays(today, -1), to: addDays(today, -1) },
+    { label: "This month so far", from: monthStart, to: today },
+    { label: "Last month, the same days", from: lastStart, to: addMonthsClamped(today, -1) },
+    { label: "Last month, all of it", from: lastStart, to: addDays(monthStart, -1) },
+  ];
+  if (says("xafta", "nedel")) {
+    const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+    list.push({ label: "This week from Monday", from: monday, to: today }, { label: "Last week", from: addDays(monday, -7), to: addDays(monday, -1) }, { label: "The last 7 days", from: addDays(today, -6), to: today });
+  }
+  if (says("charak", "kvartal")) {
+    const start = quarterStart(today);
+    list.push({ label: "This quarter so far", from: start, to: today }, { label: "Last quarter", from: addMonthsClamped(start, -3), to: addDays(start, -1) });
+  }
+  const year = Number(today.slice(0, 4));
+  const allMonths = says("yil", "gad", "aylar", "mesyatsam");
+  if (allMonths) list.push({ label: "This year so far", from: `${year}-01-01`, to: today }, { label: "Last year", from: `${year - 1}-01-01`, to: `${year - 1}-12-31` });
+  const said = /(?<!\d)20\d\d(?!\d)/.exec(question)?.[0];
+  MONTHS.forEach((name, m) => {
+    const named = words.filter(({ key }) => key.startsWith(name));
+    if (!allMonths && !named.length) return;
+    // The last one that has begun: in December "November" is this year's, in January last year's.
+    const start = (said ? [said] : [year, year - 1]).map((y) => `${y}-${String(m + 1).padStart(2, "0")}-01`).find((d) => d <= today);
+    if (!start) return;
+    list.push(whole(start));
+    for (const { before } of named) {
+      const day = `${start.slice(0, 8)}${before?.padStart(2, "0")}`;
+      if (before && isIsoDate(day) && day <= today) list.push({ label: "That day", from: day, to: day });
+    }
+  });
+  return list;
+}
+
+export function periodLines(periods: Period[], totals: { count: number; total: bigint; returned: bigint; margin: bigint; collected: bigint }[]) {
+  const uzs = (n: bigint) => `${formatUzs(n)} UZS`;
+  const lines = periods.map(({ label, from, to }, i) => {
+    const t = totals[i];
+    const days = from === to ? from : `${from} to ${to}`;
+    if (!t.count && !t.returned && !t.collected) return `${label} (${days}): no sales and no payments`;
+    return `${label} (${days}): sales ${uzs(t.total)}, ${t.count} sales${t.returned ? `, returned goods ${uzs(t.returned)}` : ""}, profit ${uzs(t.margin)}, instalment money collected ${uzs(t.collected)}`;
+  });
+  const at = (label: string) => totals[periods.findIndex((p) => p.label === label)];
+  const [now, before] = [at("This month so far"), at("Last month, the same days")];
+  // Counted here: a model may not subtract.
+  const compared = (what: string, a: bigint, b: bigint) => {
+    if (a === b) return `${what} the same`;
+    const by = a > b ? a - b : b - a;
+    return `${what} ${uzs(by)} ${a > b ? "more" : "less"}${b > 0n ? ` (${(by * 100n) / b}%)` : ""}`;
+  };
+  return [
+    "Periods (profit is price minus cost of the goods sold, without the instalment markup):",
+    ...lines,
+    `This month compared with the same days of last month: ${compared("sales", now.total, before.total)}, ${compared("profit", now.margin, before.margin)}, ${compared("money collected", now.collected, before.collected)}`,
+  ];
+}
+
+const ALIAS: Record<string, string> = { ayfon: "iphone", ayfun: "iphone", syaomi: "xiaomi", shaomi: "xiaomi", shiaomi: "xiaomi" };
+const goodsWords = (text: string) =>
+  (plain(text).toLowerCase().match(/[\p{L}\d]+/gu) ?? [])
+    .map((w) => [...w].map((c) => LATIN[c] ?? c).join("").replace(/[^a-z\d]/g, ""))
+    .map((w) => { const said = Object.keys(ALIAS).find((a) => w.startsWith(a)); return said ? ALIAS[said] + w.slice(said.length) : w; });
+const PRICE_WORD = /narx|turadi|necha ?pul|цен|стоит|поч[её]м/iu;
+
+// The products a question names, the best match first: "samsungning" is Samsung, "айфон" is iPhone.
+export function priceLines(question: string, goods: { name: string; price: bigint }[], limit = 10) {
+  const asked = goodsWords(question);
+  const found = goods
+    .map((g) => {
+      const hit = [...new Set(goodsWords(g.name))].filter((t) => asked.some((w) => w === t || (/^[a-z]{3}/.test(t) && w.startsWith(t))));
+      return { ...g, score: hit.some((t) => /^[a-z]{3}/.test(t)) ? hit.length : 0 };
+    })
+    .filter((g) => g.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (!found.length) return PRICE_WORD.test(question) ? ["Prices: no product in the catalogue has the words of the question"] : [];
+  return [`Cash prices${found.length > limit ? `, the first ${limit} of ${found.length} products` : ""}:`, ...found.slice(0, limit).map((g) => `${g.name.replace(/\s+/g, " ")}: ${formatUzs(g.price)} UZS`)];
+}
+
 const NUMBERS = /\d{1,3}(?:(?:\s{1,2}|[.,'ʻʼ‘’`_-])\d{3})+(?!\d)|\d+/g;
 const numbersOf = (text: string) => (text.match(NUMBERS) ?? []).map((n) => n.replace(/\D/g, ""));
 const AGREEMENT = /(?:№|#|\bno\.)\s?(\d+)|(?<!\d)(\d+)-(?:(?:son|raqam)\p{L}*\s+)?(?:shartnoma|шартнома|договор)|(?:shartnoma|raqami|договор(?:а|у|е|ом)?)\s+(\d+)(?!\d|\s*(?:год|г\.|дн|день|дня|kun|yil|ta))/giu;
 const agreementsIn = (text: string) => [...text.matchAll(AGREEMENT)].map((m) => ({ at: m.index, number: m[1] ?? m[2] ?? m[3] }));
 // Sums in words or cut short cannot be compared: "1,2 mln", "bir million", "500k".
-const IN_WORDS = /(?<!\p{L})(?:mln|million|mlrd|milliard|ming|млн|миллион|млрд|миллиард|тыс|минг)|\d\s?[kmкм](?!\p{L})/iu;
+const IN_WORDS = /(?<!\p{L})(?:mln|million|mlrd|milliard|ming|млн|миллион|млрд|миллиард|тыс|минг)/iu;
+const CUT_SHORT = /\d+\s?[kmкм](?!\p{L})/giu;
+const DATE = /(?<!\d)(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))(?!\d)/g;
+const datesOf = (text: string) => [...text.matchAll(DATE)].map((m) => (m[1] ? m[0] : `${m[6]}-${m[5].padStart(2, "0")}-${m[4].padStart(2, "0")}`));
 
 // Money is counted by code, never by a model. An answer is thrown away when it has a sum or an agreement that is not
 // in the figures, or gives an agreement the sum of another. Small numbers (days, how many) are not checked.
 export function onlyKnownNumbers(answer: string, figures: string) {
   answer = plain(answer);
   const known = new Set(numbersOf(figures));
+  const dates = new Set(datesOf(figures));
+  // "4K" may be the name of a product, but "500k" that is not in the figures is a sum.
+  if (!(answer.match(CUT_SHORT) ?? []).every((s) => figures.toLowerCase().includes(s.toLowerCase()))) return false;
   const shared = new Set(figures.split("\n").filter((line) => !line.startsWith("№")).flatMap(numbersOf));
   const own = new Map<string, Set<string>>();
   for (const line of figures.split("\n")) {
@@ -192,6 +290,8 @@ export function onlyKnownNumbers(answer: string, figures: string) {
     if (named.length) last = named;
     if (!found.every((a) => own.has(a.number))) return false;
     const sums = [...sentence.matchAll(NUMBERS)].map((m) => ({ at: m.index, sum: m[0].replace(/\D/g, "") })).filter((n) => n.sum.length > 4);
+    // A day beside a sum or an agreement is a fact about it; alone it may only repeat the question.
+    if ((named.length || sums.length) && !datesOf(sentence).every((d) => dates.has(d))) return false;
     if (!found.length) return true;
     // "№2 owes A, №6 owes B": a sum belongs to the agreements named just before it. When a sum comes first, to any.
     const sumFirst = sums.length > 0 && sums[0].at < found[0].at;

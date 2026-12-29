@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assistantContext, assistantFacts, onlyKnownNumbers, withoutPeople } from "@/lib/assistant";
+import { assistantContext, assistantFacts, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock("@/lib/env", () => ({ env }));
@@ -247,4 +247,66 @@ describe("what is believed of its answer", () => {
     ["Qarz 1  300  000 soʻm.", false],
     ["Qarz １３０００００ soʻm.", false],
   ])("%s", (answer, believed) => expect(onlyKnownNumbers(answer, given)).toBe(believed));
+});
+
+describe("the figures a question needs", () => {
+  const today = "2026-12-29";
+  const labels = (question: string, day = today) => periodsFor(question, day).slice(4).map((p) => `${p.label} ${p.from}..${p.to}`);
+  it("always knows yesterday, this month and the last one", () => {
+    expect(periodsFor("Salom", "2026-03-31")).toEqual([
+      { label: "Yesterday", from: "2026-03-30", to: "2026-03-30" },
+      { label: "This month so far", from: "2026-03-01", to: "2026-03-31" },
+      { label: "Last month, the same days", from: "2026-02-01", to: "2026-02-28" },
+      { label: "Last month, all of it", from: "2026-02-01", to: "2026-02-28" },
+    ]);
+  });
+  it.each([
+    ["Noyabrda qancha sotdik?", ["November 2026, the whole month 2026-11-01..2026-11-30"]],
+    ["Сколько продали в ноябре?", ["November 2026, the whole month 2026-11-01..2026-11-30"]],
+    ["25-dekabrda savdo qancha?", ["December 2026 so far 2026-12-01..2026-12-29", "That day 2026-12-25..2026-12-25"]],
+    ["2025 noyabr savdosi", ["November 2025, the whole month 2025-11-01..2025-11-30"]],
+    ["Bu hafta savdo qanday?", ["This week from Monday 2026-12-28..2026-12-29", "Last week 2026-12-21..2026-12-27", "The last 7 days 2026-12-23..2026-12-29"]],
+    ["Прибыль за квартал?", ["This quarter so far 2026-10-01..2026-12-29", "Last quarter 2026-07-01..2026-09-30"]],
+    ["Kimga qoʻngʻiroq qilay?", []],
+  ])("%s", (question, expected) => expect(labels(question)).toEqual(expected));
+  it("takes last year's month at the start of a year, and all of them for a year", () => {
+    expect(labels("dekabrda qancha sotdik?", "2027-01-05")).toEqual(["December 2026, the whole month 2026-12-01..2026-12-31"]);
+    expect(labels("Bu yil qancha foyda qildik?")).toHaveLength(14);
+  });
+
+  it("compares the months in code", () => {
+    const zero = { count: 0, total: 0n, returned: 0n, margin: 0n, collected: 0n };
+    const text = periodLines(periodsFor("", today), [zero, { count: 3, total: 9_000_000n, returned: 0n, margin: 1_000_000n, collected: 500_000n }, { count: 2, total: 6_000_000n, returned: 100_000n, margin: 1_500_000n, collected: 500_000n }, zero]).join("\n").replaceAll("\u00a0", " ");
+    expect(text).toContain("Yesterday (2026-12-28): no sales and no payments");
+    expect(text).toContain("sales 3 000 000 UZS more (50%), profit 500 000 UZS less (33%), money collected the same");
+    expect(text).toContain("returned goods 100 000 UZS");
+  });
+
+  const goods = [
+    { name: "iPhone 15 128GB", price: 12_000_000n },
+    { name: "iPhone 14 128GB", price: 9_000_000n },
+    { name: "Samsung Galaxy A54", price: 4_500_000n },
+    { name: "Xiaomi Redmi 13", price: 2_100_000n },
+  ];
+  it.each([
+    ["iPhone 15 qancha turadi?", "iPhone 15 128GB"],
+    ["Сколько стоит айфон 14?", "iPhone 14 128GB"],
+    ["Samsungning narxi qancha", "Samsung Galaxy A54"],
+    ["Почём редми 13?", "Xiaomi Redmi 13"],
+  ])("%s", (question, first) => expect(priceLines(question, goods)[1]).toMatch(new RegExp(`^${first}: `)));
+  it("says when there is no such product, and nothing when it was not asked", () => {
+    expect(priceLines("Televizor narxi qancha?", goods)).toEqual(["Prices: no product in the catalogue has the words of the question"]);
+    expect(priceLines("15 kun kechikkanlar kim?", goods)).toEqual([]);
+  });
+
+  it.each([
+    ["iPhone 15 128GB narxi 12 000 000 soʻm.", true],
+    ["Artel 4K televizor narxi 3 000 000 soʻm.", true],
+    ["№12 oxirgi marta 2026-12-01 kuni 500 000 soʻm toʻlagan.", true],
+    ["№12 oxirgi marta 01.12.2026 kuni 500 000 soʻm toʻlagan.", true],
+    ["№12 oxirgi marta 11.12.2026 kuni 500 000 soʻm toʻlagan.", false],
+    ["2026-12-25 haqida maʼlumot yoʻq.", true],
+  ])("%s", (answer, believed) =>
+    expect(onlyKnownNumbers(answer, "Today: 2026-12-29\niPhone 15 128GB: 12 000 000 UZS\nArtel 4K: 3 000 000 UZS\n№12: paid 500 000 UZS on 2026-12-01, cash")).toBe(believed),
+  );
 });
