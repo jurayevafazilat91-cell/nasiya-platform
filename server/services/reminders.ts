@@ -1,5 +1,6 @@
 import { and, asc, eq, lte, notInArray, sql } from "drizzle-orm";
 import { agreements, customers, memberships, outbox, scheduleItems, telegramBots, tenantSlugs, tenants } from "@/db/schema";
+import { firstToAsk } from "@/lib/assistant";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { type ReminderFacts, reminderText } from "@/lib/reminder";
@@ -143,11 +144,16 @@ const LIST_ROWS = 20; // a message has room for 4096 characters
 function renderList(today: string, { total, items }: Awaited<ReturnType<typeof dueRows>>) {
   const line = (i: (typeof items)[number]) => `• ${i.customerName}, №${i.number}: ${formatUzs(i.amount)} soʻm${i.days > 0 ? `, ${i.days} kun` : ""}${i.disputed ? " (nizoli)" : ""}`;
   const group = (title: string, rows: typeof items) => (rows.length ? [`${title}:`, ...rows.map(line), ""] : []);
+  const due = items.filter((i) => i.days === 0);
+  const late = items.filter((i) => i.days > 0);
+  const first = firstToAsk(due, late);
   return [
     `Toʻlovlar, ${formatDate(today)}`,
     "",
-    ...group("Bugun toʻlaydi", items.filter((i) => i.days === 0)),
-    ...group("Kechikkan", items.filter((i) => i.days > 0)),
+    // Counted by code, like the assistant's window (D-046). A list as short as this one needs no order.
+    ...(items.length > first.length ? group("Avval shularga qoʻngʻiroq qiling", first) : []),
+    ...group("Bugun toʻlaydi", due),
+    ...group("Kechikkan", late),
     total === 0 ? "Bugun toʻlov kutilmaydi, kechikkanlar ham yoʻq." : total > items.length ? `Yana ${total - items.length} ta shartnoma saytda.` : "",
   ].join("\n").trim();
 }
