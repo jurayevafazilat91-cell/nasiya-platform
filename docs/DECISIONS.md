@@ -369,9 +369,9 @@ Replaces "BHM is a store setting" of D-029.
 
 - **Where.** Table `regulatory_parameters`: a value holds from its date until the next row's. The app role can only read it, so no store can change it; a new decree is a new row in a migration, with its document and source.
 - **No fallback in the code.** Without a value for the day an instalment sale is refused (`bhmMissing`) instead of counting with a guess. Cash sales do not need it.
-- **The first row** is 440,000 from 2026-09-01 (UP-115 of 2026-06-23), read from accounting sites, not from lex.uz: counsel should compare it with the official text.
+- **The first row** is 440,000 from 2026-09-01 (UP-115 of 2026-06-23), read from accounting sites and compared with the decree on [lex.uz](https://lex.uz/uz/docs/8283656) on 2026-12-29: the same.
 - **Agreements made before** keep the warnings stored when they were made; nothing is counted again.
-- **Warn or block stays the store's choice.** A block that no store can switch off waits for counsel (gate G2).
+- **Warn or block stays the store's choice.** The limits are written for operators, not for a store selling its own goods, so a block for everybody would refuse lawful sales. For stores over the thresholds of 3(к) it waits for counsel (gate G2).
 - `bhm` in old rows of `tenants.settings` is ignored and goes away with the next save. The previous build still runs on this schema: it reads its old setting.
 
 ## D-045 — Free models for free questions (2026-12-29, approved by the owner)

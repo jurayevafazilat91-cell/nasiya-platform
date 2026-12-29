@@ -861,7 +861,7 @@
       "warn": "Ogohlantirish",
       "block": "Taqiqlash"
     },
-    "pq294Hint": "Taqiqlash rejimida chegaradan oshgan shartnoma tuzilmaydi. Narx chegarasi: {cap} soʻm (250 BHM, 1 BHM = {bhm} soʻm).",
+    "pq294Hint": "Bu chegaralar nasiya operatorlari uchun yozilgan. Oʻz tovarini nasiyaga sotadigan doʻkon uchun ular tavsiya. Taqiqlash rejimida chegaradan oshgan shartnoma tuzilmaydi. Narx chegarasi: {cap} soʻm (250 BHM, 1 BHM = {bhm} soʻm).",
     "reminders": "Eslatmalar",
     "remindersLead": "Toʻlov muddati oldidan va kechikkanda",
     "remindersSend": "Mijozlarga toʻlov eslatmasini yuborish",
