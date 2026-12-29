@@ -2,9 +2,11 @@
 
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, LoaderCircle, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useActionState, useId, useState } from "react";
+import { createContext, type ReactNode, use, useActionState, useEffect, useId, useRef, useState } from "react";
 import { EASE_OUT } from "@/components/motion";
+import { readForm } from "@/lib/form-data";
 import type { FormState } from "@/lib/validation";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -20,11 +22,25 @@ const FormContext = createContext<{ state: FormState; pending: boolean }>({ stat
 
 // A form driven by useActionState. The action returns message keys: `error` and field errors from
 // the "errors" namespace, `notice` as a full key. Submitted values come back to refill the fields.
+// When no answer comes (no connection), the form stays as it was: the error page would take what was typed and
+// the idempotency key with it, and the next try could be written twice.
 export function Form({ action, children, className = "space-y-4" }: { action: Action; children: ReactNode; className?: string }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [state, formAction, pending] = useActionState(async (prev: FormState, data: FormData): Promise<FormState> => {
+    try {
+      return await action(prev, data);
+    } catch (e) {
+      unstable_rethrow(e); // redirect() and notFound() arrive as errors
+      return { error: data.has("idempotencyKey") ? "offline" : "noAnswer", values: readForm(data).values };
+    }
+  }, {});
   const t = useTranslations();
+  const form = useRef<HTMLFormElement>(null);
+  // The button was disabled while sending and lost the focus: it goes to the first field to correct.
+  useEffect(() => {
+    if (state.fieldErrors) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [state]);
   return (
-    <form action={formAction} noValidate className={className}>
+    <form ref={form} action={formAction} noValidate className={className}>
       <FormContext value={{ state, pending }}>
         <AnimatePresence initial={false}>
           {state.error && (

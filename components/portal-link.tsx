@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Link2, Send } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 
@@ -9,7 +10,14 @@ import { useActionState, useState } from "react";
 export function PortalLink({ action, kind = "portal" }: { action: () => Promise<{ path?: string; error?: string }>; kind?: "portal" | "telegram" }) {
   const t = useTranslations("customers");
   const errors = useTranslations("errors");
-  const [state, run, pending] = useActionState(action, {});
+  const [state, run, pending] = useActionState(
+    () =>
+      action().catch((e): Awaited<ReturnType<typeof action>> => {
+        unstable_rethrow(e);
+        return { error: "noAnswer" };
+      }),
+    {},
+  );
   const [copied, setCopied] = useState(false);
   const url = state.path ? new URL(state.path, window.location.origin).href : null;
   return (

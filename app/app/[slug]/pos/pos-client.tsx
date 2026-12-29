@@ -2,6 +2,7 @@
 
 import { Minus, Plus, Search, Trash2, UserRound, X } from "lucide-react";
 import { motion } from "motion/react";
+import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 import { Uzs } from "@/components/data";
@@ -54,20 +55,37 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const [searching, startSearch] = useTransition();
   const [busy, startBusy] = useTransition();
 
+  // No answer (no connection): the cart and the key stay, so the same sale can be sent again. A redirect arrives
+  // as an error too and goes on.
+  const noAnswer = (key: "offline" | "noAnswer") => (e: unknown) => {
+    unstable_rethrow(e);
+    return { error: key };
+  };
+
   // Debounced product search.
   useEffect(() => {
     if (q.trim().length < 2) return;
     const id = setTimeout(() => startSearch(async () => {
-      const r = await searchProductsAction(props.slug, q);
+      const r = await searchProductsAction(props.slug, q).catch(noAnswer("noAnswer"));
       if ("error" in r) setError(r.error);
-      else setHits(r.items);
+      else {
+        setHits(r.items);
+        setError((x) => (x === "noAnswer" ? null : x));
+      }
     }), 250);
     return () => clearTimeout(id);
   }, [q, props.slug]);
 
   useEffect(() => {
     if (who.trim().length < 2) return;
-    const id = setTimeout(async () => setPeople((await searchCustomersAction(props.slug, who)).items), 250);
+    const id = setTimeout(async () => {
+      const r = await searchCustomersAction(props.slug, who).catch(noAnswer("noAnswer"));
+      if ("error" in r) setError(r.error);
+      else {
+        setPeople(r.items);
+        setError((x) => (x === "noAnswer" ? null : x));
+      }
+    }, 250);
     return () => clearTimeout(id);
   }, [who, props.slug]);
 
@@ -98,7 +116,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const calculate = () =>
     startBusy(async () => {
       setError(null);
-      const r = await quoteAction(props.slug, JSON.stringify({ cashPrice: cashPrice.toString(), markup: terms.markup || "0", downPayment: terms.downPayment || "0", count: Number(terms.count), firstDue: terms.firstDue }));
+      const r = await quoteAction(props.slug, JSON.stringify({ cashPrice: cashPrice.toString(), markup: terms.markup || "0", downPayment: terms.downPayment || "0", count: Number(terms.count), firstDue: terms.firstDue })).catch(noAnswer("noAnswer"));
       if ("error" in r) setError(r.error ?? "badRequest");
       else setQuote(r);
     });
@@ -116,8 +134,8 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
         resold: sold.map((s) => s.serial),
       };
       // On success the action redirects; only refusals come back.
-      const r = await completeSaleAction(props.slug, JSON.stringify(payload));
-      if (r?.sold) {
+      const r = await completeSaleAction(props.slug, JSON.stringify(payload)).catch(noAnswer("offline"));
+      if (r && "sold" in r && r.sold) {
         setSold(r.sold);
         setResell(false);
       } else if (r?.error) setError(r.error);

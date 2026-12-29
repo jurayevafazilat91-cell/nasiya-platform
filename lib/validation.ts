@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addMonthsClamped, isIsoDate } from "@/lib/dates";
+import { readForm } from "@/lib/form-data";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { parseUzs } from "@/lib/money";
 
@@ -124,18 +125,10 @@ export type FormState = {
   values?: Record<string, string | string[]>;
 };
 
-const SECRET_FIELDS = new Set(["password", "currentPassword", "token", "botToken"]);
-
 // Validates text form fields. On failure returns the state to show: one error per field and the
 // submitted values to refill the form (secrets are never echoed back).
 export function parseForm<T extends z.ZodType>(schema: T, formData: FormData) {
-  const raw: Record<string, string | string[]> = {};
-  for (const [key, value] of formData) {
-    if (typeof value !== "string" || key.startsWith("$")) continue;
-    const seen = raw[key];
-    raw[key] = seen === undefined ? value : [seen, value].flat();
-  }
-  const values = Object.fromEntries(Object.entries(raw).filter(([key]) => !SECRET_FIELDS.has(key)));
+  const { raw, values } = readForm(formData);
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true as const, data: parsed.data as z.output<T>, values };
   const fieldErrors: Record<string, string> = {};
