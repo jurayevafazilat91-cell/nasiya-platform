@@ -2,7 +2,7 @@
 
 > Technical research, **not legal advice**. Nothing here states that the product is compliant. Legal sign-off status: **not obtained** (gates G1, G2 in [RISKS_AND_OPEN_QUESTIONS.md](RISKS_AND_OPEN_QUESTIONS.md)). Until sign-off, only synthetic data is used.
 
-Checked: 2026-12-21.
+Checked: 2026-12-21; PQ-294, BHM, ZRU-33 and ZRU-301 read again on lex.uz on 2026-12-29.
 
 ## 1. Sources
 
@@ -12,7 +12,9 @@ Checked: 2026-12-21.
 | [LRU-547, lex.uz](https://lex.uz/docs/4831939) | Law on Personal Data | Page served an unofficial English translation without Art. 27¹; consolidated Uzbek/Russian text with 2026 amendments **not read** | Primary, incomplete |
 | [kun.uz, 28.03.2026](https://kun.uz/ru/news/2026/03/28/xraneniye-nekotoryx-personalnyx-dannyx-za-predelami-uzbekistana-razresheno) | Amendments to Art. 27¹ in force 27.03.2026 | Read | Secondary |
 | [spot.uz, 04.08.2026](https://www.spot.uz/ru/2026/08/04/personal-data-abroad/) | Cabinet of Ministers list (29.07.2026) of 49 countries with adequate protection; breach notification | Read | Secondary |
-| [buxgalter.uz](https://buxgalter.uz/publish/doc/text189777_razmery_brv_mrot_bvip_i_mpr_v_uzbekistane) | BHM = 440,000 UZS from 01.09.2026 (Decree UP-115) | Search summary | Secondary |
+| [UP-115, lex.uz](https://lex.uz/uz/docs/8283656) | BHM = 440,000 UZS from 01.09.2026; no change for 2027 found by 2026-12-29 | Read | Primary, read |
+| [ZRU-33, lex.uz](https://lex.uz/docs/1004490) | Law on consumer credit | Arts. 5, 10, 16 read | Primary, read |
+| [ZRU-301, lex.uz](https://lex.uz/acts/1878085) | Law on the exchange of credit information | Arts. 16, 16¹ read | Primary, read |
 | [LRU-792](https://lex.uz/docs/6213428), [LRU-1173](https://lex.uz/docs/8471674) | E-commerce law and 2026 amendments | **Not read** | — |
 
 ## 2. Personal data (LRU-547, Art. 27¹ as amended 2026)
@@ -66,7 +68,17 @@ Key clauses as read on lex.uz (Russian text, our English summary):
 | 6(б) | Base price, commission/markup and full cost shown in same-size letters at points of sale and on e-commerce platforms | Storefront S-1 and POS disclosure F-3 |
 | 7(б) | Central Bank and Tax Committee to define by 01.12.2026 how to identify organizations subject to registration | Checked 2026-12-29: a draft of the Central Bank's procedure (project 11669, discussion closed 2026-12-01); no source reports its adoption. By the draft the organization works out its share each quarter as instalment turnover with its income ÷ all turnover (Tax Code Art. 239) × 100 and applies by the 20th of the month after the quarter; the Tax Committee sends its own list by the 15th. Open for counsel: whether Q4 2026 counts, whether sole traders are covered |
 
-Whether a retailer's own installment sale counts as "commodity consumer credit" (товарный потребительский кредит) for clause 3(к) is a legal question (Q-L1…Q-L2, G2).
+**Whom the limits bind.** 250 BHM, 12 months, half a year's amount and early repayment (3(ж)) are written for operators. A store that sells its own goods in instalments is outside that definition (3(а)), so for it they are advice, and over 12 months is not banned. A store over both thresholds of 3(к) must meet the operators' requirements; whether that includes the limits of 3(ж) is not clear from the text. This is why the program warns and does not block (D-044, G2).
+
+**Laws already in force for a store that sells in instalments** (our reading, for counsel to confirm):
+
+| Law | Content | Product |
+|---|---|---|
+| ZRU-33 Art. 5 | Commodity consumer credit is payment for goods by instalments, so a store's own instalment sale appears to be one | Answers part of Q-L2 |
+| ZRU-33 Art. 10 | The contract names the buyer's identity document and address | The program does not store passports (section 2); the address is optional → counsel |
+| ZRU-33 Art. 16 | On early repayment interest is due only for the time the credit was used | Whether a fixed markup has to be reduced → counsel |
+| ZRU-301 Art. 16 | Organizations giving commodity credit report to a credit bureau; from 01.01.2027 not for contracts under 3 BHM (1,320,000 UZS) | Not in the product (D-003) → counsel: sanction, sole traders |
+| ZRU-301 Art. 16¹ | A person may forbid credit to themselves; whether a store must check it is not clear | → counsel |
 
 ## 4. Other requirements to check
 
