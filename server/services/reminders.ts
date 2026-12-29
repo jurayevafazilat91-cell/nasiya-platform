@@ -141,12 +141,14 @@ export async function remind(actor: Membership, agreementId: string) {
 const LIST_ROWS = 20; // a message has room for 4096 characters
 
 // The seller's list for the day (D-035): who pays today and who is late. Names, because the seller has to know who.
-function renderList(today: string, { total, items }: Awaited<ReturnType<typeof dueRows>>) {
+function renderList(today: string, { total, items: all }: Awaited<ReturnType<typeof dueRows>>) {
+  const items = all.slice(0, LIST_ROWS);
   const line = (i: (typeof items)[number]) => `• ${i.customerName}, №${i.number}: ${formatUzs(i.amount)} soʻm${i.days > 0 ? `, ${i.days} kun` : ""}${i.disputed ? " (nizoli)" : ""}`;
   const group = (title: string, rows: typeof items) => (rows.length ? [`${title}:`, ...rows.map(line), ""] : []);
   const due = items.filter((i) => i.days === 0);
   const late = items.filter((i) => i.days > 0);
-  const first = firstToAsk(due, late);
+  // From all of them: with many late ones, today's are not among the rows printed.
+  const first = firstToAsk(all.filter((i) => i.days === 0), all.filter((i) => i.days > 0));
   return [
     `Toʻlovlar, ${formatDate(today)}`,
     "",
@@ -163,7 +165,7 @@ async function sendList(tenantId: string, bot: OpenBot, today: string, totals: J
   const chatId = bot.sellerChatId;
   if (!chatId || bot.listSentOn === today) return;
   await withContext({ tenantId }, async (tx) => {
-    const text = renderList(today, await dueRows(tx, today, 0, LIST_ROWS));
+    const text = renderList(today, await dueRows(tx, today, 0, 500));
     try {
       if (!(await sendToChat(tx, bot, chatId, text))) return;
       await tx.update(telegramBots).set({ listSentOn: today }).where(eq(telegramBots.tenantId, tenantId));

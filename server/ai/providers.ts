@@ -18,9 +18,10 @@ export class ProviderError extends Error {
 async function post(url: string, headers: Record<string, string>, body: object, signal: AbortSignal) {
   const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal });
   if (response.ok) return response.json();
-  // Google answers 400 also to a wrong key (elsewhere a 401) and to a country or an account it does not serve (a 403).
+  // Google answers 400 also to a wrong key (elsewhere a 401) and to a country or an account it does not serve (a 403);
+  // Groq to a model it has retired (a 404).
   const reason = response.status === 400 ? await response.text() : "";
-  const status = reason.includes("API_KEY_INVALID") ? 401 : reason.includes("FAILED_PRECONDITION") ? 403 : response.status;
+  const status = reason.includes("API_KEY_INVALID") ? 401 : reason.includes("FAILED_PRECONDITION") ? 403 : reason.includes("model_decommissioned") ? 404 : response.status;
   const seconds = Number(response.headers.get("retry-after"));
   throw new ProviderError(status, seconds > 0 ? seconds * 1000 : undefined);
 }

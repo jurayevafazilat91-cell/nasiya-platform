@@ -3,6 +3,12 @@ import { assistantContext, assistantFacts, onlyKnownNumbers, withoutPeople } fro
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock("@/lib/env", () => ({ env }));
+// All three providers, whatever the site's own order is: these tests are about the router.
+vi.mock("@/server/ai/config", async (original) => {
+  const { TASKS, FLASH_LITE } = await original<typeof import("@/server/ai/config")>();
+  const [first, ...rest] = TASKS.chat.chain;
+  return { FLASH_LITE, TASKS: { chat: { ...TASKS.chat, chain: [first, FLASH_LITE, ...rest] } } };
+});
 const cloudflare = vi.hoisted(() => ({ ai: undefined as undefined | { run: (...args: unknown[]) => Promise<unknown> } }));
 vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: () => {
@@ -42,6 +48,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("sends what a person typed to no provider that trains on it", async () => {
+  const { TASKS } = await vi.importActual<typeof import("@/server/ai/config")>("@/server/ai/config");
+  expect(TASKS.chat.chain.map((m) => m.provider)).toEqual(["groq", "workers"]);
 });
 
 describe("callAi", () => {
@@ -137,6 +148,11 @@ describe("what a model is told", () => {
     { name: "Karimov Ali", numbers: [3] },
     { name: "Ali Valiyev", numbers: [7, 9] },
     { name: "Gʻaniyeva Shahzoda", numbers: [] },
+    { name: "Dilnoza Qodirova", numbers: [21] },
+    { name: "Muhammad Yoʻldoshev", numbers: [22] },
+    { name: "Alisherbek Umidjon", numbers: [23] },
+    { name: "Ким Сергей", numbers: [24] },
+    { name: "Li Viktor", numbers: [25] },
   ];
   it.each([
     ["Karimov Ali qancha qarz?", "№3 qancha qarz?"],
@@ -147,7 +163,28 @@ describe("what a model is told", () => {
     ["+998 90 123-45-67 kimniki? 901234567 chi?", "(…) kimniki? (…) chi?"],
     ["110 000 000 soʻmdan katta qarz bormi?", "110 000 000 soʻmdan katta qarz bormi?"],
     ["Bugun olib kelganlar bormi?", "Bugun olib kelganlar bormi?"],
+    ["Hozir jami qancha qarz bor?", "Hozir jami qancha qarz bor?"],
+    ["Kim birinchi toʻlashi kerak?", "Kim birinchi toʻlashi kerak?"],
+    ["Кто сегодня должен платить?", "Кто сегодня должен платить?"],
+    ["Bu oy savdo qanday, 99 000 000 dan oshdimi?", "Bu oy savdo qanday, 99 000 000 dan oshdimi?"],
+    ["2026-12-29 kuni 12 500 000 tushdimi?", "2026-12-29 kuni 12 500 000 tushdimi?"],
+    ["kim sergeyning qarzi", "№24 qarzi"],
+    ["Li qancha qarz?", "№25 qancha qarz?"],
+    ["Umidga yozaymi", "№23 yozaymi"],
+    ["Kimga bugun qoʻngʻiroq qilay?", "Kimga bugun qoʻngʻiroq qilay?"],
   ])("%s", (question, told) => expect(withoutPeople(question, people)).toBe(told));
+
+  it.each("Karimovchi Karimovgacha KARIMOVGA Alijon Aliga Dilnozaxon Dilnozaga Дильнозе Дильнозы Кадырова Кадыровой Qodirov Юлдашев Юлдашеву Yuldashev Mukhammad Muxammadga Каримовым Shaxzodaxon Ганиева".split(" "))("hides %s", (word) => {
+    expect(withoutPeople(`${word} qachon toʻlaydi?`, people)).toMatch(/^(№\d+(, №\d+)*|\(mijoz\)) qachon toʻlaydi\?$/);
+  });
+
+  it.each([
+    "+998901234567", "998901234567", "901234567", "90.123.45.67", "(90) 123-45-67", "+998 (90) 123 45 67", "90\u2011123\u201145\u201167", "8 90 123 45 67", "123-45-67",
+    "8600 1234 5678 9012", "8600123456789012", "AA1234567", "aa1234567", "AA 1234567", "31234567890123", "synthetic@example.test", "@synthetic_user",
+  ])("cuts out %s", (secret) => {
+    expect(withoutPeople(`${secret} kimniki?`, people)).toBe("(…) kimniki?");
+    expect(withoutPeople(`Qarzi bor ${secret}ga`, people)).not.toMatch(/\d{3}|synthetic/);
+  });
 
   it("gets numbers, sums and dates, but no name and no phone", () => {
     const facts = assistantFacts(
@@ -162,7 +199,7 @@ describe("what a model is told", () => {
 });
 
 describe("what is believed of its answer", () => {
-  const given = "Today: 2026-12-29\n№12, 1 200 000 UZS, 2026-12-20, 9 days late";
+  const given = "Today: 2026-12-29\nAll open debt: 5 700 000 UZS, 2 agreements\n№12, 1 200 000 UZS, 2026-12-20, 9 days late\n№14, 1 500 000 UZS, 2026-12-29, due today\n№12: whole debt left 4 200 000 UZS";
   it.each([
     ["№12 boʻyicha 1 200 000 soʻm, 9 kun kechikkan.", true],
     ["1.200.000 soʻm, muddati 20.12.2026.", true],
@@ -170,5 +207,20 @@ describe("what is believed of its answer", () => {
     ["№13 kechikkan.", false],
     ["Taxminan 1,2 mln soʻm.", false],
     ["Bu maʼlumot menda yoʻq.", true],
+    ["№12 qarzi 4 200 000 UZS, hozir 1 200 000 UZS olish kerak, №14 esa 1 500 000 UZS.", true],
+    ["№12 va №14 bugun 1 200 000 va 1 500 000 soʻm toʻlaydi.", true],
+    ["1 200 000 сум должен №12.", true],
+    ["№12 va №14 kechikkan, jami 5 700 000 soʻm.", true],
+    ["Jami 2 ta shartnoma, 5 700 000 soʻm.", true],
+    ["№12 qarzi 1 500 000 soʻm.", false],
+    ["№12 qarzi 1 500 000 soʻm, №14 qarzi 1 200 000 soʻm.", false],
+    ["№12 qarzi 5 700 000 soʻm.", false],
+    ["Bir million ikki yuz ming soʻm.", false],
+    ["Долг 1,2 миллиона.", false],
+    ["Qarzi 500k soʻm.", false],
+    ["Долг 500 тыс.", false],
+    ["1'300'000 soʻm.", false],
+    ["99-shartnoma kechikkan.", false],
+    ["Договор 99 просрочен.", false],
   ])("%s", (answer, believed) => expect(onlyKnownNumbers(answer, given)).toBe(believed));
 });
