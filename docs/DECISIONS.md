@@ -413,3 +413,11 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 - **A proposal only.** The field is emptied while a photo is read, so no other sum is sent in its place. Code turns the printed sum into whole soʻm and refuses anything that is not one plain sum; the seller checks and submits the form. A receipt of another day, one that did not go through and a picture that is no receipt are said so. A forged receipt is not recognised, so the text asks to check the bank's app.
 - **The page redraws the photo** (at most 1600 px, JPEG): smaller, and without the place a phone writes into it. The route takes a JPEG of at most 2 MB, and 60 receipts a day for a store.
 - **Tried** on 16 synthetic receipts, half of them turned, dim and noisy: 16 right, about 5 neurons each. Real photos of real receipts are not tried yet.
+
+## D-050 — A question can be said instead of typed (2026-12-29, chosen by the owner)
+
+- **Chrome's own recogniser** (`webkitSpeechRecognition`), in Uzbek or Russian by a switch, whatever the keyboard's language is. Free, without a key or a dependency. The other ways were measured on four recorded questions: Whisper of Cloudflare and of Groq got about half of the Uzbek words wrong, and a model that "corrected" the text turned agreement 12 into 2. The keyboard of a Samsung phone has no Uzbek.
+- **An exception to D-045.** The voice goes to Google, and a name cannot be cut out of a voice. The owner agreed to it; the text below the field says so and asks not to say names. How long Google keeps it was not checked. The button is shown in Chrome only: another browser would send the voice to somebody else. The recognised text goes the usual way, with names and phones cut out.
+- **Never sent by itself.** The text lands in the field, and the seller checks it, above all the number: a misheard one is another customer's debt.
+- **An agreement's number** is known as it is written or said ("12-shartnoma", "oʻn ikkinchi shartnoma", "по 12-му договору"), by code. A lone word ("ikkinchi shartnoma") is left alone: it may be somebody's second agreement.
+- **Tried** in Chrome on a computer with a synthetic voice. Not tried yet: an Android phone and a real voice. Chrome does not say when it lacks a language and may write in another one.

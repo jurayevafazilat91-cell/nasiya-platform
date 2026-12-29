@@ -931,6 +931,19 @@
       "thinking": "Oʻylayapman…",
       "check": "Buni AI yozdi. Muhim qarordan oldin shartnomani tekshiring.",
       "privacy": "Erkin savol va unga kerakli doʻkon raqamlari (savdo, foyda, qarz, narx) tashqi AI xizmatiga yuboriladi. Mijozlarning ismi va telefoni yashiriladi, lekin xato yozilgan ism oʻtib ketishi mumkin. Shaxsiy maʼlumot yozmang."
+    },
+    "voice": {
+      "start": "Ovoz bilan aytish",
+      "stop": "Yozishni toʻxtatish",
+      "lang": "Qaysi tilda gapirasiz",
+      "uz": "Oʻzbekcha gapiraman",
+      "ru": "Ruscha gapiraman",
+      "privacy": "Ovozni Google matnga aylantiradi. Mijozning ismi va telefonini aytmang.",
+      "on": "Eshityapman, gapiring…",
+      "heard": "Matn va raqamlarni tekshiring, keyin yuboring.",
+      "silent": "Ovoz eshitilmadi. Mikrofonni yana bosib, yaqinroqdan gapiring.",
+      "denied": "Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering yoki savolni yozing.",
+      "failed": "Ovozni matnga aylantirib boʻlmadi. Yana urinib koʻring yoki savolni yozing."
     }
   },
   "receipt": {

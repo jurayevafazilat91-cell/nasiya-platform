@@ -279,6 +279,31 @@ const NUMBERS = /\d{1,3}(?:(?:\s{1,2}|[.,'ʻʼ‘’`_-])\d{3})+(?!\d)|\d+/g;
 const numbersOf = (text: string) => (text.match(NUMBERS) ?? []).map((n) => n.replace(/\D/g, ""));
 const AGREEMENT = /(?:№|#|\bno\.)\s?(\d+)|(?<!\d)(\d+)-(?:(?:son|raqam)\p{L}*\s+)?(?:shartnoma|шартнома|договор)|(?:shartnoma|raqami|договор(?:а|у|е|ом)?)\s+(\d+)(?!\d|\s*(?:год|г\.|дн|день|дня|kun|yil|ta))/giu;
 const agreementsIn = (text: string) => [...text.matchAll(AGREEMENT)].map((m) => ({ at: m.index, number: m[1] ?? m[2] ?? m[3] }));
+
+// An agreement as a seller writes or says it becomes №12: "12-shartnoma", "oʻn ikkinchi shartnoma", "по 12-му договору".
+// Not a count: "12 ta shartnoma", "2 договора". A lone word stays: "ikkinchi shartnoma" may be somebody's second one.
+const COUNTS = { bir: 1, ikki: 2, uch: 3, tort: 4, besh: 5, olti: 6, yetti: 7, sakkiz: 8, toqqiz: 9, on: 10, yigirma: 20, ottiz: 30, qirq: 40, ellik: 50, oltmish: 60, yetmish: 70, sakson: 80, toqson: 90, yuz: 100, ming: 1000 };
+const MARK = "[ʻʼ‘’'`]?";
+const COUNT = Object.keys(COUNTS).map((w) => w.replace(/^(t?o)(?=[ntr])/, `$1${MARK}`).replace(/^toq/, `to${MARK}q`)).join("|");
+const NAMED = "(?:shartnoma|шартнома)";
+const SAID = new RegExp(`(?<![\\p{L}\\d])((?:(?:${COUNT})\\s+)+(?:${COUNT}))i?nchi\\s+(?=(?:(?:son|raqam)\\p{L}*\\s+)?${NAMED})`, "giu");
+const BEFORE = new RegExp(`(?<![\\p{L}\\d№#]|\\d[\\s.,-])(\\d{1,5})(?:[\\s-]*(?:i?nchi|chi|son\\p{L}*|raqam\\p{L}*))?[\\s-]+(?=${NAMED})|(?<![\\p{L}\\d№#]|\\d[\\s.,-])(\\d{1,5})(?:\\s*-?\\s*(?:й|го|му|м|ый|ого|ому|ом)\\s+(?=договор)|[\\s-]+(?=договор(?:у|ом|е)?(?!\\p{L})))`, "giu");
+const AFTER = /((?:shartnoma|шартнома|договор(?:а|у|е|ом)?)\s+(?:raqami\s+|номер\s+)?)(\d{1,5})(?![\d-]|[\s.,]\d|\s*(?:год|г\.|дн|ден|мес|kun|oy|yil|ta(?!\p{L})|so|сум|тыс|мин|млн|mln|ming|mill?ion))/giu;
+export function numbered(question: string) {
+  const worth = (words: string) => {
+    let [all, part] = [0, 0];
+    for (const word of words.toLowerCase().replace(/[^a-z\s]/g, "").split(/\s+/)) {
+      const n = COUNTS[word as keyof typeof COUNTS];
+      if (n === 1000) [all, part] = [all + (part || 1) * n, 0];
+      else part = n === 100 ? (part || 1) * n : part + n;
+    }
+    return all + part;
+  };
+  return question
+    .replace(SAID, (_, words: string) => `№${worth(words)} `)
+    .replace(BEFORE, (_, a?: string, b?: string) => `№${a ?? b} `)
+    .replace(AFTER, "$1№$2");
+}
 // Sums in words or cut short cannot be compared: "1,2 mln", "bir million", "500k".
 const IN_WORDS = /(?<!\p{L})(?:mln|million|mlrd|milliard|ming|млн|миллион|млрд|миллиард|тыс|минг)/iu;
 const CUT_SHORT = /(?<!№\s?|\d)\d+\s?[kmкм](?!\p{L})/giu; // but "№2 к вечеру"

@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { agreements, auditLogs, customers, payments, productVariants, products } from "@/db/schema";
-import { assistantContext, assistantFacts, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
+import { assistantContext, assistantFacts, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
 import { businessDate, dayRange } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { callAi } from "@/server/ai/router";
@@ -66,7 +66,7 @@ export async function askAssistant(actor: Membership, question: string, locale: 
     // Somebody who has paid everything is known by the last agreement.
     return { name, numbers: owing.length ? owing.map((a) => a.number) : all.length ? [Math.max(...all.map((a) => a.number))] : [] };
   });
-  const asked = withoutPeople(question, named);
+  const asked = numbered(withoutPeople(question, named));
   // The list has only what is to be taken now; "how much does he owe" means everything that is left.
   const whole = [...numbersIn(asked)].flatMap((n) => {
     const a = open.find((a) => a.number === n);
