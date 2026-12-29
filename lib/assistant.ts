@@ -16,6 +16,9 @@ type Agreement = {
 const FIRST = 3;
 const BIGGEST = 5;
 
+// Whom to ask first: today's customers, with one place kept for the longest overdue.
+export const firstToAsk = <T>(due: T[], overdue: T[]) => [...due.slice(0, overdue.length ? FIRST - 1 : FIRST), ...overdue].slice(0, FIRST);
+
 // What the assistant knows: the open rows of "who has to pay" on the start page, so both always show the same
 // sums, each with the reminder the seller can send.
 export function assistantFacts(agreements: Agreement[], today: string, store: string) {
@@ -41,8 +44,7 @@ export function assistantFacts(agreements: Agreement[], today: string, store: st
     overdue,
     due,
     upcoming,
-    // Today's customers, with one place kept for the longest overdue.
-    first: [...due.rows.slice(0, overdue.rows.length ? FIRST - 1 : FIRST), ...overdue.rows].slice(0, FIRST),
+    first: firstToAsk(due.rows, overdue.rows),
     biggest: [...rows].sort((a, b) => (a.amount < b.amount ? 1 : a.amount > b.amount ? -1 : 0)).slice(0, BIGGEST),
   };
 }

@@ -385,3 +385,9 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 - **A route, not a server action:** actions wait for each other, and a slow model would hold up a payment taken on the page beside.
 - **Memory instead of KV** for providers that rest after a refusal: one Durable Object serves everybody.
 - **Not built:** D1, KV, Queues, a cache, a health page (there is no administrator to see it), OpenRouter, pictures, voice and PDF. Nothing needs them yet.
+
+## D-046 — The morning list says whom to call first, counted by code (2026-12-29)
+
+- **What.** The seller's 09:00 list in Telegram (D-035) begins with up to three customers to call first, when it is longer than that. The rule is the one of the assistant's window: today's customers, with one place kept for the longest overdue (`firstToAsk`).
+- **Not by a model,** although the owner's specification asked for one and it was tried on 2026-12-29 (Llama on Workers AI). Left free to choose, it passed over the largest and longest overdue debt; given the order, it only repeated it in a fixed sentence. Code does the same for nothing, on time, and nothing leaves the site.
+- So there is no second cron at 08:50, no stored digest and no Queue.

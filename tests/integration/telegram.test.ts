@@ -346,6 +346,23 @@ describe("the daily job", () => {
     await runDailyJob(addDays(firstDue, 3));
     expect(sent(store.token)).toHaveLength(2);
   });
+
+  it("begins a longer list with whom to call first: today's customers and the longest overdue", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    await start(store, ++chat);
+    for (const name of ["Payer A", "Payer B", "Payer C"]) await debtor(store, name);
+    await runDailyJob(firstDue);
+    expect(sent(store.token)[0].text).not.toContain("Avval");
+    await debtor(store, "Payer D");
+    await adminQuery("update installment_schedule_items i set due_date = due_date - 9 from installment_agreements a join customers c on c.id = a.customer_id where a.id = i.agreement_id and c.full_name = 'Payer D' and i.seq = 1 and a.tenant_id = $1", [store.tenantId]);
+    await adminQuery("update telegram_bots set list_sent_on = null where tenant_id = $1", [store.tenantId]);
+    calls = [];
+    await runDailyJob(firstDue);
+    const text = plain(sent(store.token)[0].text);
+    expect(text).toMatch(/Avval shularga qoʻngʻiroq qiling:\n• Payer A, .*\n• Payer B, .*\n• Payer D, №\d+: 300 000 soʻm, 9 kun\n\nBugun toʻlaydi:\n• Payer A/);
+    expect(text.match(/•/g)).toHaveLength(7);
+  });
 });
 
 describe("disconnecting", () => {
