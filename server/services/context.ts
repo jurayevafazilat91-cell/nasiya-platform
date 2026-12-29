@@ -5,9 +5,12 @@ import { pgError, type Tx, withContext } from "@/server/db";
 import type { Membership } from "@/server/services/tenancy";
 
 // A refused or impossible request. `code` is a message key in the "errors" namespace
-// (messages/*.json), so server actions can return it to the form as is.
+// (messages/*.json), so server actions can return it to the form as is; `data` is what the form shows with it.
 export class ServiceError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly data?: unknown,
+  ) {
     super(code);
   }
 }

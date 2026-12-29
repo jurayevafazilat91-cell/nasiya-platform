@@ -96,6 +96,54 @@ describe("cash sales", () => {
     expect(cable.lines.map((l) => [l.serial, l.qty])).toEqual([[null, 2]]);
   });
 
+  it("warns when a serial number was sold before, until the seller confirms that very number", async () => {
+    const code = `sn-${key().slice(0, 12)}`;
+    const phone = (serial: string, resold?: string[]) =>
+      completeSale(owner, { type: "cash", method: "cash", lines: [{ variantId: phoneVariant, serial, qty: 1, discount: 0n }], idempotencyKey: key(), resold });
+    const sold = (sale: { id: string }, serial = code) => ({ code: "serialSold", data: [{ serial, saleId: sale.id, number: expect.any(Number), date: today }] });
+
+    const first = await phone(code);
+    const { sale } = await getSale(owner, first.id);
+    await expect(phone(code)).rejects.toMatchObject(sold(first));
+    await expect(phone(code.toUpperCase())).rejects.toMatchObject(sold(first, code.toUpperCase()));
+    await rejects(phone(code, ["another"]), "serialSold");
+    await rejects(completeSale(owner, { type: "cash", method: "cash", lines: [code, code.toUpperCase()].map((serial) => ({ variantId: phoneVariant, serial, qty: 1, discount: 0n })), idempotencyKey: key() }), "serialRepeated");
+
+    // The refusals took no receipt number, and the audit names what was sold again.
+    const again = await phone(code, [code]);
+    expect((await getSale(owner, again.id)).sale.number).toBe(sale.number + 1);
+    const [log] = await adminQuery<{ diff: { resold: string[] } }>("select diff from audit_logs where tenant_id = $1 and action = 'sale.create' and object_id = $2", [t.tenantId, again.id]);
+    expect(log.diff.resold).toEqual([code]);
+    await expect(phone(code)).rejects.toMatchObject(sold(again)); // the latest sale is named
+  });
+
+  it("sells a returned or cancelled device again without a question", async () => {
+    const serial = imei();
+    const line = { variantId: phoneVariant, serial, qty: 1, discount: 0n };
+    const cash = () => completeSale(owner, { type: "cash", method: "cash", lines: [line], idempotencyKey: key() });
+    const { id } = await cash();
+    await returnSaleLines(owner, id, [(await getSale(owner, id)).lines[0].id], "Faulty");
+    const credit = await completeSale(owner, { customerId, type: "installment", lines: [line], idempotencyKey: key(), terms: { markup: 0n, downPayment: 0n, count: 3, firstDue: addMonthsClamped(today, 1), downMethod: "cash" } });
+    await rejects(cash(), "serialSold");
+    await cancelInstallmentSale(owner, credit.id, "Mistake");
+    await cash();
+
+    // Another store may have the same number.
+    const other = await createTenant();
+    const stranger = await actor(other.userId, other.slug);
+    await createProduct(stranger, { name: "Phone", brand: null, category: null, isSerialized: true, warrantyMonths: null }, { name: "", sku: "O-1", barcode: null, price: 1n, cost: 1n });
+    const [{ variantId }] = await searchForSale(stranger, "O-1");
+    await completeSale(stranger, { type: "cash", method: "cash", lines: [{ ...line, variantId }], idempotencyKey: key() });
+  });
+
+  it("lets only one of two simultaneous sales have a serial number", async () => {
+    for (let round = 0; round < 5; round++) {
+      const lines = [{ variantId: phoneVariant, serial: imei(), qty: 1, discount: 0n }];
+      const both = await Promise.allSettled([1, 2].map(() => completeSale(owner, { type: "cash", method: "cash", lines, idempotencyKey: key() })));
+      expect(both.map((r) => (r.status === "fulfilled" ? "sold" : r.reason.code)).sort()).toEqual(["serialSold", "sold"]);
+    }
+  });
+
   it("sells once per idempotency key (FI-8)", async () => {
     const input = { type: "cash" as const, method: "cash" as const, lines: [{ variantId: cableVariant, qty: 1, discount: 0n }], idempotencyKey: key() };
     const [a, b] = await Promise.all([completeSale(owner, input), completeSale(owner, input)]);
