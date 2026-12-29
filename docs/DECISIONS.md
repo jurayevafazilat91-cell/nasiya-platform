@@ -340,7 +340,7 @@ Replaces "over the page" and the place of the button in D-040.
 - **Pages lay out by their own width.** In a store page use `mid:` and `wide:` (container queries on `main`, `app/globals.css`) where `lg:` and `xl:` would be used elsewhere: those ask for the window's width and do not know about the assistant.
 - **From 64rem to 80rem** the menu gives its place to the window and is reached by the button in the top bar. Below 64rem (phone, upright tablet) there is no room for two, so the window covers the page as before.
 - **The sums follow.** After something is written (a payment, a sale) the open window reads its figures again, because the page beside it shows the new ones.
-- **The button** stays in the bottom right corner while the page scrolls. What sticks to the bottom of a page keeps clear of it (`--clear`), so it never lies on "Toʻlov qabul qilish".
+- **The button** stays in the bottom right corner while the page scrolls. What sticks to the bottom of a page keeps clear of it (`--clear`), so it never lies on "Toʻlov qabul qilish". Since 2026-12-29 it is a round sign of 48 px; the name appears on hover and keyboard focus. With the name always shown it was 129 px wide and lay on a third of every full-width field and button that scrolled under it.
 
 ## D-042 — Reports by the owner's three pictures (2026-12-28, requested by the owner)
 

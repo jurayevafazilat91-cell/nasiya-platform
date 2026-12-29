@@ -73,10 +73,11 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   return (
     <>
       {/* The open window lies over the button: out of the way of Tab, and focus still comes back to it. */}
-      <button type="button" aria-haspopup="dialog" aria-expanded={open} tabIndex={open ? -1 : undefined} title={t("open")} onClick={toggle} className="btn-violet fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 min-h-12 px-5 font-semibold shadow-[0_0_28px_-2px_rgb(109_64_210/0.6),0_10px_30px_-8px_rgb(0_0_0/0.8)] lg:right-6 lg:bottom-6 print:hidden">
-        <span aria-hidden className="size-2 rounded-full bg-up" />
-        <Stars className="size-4.5" />
-        {NAME}
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} tabIndex={open ? -1 : undefined} title={t("open")} onClick={toggle} className="group btn-violet fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 size-12 p-0 shadow-[0_0_28px_-2px_rgb(109_64_210/0.6),0_10px_30px_-8px_rgb(0_0_0/0.8)] lg:right-6 lg:bottom-6 print:hidden">
+        <Stars className="size-6" />
+        <span aria-hidden className="absolute top-0 right-0 size-3 rounded-full border-2 border-canvas bg-up" />
+        {/* Only the round sign stays on the page, so it covers little of what scrolls under it. */}
+        <span className="pointer-events-none absolute right-full mr-2.5 rounded-full border border-line bg-raised px-3 py-1.5 text-xs font-medium opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">{NAME}</span>
       </button>
       <dialog
         ref={dialog}
