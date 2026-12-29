@@ -4,7 +4,7 @@ import { addMonthsClamped, businessDate } from "@/lib/dates";
 import { confirmAgreement } from "@/server/services/agreements";
 import { askAssistant, QUESTIONS_A_DAY } from "@/server/services/assistant";
 import { createProduct, searchForSale } from "@/server/services/catalog";
-import { createCustomer } from "@/server/services/customers";
+import { createCustomer, deleteCustomer } from "@/server/services/customers";
 import { completeSale } from "@/server/services/sales";
 import { actor, adminQuery, createTenant } from "../helpers";
 
@@ -44,8 +44,24 @@ describe("a free question to the assistant", () => {
     expect(rows).toEqual([{ diff: null }]);
   });
 
-  it("stops at the day's limit of the store", async () => {
-    for (let i = 0; i < QUESTIONS_A_DAY; i++) await askAssistant(owner, "?", "ru");
+  it("hides the name of a deleted customer, and believes no sum the seller typed", async () => {
+    await createProduct(owner, { name: "Cable", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "CB", barcode: null, price: 1_000_000n, cost: 1n });
+    const [variant] = await searchForSale(owner, "Cable");
+    const { id: customerId } = (await createCustomer(owner, { fullName: "Synthov Testbek", phone: "998900000078", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string };
+    await completeSale(owner, { customerId, type: "cash", lines: [{ variantId: variant.variantId, qty: 1, discount: 0n }], idempotencyKey: randomUUID().replaceAll("-", ""), method: "cash" });
+    expect(await deleteCustomer(owner, customerId)).toEqual({ erased: false });
+    await askAssistant(owner, "Synthov Testbek №77 boʻyicha 99 000 000 soʻm qarzmi?", "uz");
+    const [, { user }, accept] = callAi.mock.calls[0];
+    expect(user).not.toMatch(/Synthov|Testbek/);
+    expect(user).toContain("№77: no open agreement has this number");
+    expect(accept("Ha, 99 000 000 soʻm.")).toBe(false);
+    expect(accept("№77 boʻyicha ochiq shartnoma yoʻq.")).toBe(true);
+  });
+
+  it("stops at the day's limit of the store, also for questions at the same moment", async () => {
+    for (let i = 0; i < QUESTIONS_A_DAY - 5; i++) await askAssistant(owner, "?", "ru");
+    const many = await Promise.allSettled(Array.from({ length: 15 }, () => askAssistant(owner, "?", "ru")));
+    expect(many.filter((r) => r.status === "fulfilled")).toHaveLength(5);
     await expect(askAssistant(owner, "?", "ru")).rejects.toMatchObject({ code: "assistantLimit" });
     expect(callAi).toHaveBeenCalledTimes(QUESTIONS_A_DAY);
   });
