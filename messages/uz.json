@@ -915,8 +915,15 @@
     "textsLead": "Matnni SMS qilib yuboring yoki nusxalab oling.",
     "aheadNone": "Keyingi {days} kunda toʻlov muddati keladigan mijoz yoʻq.",
     "biggestLead": "Hozir va keyingi {days} kunda olinadigan eng katta summalar.",
-    "unknown": "Erkin savollarga javob berishni hali oʻrganyapman. Hozircha pastdagi tayyor savollardan birini tanlang.",
     "placeholder": "{name} ga savol yozing…",
-    "send": "Yuborish"
+    "send": "Yuborish",
+    "free": {
+      "off": "Erkin savollarga javob beradigan AI hali ulanmagan. Hozircha pastdagi tayyor savollardan birini tanlang.",
+      "failed": "Hozir javob bera olmadim. Birozdan keyin qayta soʻrang yoki pastdagi tayyor savollardan birini tanlang.",
+      "limit": "Bugungi erkin savollar tugadi, ertaga yana soʻrashingiz mumkin. Tayyor savollar ishlayveradi.",
+      "thinking": "Oʻylayapman…",
+      "check": "Buni AI yozdi. Muhim qarordan oldin shartnomani tekshiring.",
+      "privacy": "Erkin savol tashqi AI xizmatiga yuboriladi. Mijozlar roʻyxatidagi ism va telefonlar yashiriladi, boshqa shaxsiy maʼlumot yozmang."
+    }
   }
 }

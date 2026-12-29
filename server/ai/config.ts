@@ -1,0 +1,21 @@
+// Models and the order they are asked in (DECISIONS D-045). All free, so none of this is a promise: names and
+// limits were read from the providers' public pages on 2026-12-29 and may change without notice.
+type Model = {
+  provider: "groq" | "gemini" | "workers";
+  id: string;
+  timeoutMs: number;
+  source: string;
+};
+
+// 10 requests a minute, 100 a day, 8 000 tokens a minute, for all stores together.
+const QWEN: Model = { provider: "groq", id: "qwen/qwen3.8-27b", timeoutMs: 5_000, source: "https://console.groq.com/docs/rate-limits" };
+// The free tier forbids personal data and people may read it: lib/assistant.ts sends no names and no phones.
+const FLASH_LITE: Model = { provider: "gemini", id: "gemini-3.5-flash-lite", timeoutMs: 5_000, source: "https://ai.google.dev/gemini-api/docs/pricing" };
+// 10 000 neurons a day, some 400 short answers (about 20 each, tried on 2026-12-29). Needs no key.
+const LLAMA: Model = { provider: "workers", id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", timeoutMs: 8_000, source: "https://developers.cloudflare.com/workers-ai/platform/pricing/" };
+
+export const TASKS = {
+  chat: { budgetMs: 14_000, maxTokens: 500, chain: [QWEN, FLASH_LITE, LLAMA] },
+} satisfies Record<string, { budgetMs: number; maxTokens: number; chain: Model[] }>;
+
+export type { Model };

@@ -10,15 +10,15 @@ import { DUE_AHEAD } from "@/lib/dashboard";
 import { formatDateTime } from "@/lib/dates";
 import { STATE } from "../due-state";
 import { factsAction } from "./actions";
-import { Answer, type Kind, NAME, Sum } from "./answers";
+import { Answer, type Kind, NAME, type Reply, Sum } from "./answers";
 
 // Sums stand in the mono sister of the site's typeface, as in the owner's picture. Loaded when the window opens.
 const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", preload: false });
 
-type Question = { id: number; kind: Kind; text: string; at: string };
+type Question = { id: number; kind: Kind; text: string; at: string; reply?: Reply };
 
 // The store's assistant (DECISIONS D-040, D-041): a button in the bottom corner and a window along the right edge.
-// No model is connected yet: the ready questions are answered from the store's own figures, a free one says so.
+// The ready questions are answered from the store's own figures, a free one by a model (D-045).
 // `stamp` is new whenever something was written and the store drawn again.
 export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const t = useTranslations("assistant");
@@ -33,6 +33,14 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const question = (id: number, kind: Kind, text: string) => ({ id, kind, text, at: formatDateTime(new Date()).slice(-5) });
   const ask = (kind: Kind, text: string) => setAsked((now) => [...now, question(now.length, kind, text)]);
   const load = useCallback(() => factsAction(slug).then(setFacts, () => setFacts("failed")), [slug]);
+  const askFreely = (text: string) => {
+    const id = Date.now(); // not a place in the list: the list may start again before the answer comes
+    setAsked((now) => [...now, question(id, "free", text)]);
+    fetch(`/api/assistant/${slug}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text }) })
+      .then((r) => r.json() as Promise<Reply>)
+      .catch((): Reply => ({ error: "failed" }))
+      .then((reply) => setAsked((now) => now.map((q) => (q.id === id ? { ...q, reply } : q))));
+  };
   const start = () => {
     setFacts(undefined);
     setAsked([question(0, "today", t("ask.today"))]);
@@ -54,7 +62,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
     const input = e.currentTarget.elements.namedItem("question") as HTMLInputElement;
     const text = input.value.trim();
     if (!text) return input.focus();
-    ask("unknown", text);
+    askFreely(text);
     input.value = "";
   };
 
@@ -134,7 +142,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
                   <p className="max-w-[85%] rounded-2xl rounded-br-sm border border-brand-500/70 bg-linear-150 from-brand-500 to-[#2e1e5c] px-3.5 py-2.5 text-sm leading-snug font-medium break-words">{q.text}</p>
                   <time className="font-mono text-[11px] text-dim">{q.at}</time>
                 </div>
-                <Answer slug={slug} kind={q.kind} facts={facts} onAsk={ask} onRetry={start} />
+                <Answer slug={slug} kind={q.kind} reply={q.reply} facts={facts} onAsk={ask} onRetry={start} />
               </article>
             ))}
           </div>
@@ -157,6 +165,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
                 <ArrowUp aria-hidden className="size-4.5" />
               </button>
             </form>
+            <p className="text-[11px] leading-snug text-dim">{t("free.privacy")}</p>
           </footer>
         </div>
       </dialog>

@@ -17,7 +17,7 @@ Nasiya Platform: installment ("nasiya") sales and debt tracking for electronics 
 | Pages and their server actions | `app/app/[slug]/<module>/` (`page.tsx`, `actions.ts`) |
 | Customer's own page | `app/p/[slug]/[token]/` |
 | The store's Telegram bot (D-035) | `server/services/telegram.ts`, `reminders.ts` (daily job), webhook `app/api/telegram/` |
-| The assistant "Tally AI" (D-040, D-041), no model connected yet | `app/app/[slug]/assistant/`, `lib/assistant.ts` |
+| The assistant "Tally AI" (D-040, D-041) and its free models (D-045) | `app/app/[slug]/assistant/`, `lib/assistant.ts`, `server/ai/` |
 | Business logic, the only code that writes | `server/services/` |
 | Who may open a store | `requireMember` in `server/auth/session.ts` |
 | Tenant transaction (RLS) | `withContext` in `server/db.ts`, `inTenant` in `server/services/context.ts` |
