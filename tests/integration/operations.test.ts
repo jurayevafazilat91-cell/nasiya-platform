@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { agreements, productVariants, scheduleItems } from "@/db/schema";
+import { agreements, productVariants, regulatoryParameters, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
 import { withContext } from "@/server/db";
@@ -14,7 +14,7 @@ import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
 import { collectionsReport, dashboard, dueCalendar, dueRows, exportCsv, quarterReport, receivablesReport, salesReport } from "@/server/services/reports";
-import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
+import { getStoreSettings, pq294Rules, updateStoreSettings } from "@/server/services/settings";
 import { actor, adminQuery, createTenant, expectPgError } from "../helpers";
 
 // Synthetic data only. Covers the financial invariants of docs/TEST_PLAN.md (FI-1…FI-10).
@@ -458,17 +458,25 @@ describe("reminders, customers, reports", () => {
     expect(await row()).toMatchObject({ status: "cancelled", total: "3600000", remaining: "0", overdue: "0" });
   });
 
-  it("warns above 250 times the store's own BHM", async () => {
-    const settings = await getStoreSettings(owner);
-    expect(settings.bhm).toBe(440_000);
-    const warnings = async () => {
-      const sale = await installment({ markup: 0n, count: 2 });
+  it("warns above 250 times the BHM of the day, which no store can change", async () => {
+    const { bhm } = await inTenant(owner, (tx) => pq294Rules(tx, today));
+    const warnings = async (price: bigint) => {
+      const { id } = await createProduct(owner, { name: "Dear thing", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: key(), barcode: null, price, cost: 1n });
+      const terms = { markup: 0n, downPayment: 0n, count: 2, firstDue: addMonthsClamped(today, 1), downMethod: "cash" as const };
+      const sale = await completeSale(owner, { customerId, type: "installment", lines: [{ variantId: await variantOf(id), qty: 1, discount: 0n }], idempotencyKey: key(), terms });
       return (await getAgreement(owner, sale.agreementId!)).agreement.warnings;
     };
-    expect(await warnings()).toEqual([]);
-    await updateStoreSettings(owner, { ...settings, name: "Test Store", bhm: 11_999 }); // 250 × 11 999 < 3 000 000
-    expect(await warnings()).toEqual(["priceCap"]);
-    await updateStoreSettings(owner, { ...settings, name: "Test Store" });
+    expect(await warnings(bhm * 250n)).toEqual([]);
+    expect(await warnings(bhm * 250n + 1n)).toEqual(["priceCap"]);
+    await expectPgError(inTenant(owner, (tx) => tx.update(regulatoryParameters).set({ value: 1n })), "42501");
+  });
+
+  it("takes the BHM in force on the date and never guesses one", async () => {
+    const bhmOn = async (date: string) => (await inTenant(owner, (tx) => pq294Rules(tx, date))).bhm;
+    await adminQuery("insert into regulatory_parameters values ('bhm', '2999-01-01', 999, 'test', 'test') on conflict do nothing");
+    expect(await bhmOn("2026-09-01")).toBe(440_000n);
+    expect(await bhmOn("2999-01-01")).toBe(999n);
+    await rejects(bhmOn("2026-08-31"), "bhmMissing");
   });
 });
 

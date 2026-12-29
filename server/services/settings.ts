@@ -1,9 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { z } from "zod";
-import { tenants } from "@/db/schema";
+import { regulatoryParameters, tenants } from "@/db/schema";
 import { DEFAULT_PQ294, type Pq294Rules, ROUNDING_UNITS } from "@/lib/installments";
 import type { Tx } from "@/server/db";
-import { audit, inTenant } from "@/server/services/context";
+import { audit, inTenant, ServiceError } from "@/server/services/context";
 import type { Membership } from "@/server/services/tenancy";
 
 // Store settings (PRD K-1) live in tenants.settings. Each field falls back to its default, so stores
@@ -18,8 +18,6 @@ export const storeSettingsSchema = z.object({
     .catch(1000),
   discountLimitPercent: z.number().int().min(0).max(100).catch(5),
   pq294Mode: z.enum(["warn", "block"]).catch("warn"),
-  // Base calculation value in soʻm; PQ-294 caps the price at 250 of them. Changes by decree.
-  bhm: z.number().int().positive().catch(440_000),
   reminders: z.boolean().catch(false),
 });
 export type StoreSettings = z.infer<typeof storeSettingsSchema>;
@@ -44,4 +42,15 @@ export async function updateStoreSettings(actor: Membership, input: StoreSetting
   });
 }
 
-export const pq294Rules = (settings: StoreSettings): Pq294Rules => ({ ...DEFAULT_PQ294, bhm: BigInt(settings.bhm) });
+// The rules on a business date. The base calculation value (BHM) is set by decree for everybody, so it is not a
+// store setting; without one nothing is guessed and no instalment sale is made (DECISIONS D-044).
+export async function pq294Rules(tx: Tx, date: string): Promise<Pq294Rules & { bhm: bigint }> {
+  const [row] = await tx
+    .select({ value: regulatoryParameters.value })
+    .from(regulatoryParameters)
+    .where(and(eq(regulatoryParameters.key, "bhm"), lte(regulatoryParameters.effectiveFrom, date)))
+    .orderBy(desc(regulatoryParameters.effectiveFrom))
+    .limit(1);
+  if (!row) throw new ServiceError("bhmMissing");
+  return { ...DEFAULT_PQ294, bhm: row.value };
+}

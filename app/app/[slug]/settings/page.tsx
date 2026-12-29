@@ -3,11 +3,13 @@ import { Field, Form, Select, Submit, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
 import { PortalLink } from "@/components/portal-link";
 import { Card, CardHeader } from "@/components/ui";
+import { businessDate } from "@/lib/dates";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { formatUzs } from "@/lib/money";
 import { titled } from "@/lib/title";
 import { requireMember } from "@/server/auth/session";
-import { getStoreSettings } from "@/server/services/settings";
+import { inTenant } from "@/server/services/context";
+import { getStoreSettings, pq294Rules } from "@/server/services/settings";
 import { botStatus } from "@/server/services/telegram";
 import { connectBotAction, disconnectBotAction, issueSellerLinkAction, unlinkSellerAction, updateStoreSettingsAction } from "./actions";
 import { ChangePasswordForm } from "./change-password-form";
@@ -19,7 +21,7 @@ export const generateMetadata = titled("settings.title");
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, s, bot] = await Promise.all([getTranslations("settings"), getStoreSettings(member), botStatus(member)]);
+  const [t, s, bot, rules] = await Promise.all([getTranslations("settings"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
 
   return (
     <>
@@ -41,8 +43,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Select name="roundingUnit" label={t("roundingUnit")} options={ROUNDING_UNITS.map((u) => ({ value: String(u), label: `${formatUzs(u)} UZS` }))} defaultValue={String(s.roundingUnit)} />
               <Field name="discountLimitPercent" label={t("discountLimit")} inputMode="numeric" defaultValue={String(s.discountLimitPercent)} hint={t("discountLimitHint")} />
-              <Select name="pq294Mode" label={t("pq294Mode")} options={["warn", "block"].map((m) => ({ value: m, label: t(`pq294Modes.${m}`) }))} defaultValue={s.pq294Mode} hint={t("pq294Hint")} />
-              <Field name="bhm" label={t("bhm")} inputMode="numeric" defaultValue={String(s.bhm)} hint={t("bhmHint")} />
+              <Select name="pq294Mode" label={t("pq294Mode")} options={["warn", "block"].map((m) => ({ value: m, label: t(`pq294Modes.${m}`) }))} defaultValue={s.pq294Mode} hint={t("pq294Hint", { cap: formatUzs(rules.bhm * BigInt(rules.maxBhm)), bhm: formatUzs(rules.bhm) })} />
             </div>
 
             <div className="border-t border-line pt-5">

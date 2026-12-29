@@ -91,7 +91,6 @@ export const storeSettingsInput = z.object({
   roundingUnit: z.coerce.number().refine((v) => (ROUNDING_UNITS as readonly number[]).includes(v)),
   discountLimitPercent: int(0, 100),
   pq294Mode: z.enum(["warn", "block"]),
-  bhm: positiveUzs.refine((n) => n <= 100_000_000n).transform(Number),
   reminders: checkbox,
 });
 export const botInput = z.object({ botToken: z.string().trim().regex(/^\d{5,20}:[\w-]{30,100}$/) });

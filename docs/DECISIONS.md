@@ -226,7 +226,7 @@ Design: [spec](archive/superpowers/specs/2026-12-23-one-seller-dashboard-design.
 - **Consequence:** whoever knows the store's password can also reverse payments, refund, change settings and export. The audit log still records every action with its hash chain; only its page is gone.
 - **Seven menu entries** instead of ten plus five settings pages: start page, point of sale, agreements, customers, products, reports, settings. The sales and payments lists became tabs of the reports. Outside the store only the landing page, sign-in and the customer's link remain; `/pricing`, `/platform`, `/suspended`, `/s/{slug}` and staff sign-in are 404.
 - **Start page = today's work:** four figures, who has to pay (payment form in the row), the week, the latest operations. "Cash today" is computed from the documents (cash sales and payments minus cash returns, refunds and reversals); there is no counted till to compare it with.
-- **BHM is a store setting** (it was one platform value). Each store has to change it when the decree changes; migration `0007` copied the platform's value to every store.
+- **BHM is a store setting** (it was one platform value). Each store has to change it when the decree changes; migration `0007` copied the platform's value to every store. (Replaced by D-044.)
 - **Nothing was lost.** Migration `0007` moves the tables of removed parts to the schema `archive` and copies every dropped column there first ([DATA_MODEL](DATA_MODEL.md#archive)). Contract snapshots, their hashes and the audit log are untouched; a contract from before still prints its branch.
 - **Memberships.** The account that opened the store (signs in by email, oldest) stays; other members became `removed`, former staff logins and their sessions are gone. A store the platform had suspended stays closed.
 - **Not backward compatible:** the previous build cannot run on the new schema. Going back means moving the archive back first, then the old build. During a deploy the old instance may answer with errors for a moment; accepted for the demo.
@@ -362,3 +362,14 @@ PQ-294 3(к): an organization whose turnover for a quarter is above 500 mln UZS 
 - **The markup counts** in the instalment sales and in the turnover alike, so the share never passes 100%. Goods that came back count on the day they came back, cancelled sales not at all, as in the other reports.
 - **The notice** comes early: from 80% of the turnover together with a 40% share. It never says that the store must register, only that the thresholds were reached and whom to ask.
 - **The deadline** (20th of the month after the quarter) is from the draft of the procedure and is shown as such. When the procedure is adopted, compare it with `registryNotice` in `lib/installments.ts` and `quarterReport` in `server/services/reports.ts`.
+
+## D-044 — One BHM for every store, by date (2026-12-29, approved by the owner)
+
+Replaces "BHM is a store setting" of D-029.
+
+- **Where.** Table `regulatory_parameters`: a value holds from its date until the next row's. The app role can only read it, so no store can change it; a new decree is a new row in a migration, with its document and source.
+- **No fallback in the code.** Without a value for the day an instalment sale is refused (`bhmMissing`) instead of counting with a guess. Cash sales do not need it.
+- **The first row** is 440,000 from 2026-09-01 (UP-115 of 2026-06-23), read from accounting sites, not from lex.uz: counsel should compare it with the official text.
+- **Agreements made before** keep the warnings stored when they were made; nothing is counted again.
+- **Warn or block stays the store's choice.** A block that no store can switch off waits for counsel (gate G2).
+- `bhm` in old rows of `tenants.settings` is ignored and goes away with the next save. The previous build still runs on this schema: it reads its old setting.

@@ -5,3 +5,4 @@ export * from "./catalog";
 export * from "./sales";
 export * from "./ledger";
 export * from "./portal";
+export * from "./regulatory";
