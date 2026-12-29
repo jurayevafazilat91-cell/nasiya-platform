@@ -7,7 +7,7 @@ vi.mock("@/lib/env", () => ({ env }));
 vi.mock("@/server/ai/config", async (original) => {
   const { TASKS, FLASH_LITE } = await original<typeof import("@/server/ai/config")>();
   const [first, ...rest] = TASKS.chat.chain;
-  return { FLASH_LITE, TASKS: { chat: { ...TASKS.chat, chain: [first, FLASH_LITE, ...rest] } } };
+  return { FLASH_LITE, TASKS: { ...TASKS, chat: { ...TASKS.chat, chain: [first, FLASH_LITE, ...rest] } } };
 });
 const cloudflare = vi.hoisted(() => ({ ai: undefined as undefined | { run: (...args: unknown[]) => Promise<unknown> } }));
 vi.mock("@opennextjs/cloudflare", () => ({
@@ -141,6 +141,15 @@ describe("callAi", () => {
     expect(log).not.toMatch(/secret|question|from gemini/);
     for (const { init } of calls) expect(init.body).not.toContain("secret");
   });
+});
+
+it("gives a picture to Workers AI and reads the answer of its newer models", async () => {
+  const run = vi.fn(async () => ({ choices: [{ message: { content: "seen" } }] }));
+  cloudflare.ai = { run };
+  expect(await callAi("receipt", { system: "s", user: "u", image: "data:image/jpeg;base64,AA" }, () => true)).toMatchObject({ ok: true, text: "seen" });
+  const [model, body] = run.mock.calls[0] as unknown as [string, { messages: object[] }];
+  expect(model).toBe("@cf/google/gemma-4-26b-a4b-it");
+  expect(body.messages[1]).toEqual({ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AA" } }, { type: "text", text: "u" }] });
 });
 
 describe("what a model is told", () => {

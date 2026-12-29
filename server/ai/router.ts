@@ -1,5 +1,5 @@
 import { TASKS } from "@/server/ai/config";
-import { connect, ProviderError } from "@/server/ai/providers";
+import { connect, type Prompt, ProviderError } from "@/server/ai/providers";
 
 export type AiResult = { ok: true; text: string; model: string } | { ok: false; error: "off" | "failed" };
 
@@ -10,7 +10,7 @@ const REST_MS: Record<number, number> = { 401: 3_600_000, 402: 3_600_000, 403: 6
 
 // Asks the task's models in turn until one gives a text that `accept` takes, within the task's time. Never throws:
 // every caller has something to show without an answer. Logs hold no prompt and no answer.
-export async function callAi(task: keyof typeof TASKS, prompt: { system: string; user: string }, accept: (text: string) => boolean): Promise<AiResult> {
+export async function callAi(task: keyof typeof TASKS, prompt: Omit<Prompt, "maxTokens">, accept: (text: string) => boolean): Promise<AiResult> {
   const { budgetMs, maxTokens, chain } = TASKS[task];
   const deadline = Date.now() + budgetMs;
   let connected = false;

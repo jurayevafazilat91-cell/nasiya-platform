@@ -6,6 +6,7 @@ import { askAssistant, QUESTIONS_A_DAY } from "@/server/services/assistant";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { createCustomer, deleteCustomer } from "@/server/services/customers";
 import { recordPayment, reversePayment } from "@/server/services/payments";
+import { readReceiptPhoto, RECEIPTS_A_DAY } from "@/server/services/receipt";
 import { collectionsReport, periodTotals, salesReport } from "@/server/services/reports";
 import { completeSale } from "@/server/services/sales";
 import { actor, adminQuery, createTenant } from "../helpers";
@@ -84,6 +85,19 @@ describe("a free question to the assistant", () => {
     const [totals] = await periodTotals(owner, [range]);
     const [sold, money] = [await salesReport(owner, range.from, range.to), await collectionsReport(owner, range.from, range.to)];
     expect(totals).toEqual({ count: sold.count, total: sold.total, returned: sold.returned, margin: sold.margin, collected: money.total });
+  });
+
+  it("reads a receipt, records nothing, and has a limit of its own", async () => {
+    callAi.mockResolvedValue({ ok: true, text: '{"kind":"paid","amount":"500 000,00","date":"2026-12-28"}', model: "test" });
+    expect(await readReceiptPhoto(owner, new Uint8Array([0xff, 0xd8, 0xff]))).toEqual({ kind: "paid", amount: "500000", date: "2026-12-28" });
+    const [task, { image, user }, accept] = callAi.mock.calls[0];
+    expect([task, image, user]).toEqual(["receipt", "data:image/jpeg;base64,/9j/", "Read this receipt."]);
+    expect(accept("I think it is 500 000")).toBe(false);
+    expect(await adminQuery("select action, diff from audit_logs where tenant_id = $1 and action like 'assistant%'", [tenantId])).toEqual([{ action: "assistant.receipt", diff: null }]);
+    expect(await adminQuery("select 1 from payments where tenant_id = $1", [tenantId])).toEqual([]);
+    for (let i = 1; i < RECEIPTS_A_DAY; i++) await readReceiptPhoto(owner, new Uint8Array(3));
+    await expect(readReceiptPhoto(owner, new Uint8Array(3))).rejects.toMatchObject({ code: "assistantLimit" });
+    expect(await askAssistant(owner, "?", "uz")).toMatchObject({ ok: true });
   });
 
   it("stops at the day's limit of the store, also for questions at the same moment", async () => {
