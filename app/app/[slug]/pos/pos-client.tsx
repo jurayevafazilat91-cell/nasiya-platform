@@ -9,6 +9,7 @@ import { Uzs } from "@/components/data";
 import { SPRING } from "@/components/motion";
 import { formatDate } from "@/lib/dates";
 import { completeSaleAction, quoteAction, searchCustomersAction, searchProductsAction } from "./actions";
+import { Scan } from "./scan";
 
 type Hit = Extract<Awaited<ReturnType<typeof searchProductsAction>>, { items: unknown }>["items"][number];
 type Person = Awaited<ReturnType<typeof searchCustomersAction>>["items"][number];
@@ -200,10 +201,13 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{l.label}</p>
                   {l.isSerialized ? (
-                    <label className="mt-1 block">
-                      <span className="sr-only">{t("serial")}</span>
-                      <input className={`${input} py-1.5 font-mono text-xs`} value={l.serial} onChange={(e) => change(l.key, { serial: e.target.value })} placeholder={t("serial")} maxLength={40} autoComplete="off" autoFocus />
-                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <label className="min-w-0 flex-1">
+                        <span className="sr-only">{t("serial")}</span>
+                        <input className={`${input} py-1.5 font-mono text-xs`} value={l.serial} onChange={(e) => change(l.key, { serial: e.target.value })} placeholder={t("serial")} maxLength={40} autoComplete="off" autoFocus />
+                      </label>
+                      <Scan onCode={(serial) => change(l.key, { serial })} />
+                    </div>
                   ) : (
                     <p className="text-xs text-dim">
                       <Uzs value={l.price} />

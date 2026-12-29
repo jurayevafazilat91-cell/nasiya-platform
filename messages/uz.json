@@ -680,7 +680,14 @@
     "needQuote": "Shartnoma tuzishdan oldin jadvalni hisoblang.",
     "serial": "IMEI yoki seriya raqami",
     "soldIn": "savdo №{number}, {date}",
-    "resell": "Qurilma qaytib kelgan, qayta sotaman"
+    "resell": "Qurilma qaytib kelgan, qayta sotaman",
+    "scan": {
+      "open": "IMEI ni kamera bilan oʻqish",
+      "lead": "Qutidagi shtrix-kodni kameraga yaqin tuting.",
+      "pick": "Kerakli kodni tanlang.",
+      "failed": "Kamera ochilmadi. Brauzerda kameraga ruxsat bering yoki kodni qoʻlda yozing.",
+      "close": "Yopish"
+    }
   },
   "sales": {
     "title": "Savdolar",

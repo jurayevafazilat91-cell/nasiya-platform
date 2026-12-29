@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatNamed, formatRange, isIsoDate, quarterStart } from "@/lib/dates";
-import { isValidImei, withCheckDigit } from "@/lib/imei";
+import { codeOf, isValidImei, withCheckDigit } from "@/lib/imei";
 import { allocate, buildSchedule, computeAgreement, DEFAULT_PQ294, itemStatus, pq294Warnings, registryNotice, TermsError } from "@/lib/installments";
 import { formatUzs, parseUzs, percent, share, sum } from "@/lib/money";
 
@@ -231,6 +231,13 @@ describe("allocation and item status (FI-3, FI-4, FI-6)", () => {
 });
 
 describe("IMEI", () => {
+  it("is read from a barcode", () => {
+    expect(codeOf("490154203237518")).toBe("490154203237518");
+    expect(codeOf("IMEI1: 490154203237518")).toBe("490154203237518");
+    expect(codeOf(" SN-A1B2C3D4 ")).toBe("SN-A1B2C3D4");
+    expect(codeOf("https://example.test/490154")).toBeUndefined();
+    expect(codeOf("12")).toBeUndefined();
+  });
   it("checks the Luhn digit", () => {
     expect(isValidImei("490154203237518")).toBe(true);
     expect(isValidImei("490154203237519")).toBe(false);
