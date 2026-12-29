@@ -71,6 +71,13 @@
       "when": 1798216511032,
       "tag": "0009_telegram_bot",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798533960784,
+      "tag": "0010_outbox_payload",
+      "breakpoints": true
     }
   ]
 }

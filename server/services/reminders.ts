@@ -58,7 +58,8 @@ async function queueReminders(tx: Tx, tenantId: string, today: string, totals: J
         payload: { amount: (i.amount - i.paid).toString(), dueDate: i.dueDate, number: String(i.number), store: tenant.name },
         dedupeKey,
       })
-      .onConflictDoNothing()
+      // One that waits for another try asks for what is left now.
+      .onConflictDoUpdate({ target: [outbox.tenantId, outbox.dedupeKey], set: { payload: sql`excluded.payload` }, setWhere: sql`${outbox.status} = 'pending' and ${outbox.payload} <> excluded.payload` })
       .returning({ id: outbox.id });
     totals.queued += queued.length;
   }

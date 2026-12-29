@@ -277,18 +277,26 @@ export async function collectionsReport(actor: Membership, from: string, to: str
       .select({ total: sumOf(refunds.amount) })
       .from(refunds)
       .where(and(gte(refunds.createdAt, start), lt(refunds.createdAt, end)));
-    const cashSales = await tx
+    const sold = await tx
       .select({ method: sales.method, total: sumOf(sales.total) })
       .from(sales)
       .where(and(eq(sales.type, "cash"), ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end)))
-      .groupBy(sales.method)
-      .orderBy(desc(sumOf(sales.total)));
+      .groupBy(sales.method);
+    const returned = await tx
+      .select({ method: saleReturns.method, total: sumOf(saleReturns.amount) })
+      .from(saleReturns)
+      .where(and(gte(saleReturns.createdAt, start), lt(saleReturns.createdAt, end)))
+      .groupBy(saleReturns.method);
     const money = received.filter((m) => m.method !== "credit");
-    const of = <T extends { method: string }>(rows: T[], method: string) => rows.find((r) => r.method === method);
-    const byMethod = (["cash", "card", "transfer"] as const)
-      .map((method) => ({ method, total: (of(received, method)?.total ?? 0n) - (of(reversed, method)?.total ?? 0n) }))
-      .filter((m) => m.total !== 0n)
-      .sort((a, b) => (a.total < b.total ? 1 : -1));
+    // What came in minus what went back in the period, whenever the first happened.
+    type Sums = { method: string | null; total: bigint }[];
+    const of = (rows: Sums, method: string) => rows.find((r) => r.method === method)?.total ?? 0n;
+    const net = (came: Sums, back: Sums) =>
+      (["cash", "card", "transfer"] as const)
+        .map((method) => ({ method, total: of(came, method) - of(back, method) }))
+        .filter((m) => m.total !== 0n)
+        .sort((a, b) => (a.total < b.total ? 1 : -1));
+    const byMethod = net(received, reversed);
     const count = (rows: { count: number }[]) => rows.reduce((n, r) => n + r.count, 0);
     const listed: Partial<Record<PaymentMethod | "all" | "unreconciled", { count: number; total: bigint }>> = {
       ...Object.fromEntries(received.map((r) => [r.method, r.live])),
@@ -300,7 +308,7 @@ export async function collectionsReport(actor: Membership, from: string, to: str
       byMethod,
       reversed: { count: count(reversed), total: sum(reversed.map((r) => r.total)) },
       refunded: refunded.total,
-      cashSales,
+      cashSales: net(sold, returned),
       total: sum(byMethod.map((m) => m.total)),
     };
   });
@@ -376,7 +384,7 @@ export async function exportCsv(actor: Membership, kind: ExportKind, from: strin
         .orderBy(agreements.number);
       rows = [
         ["number", "date", "status", "customer", "cash_price", "markup", "total", "installments", "paid", "remaining", "overdue", "pq294_warnings"],
-        ...data.map((d) => [d.number, formatDate(businessDate(d.createdAt)), d.status, d.customer, d.cashPrice, d.markup, d.total, d.count, d.paid, d.total - d.paid, d.overdue, d.warnings.join(" ")]),
+        ...data.map((d) => [d.number, formatDate(businessDate(d.createdAt)), d.status, d.customer, d.cashPrice, d.markup, d.total, d.count, d.paid, ...(d.status === "cancelled" ? [0n, 0n] : [d.total - d.paid, d.overdue]), d.warnings.join(" ")]),
       ];
     }
     await audit(tx, actor, { action: "export.csv", objectType: "export", objectId: actor.tenant.id, diff: { kind, from, to, rows: rows.length - 1 } });

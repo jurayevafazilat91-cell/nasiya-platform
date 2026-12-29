@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
-import { agreements, customers, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants } from "@/db/schema";
+import { agreements, customers, payments, productVariants, products, saleItems, saleReturns, sales, scheduleItems, tenants } from "@/db/schema";
 import { addMonthsClamped, businessDate, dayRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, serialLabel } from "@/lib/imei";
 import { computeAgreement, MAX_INSTALLMENTS, pq294Warnings, type Terms, TermsError } from "@/lib/installments";
@@ -132,6 +132,7 @@ function computeTerms(t: Terms) {
 
 export async function completeSale(actor: Membership, input: SaleInput) {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.idempotencyKey)) throw new ServiceError("badRequest");
+  const downKey = `${input.idempotencyKey}-down`;
   return inTenant(actor, async (tx) => {
     await lockKey(tx, actor.tenant.id, "sale", input.idempotencyKey);
     const [done] = await tx.select().from(sales).where(eq(sales.idempotencyKey, input.idempotencyKey));
@@ -139,13 +140,15 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       const [agreement] = await tx.select().from(agreements).where(eq(agreements.saleId, done.id));
       // The first answer was lost and the cart changed since: opening the first sale would hide the difference.
       const sold = await tx.select().from(saleItems).where(eq(saleItems.saleId, done.id));
+      const [down] = await tx.select({ method: payments.method }).from(payments).where(eq(payments.idempotencyKey, downKey));
       const cart = (lines: SaleLine[]) => lines.map((l) => `${l.variantId} ${l.serial?.trim() || l.qty} ${l.discount}`).sort().join("\n");
       const same =
         done.type === input.type &&
         done.customerId === (input.customerId ?? null) &&
         (done.type === "installment" || done.method === (input.method ?? "cash")) &&
         cart(sold) === cart(input.lines) &&
-        (!agreement || (agreement.markup === input.terms?.markup && agreement.downPayment === input.terms.downPayment && agreement.installmentsCount === input.terms.count && agreement.firstDueDate === input.terms.firstDue));
+        (!agreement || (agreement.markup === input.terms?.markup && agreement.downPayment === input.terms.downPayment && agreement.installmentsCount === input.terms.count && agreement.firstDueDate === input.terms.firstDue)) &&
+        (!down || down.method === input.terms?.downMethod);
       if (!same) throw new ServiceError("keyReused");
       return { id: done.id, agreementId: agreement?.id ?? null, replay: true };
     }
@@ -231,7 +234,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       await tx.insert(scheduleItems).values(calc.items.map((i) => ({ tenantId: actor.tenant.id, agreementId: agreement.id, seq: i.seq, dueDate: i.dueDate, amount: i.amount })));
       // The down payment is taken at the till with the sale and fills item 0 (DECISIONS D-023).
       if (terms.downPayment > 0n) {
-        await insertPayment(tx, actor, { agreementId: agreement.id, customerId: customer.id, amount: terms.downPayment, method: input.terms.downMethod, idempotencyKey: `${input.idempotencyKey}-down`, note: null });
+        await insertPayment(tx, actor, { agreementId: agreement.id, customerId: customer.id, amount: terms.downPayment, method: input.terms.downMethod, idempotencyKey: downKey, note: null });
       }
     }
     await audit(tx, actor, { action: "sale.create", objectType: "sale", objectId: sale.id, diff: { number, type: input.type, total: total.toString(), discount: discount.toString() } });

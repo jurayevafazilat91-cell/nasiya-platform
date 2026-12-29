@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { auditLogs, customers, telegramBots, tenants } from "@/db/schema";
 import { formatDate } from "@/lib/dates";
@@ -9,7 +9,7 @@ import { formatUzs } from "@/lib/money";
 import { callTelegram, TelegramError } from "@/server/adapters/telegram";
 import { type Tx, withContext } from "@/server/db";
 import { customerAgreements, scheduleOf } from "@/server/services/agreements";
-import { audit, inTenant, mapPgError, requireId, ServiceError } from "@/server/services/context";
+import { audit, inTenant, lockKey, mapPgError, requireId, ServiceError } from "@/server/services/context";
 import { liveCustomer } from "@/server/services/customers";
 import type { Membership } from "@/server/services/tenancy";
 
@@ -113,20 +113,28 @@ export async function sendToChat(tx: Tx, bot: OpenBot, chatId: number, text: str
 // The first chat that opens the link takes it; the seller can disconnect that chat.
 const LINK_SECONDS = 24 * 3600;
 const hex = (id: string) => id.replaceAll("-", "");
-const linkMac = (body: Buffer) => sign(`link:${body.toString("hex")}`).subarray(0, 16);
+const linkMac = (body: Buffer, cuts: number) => sign(`link:${body.toString("hex")}:${cuts}`).subarray(0, 16);
 
-function linkCode(id: string) {
+// How often this Telegram was disconnected, by the seller or by deleting the customer. It is part of the signature,
+// so a wrong person cannot come back with the link they have: disconnecting ends every link made before it.
+const cutsOf = (tx: Tx, id: string) => tx.$count(auditLogs, and(inArray(auditLogs.action, ["telegram.unlink", "customer.delete"]), eq(auditLogs.objectId, sql`${id}::uuid::text`)));
+// Connecting and disconnecting one Telegram wait for each other.
+const lockLink = (tx: Tx, tenantId: string, id: string) => lockKey(tx, tenantId, "telegram", hex(id));
+
+function linkCode(id: string, cuts: number) {
   const body = Buffer.alloc(20);
   body.write(hex(id), "hex");
   body.writeUInt32BE(Math.floor(Date.now() / 1000) + LINK_SECONDS, 16);
-  return Buffer.concat([body, linkMac(body)]).toString("base64url");
+  return Buffer.concat([body, linkMac(body, cuts)]).toString("base64url");
 }
 
-function linkOwner(code: string) {
+async function linkOwner(tx: Tx, tenantId: string, code: string) {
   const bytes = Buffer.from(code, "base64url");
   const body = bytes.subarray(0, 20);
-  if (bytes.length !== 36 || !equal(bytes.subarray(20), linkMac(body)) || body.readUInt32BE(16) * 1000 < Date.now()) return null;
-  return body.toString("hex", 0, 16);
+  if (bytes.length !== 36 || body.readUInt32BE(16) * 1000 < Date.now()) return null;
+  const owner = body.toString("hex", 0, 16);
+  await lockLink(tx, tenantId, owner);
+  return equal(bytes.subarray(20), linkMac(body, await cutsOf(tx, owner))) ? owner : null;
 }
 
 // A link for a customer or, without one, for the seller (the store's own id).
@@ -134,16 +142,21 @@ export async function issueTelegramLink(actor: Membership, customerId?: string) 
   if (customerId) requireId(customerId);
   const bot = await botStatus(actor);
   if (!bot) throw new ServiceError("telegramOff");
-  if (customerId) {
-    const [c] = await inTenant(actor, (tx) => tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), liveCustomer)));
-    if (!c) throw new ServiceError("notFound");
-  }
-  return { path: `https://t.me/${bot.username}?start=${linkCode(customerId ?? actor.tenant.id)}` };
+  const id = customerId ?? actor.tenant.id;
+  const cuts = await inTenant(actor, async (tx) => {
+    if (customerId) {
+      const [c] = await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), liveCustomer));
+      if (!c) throw new ServiceError("notFound");
+    }
+    return cutsOf(tx, id);
+  });
+  return { path: `https://t.me/${bot.username}?start=${linkCode(id, cuts)}` };
 }
 
 export async function unlinkTelegram(actor: Membership, customerId?: string) {
   if (customerId) requireId(customerId);
   return inTenant(actor, async (tx) => {
+    await lockLink(tx, actor.tenant.id, customerId ?? actor.tenant.id);
     if (customerId) await tx.update(customers).set({ telegramChatId: null }).where(eq(customers.id, customerId));
     else await tx.update(telegramBots).set({ sellerChatId: null }).where(eq(telegramBots.tenantId, actor.tenant.id));
     await audit(tx, actor, { action: "telegram.unlink", objectType: customerId ? "customer" : "tenant", objectId: customerId ?? actor.tenant.id });
@@ -170,7 +183,7 @@ async function debtText(tx: Tx, chatId: number) {
 
 // Pressing Start is the customer's own consent to the reminders.
 async function link(tx: Tx, tenantId: string, chatId: number, code: string) {
-  const owner = linkOwner(code);
+  const owner = await linkOwner(tx, tenantId, code);
   if (!owner) return "Havola eskirgan. Sotuvchidan yangisini soʻrang.";
   const seller = owner === hex(tenantId);
   const [linked] = seller

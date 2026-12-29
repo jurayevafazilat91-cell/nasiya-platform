@@ -117,6 +117,9 @@ export async function mergeCustomers(actor: Membership, fromId: string, intoId: 
   requireId(intoId);
   if (fromId === intoId) throw new ServiceError("sameCustomer");
   return inTenant(actor, async (tx) => {
+    // First the documents, as a cancellation, a payment, a reversal and the daily job lock theirs before the customer; the other
+    // order deadlocks with them. "no key" lets a bank check go on: its marks only refer to the payments.
+    for (const table of [sales, agreements, payments, outbox]) await tx.select({ id: table.id }).from(table).where(eq(table.customerId, fromId)).orderBy(asc(table.id)).for("no key update");
     // Lock both profiles in a fixed order so two opposite merges cannot deadlock.
     const both = await tx.select().from(customers).where(inArray(customers.id, [fromId, intoId].sort())).orderBy(asc(customers.id)).for("update");
     if (both.length !== 2 || both.some((c) => c.mergedIntoId || c.removedAt)) throw new ServiceError("notFound");

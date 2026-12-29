@@ -4,8 +4,8 @@ import { POST } from "@/app/api/telegram/[tenantId]/route";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { confirmAgreement } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
-import { createCustomer, getCustomer } from "@/server/services/customers";
-import { recordPayment } from "@/server/services/payments";
+import { createCustomer, deleteCustomer, getCustomer } from "@/server/services/customers";
+import { recordPayment, reversePayment } from "@/server/services/payments";
 import { remind, runDailyJob } from "@/server/services/reminders";
 import { completeSale } from "@/server/services/sales";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
@@ -147,6 +147,29 @@ describe("messages to the bot", () => {
     expect((await say(a, mine, "Qarzim")).text).toContain("sotuvchidan oling");
   });
 
+  it("ends the links made before a disconnection, for a customer and for the seller", async () => {
+    const { id } = await debtor(a, "Wrong Person");
+    for (const customerId of [id, undefined]) {
+      const old = codeOf(await issueTelegramLink(a.owner, customerId));
+      await say(a, ++chat, `/start ${old}`);
+      await unlinkTelegram(a.owner, customerId);
+      expect((await say(a, chat, `/start ${old}`)).text).toContain("eskirgan");
+      expect((await say(a, chat, "Qarzim")).text).toContain("sotuvchidan oling");
+      expect((await start(a, ++chat, customerId)).text).not.toContain("eskirgan");
+    }
+    await unlinkTelegram(a.owner);
+  });
+
+  it("ends the links of a deleted customer, also when a reopened debt brings them back", async () => {
+    const { id, agreementId } = await debtor(a, "Deleted Customer");
+    const old = codeOf(await issueTelegramLink(a.owner, id));
+    await say(a, ++chat, `/start ${old}`);
+    const paid = await recordPayment(a.owner, { agreementId, amount: 900_000n, method: "cash", reference: null, note: null, idempotencyKey: randomUUID() });
+    await deleteCustomer(a.owner, id);
+    await reversePayment(a.owner, paid.id, "Mistake");
+    expect((await say(a, chat, `/start ${old}`)).text).toContain("eskirgan");
+  });
+
   it("refuses links that are changed, late or of another store", async () => {
     const { id } = await debtor(a, "Careful Customer");
     const good = codeOf(await issueTelegramLink(a.owner, id));
@@ -211,6 +234,23 @@ describe("the daily job", () => {
     expect(sent(store.token)).toHaveLength(1);
     expect(sent(store.token)[0]).toMatchObject({ chat_id: chat });
     expect(plain(sent(store.token)[0].text)).toMatch(/ertaga .* 300 000 soʻm .*Test Store/);
+  });
+
+  it("asks for what is left when a part was paid between two tries", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    await remindersOn(store);
+    const { id, agreementId } = await debtor(store, "Part Paid");
+    await start(store, ++chat, id);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 502, description: "Bad Gateway" } : undefined);
+    await runDailyJob(firstDue);
+    refuse = () => undefined;
+    calls = [];
+    await recordPayment(store.owner, { agreementId, amount: 100_000n, method: "cash", reference: null, note: null, idempotencyKey: randomUUID() });
+    await retryNow(store);
+    await runDailyJob(firstDue);
+    expect(sent(store.token)).toHaveLength(1);
+    expect(plain(sent(store.token)[0].text)).toContain("200 000 soʻm");
   });
 
   it("tries again after a failure, but not once the customer has paid", async () => {
