@@ -255,6 +255,28 @@ export async function salesReport(actor: Membership, from: string, to: string) {
   });
 }
 
+// Sales, returns, profit and money received for several periods in one query, by the same rules as salesReport and
+// collectionsReport (a test holds them equal).
+export async function periodTotals(actor: Membership, periods: { from: string; to: string }[]) {
+  const row = ({ from, to }: { from: string; to: string }, i: number) => {
+    const { start, end } = dayRange(from, to);
+    const within = (column: string) => sql`${sql.raw(column)} >= ${start.toISOString()}::timestamptz and ${sql.raw(column)} < ${end.toISOString()}::timestamptz`;
+    const sold = sql`s.status <> 'cancelled' and ${within("s.created_at")}`;
+    return sql`select ${i}::int as i,
+      (select count(*)::int from sales s where ${sold}) as count,
+      (select coalesce(sum(s.total), 0)::text from sales s where ${sold}) as total,
+      (select coalesce(sum(r.amount), 0)::text from sale_returns r where ${within("r.created_at")}) as returned,
+      (select coalesce(sum(l.line_total - l.qty * l.unit_cost), 0)::text from sale_items l join sales s on s.id = l.sale_id where l.return_id is null and ${sold}) as margin,
+      ((select coalesce(sum(p.amount), 0) from payments p where p.method <> 'credit' and ${within("p.created_at")})
+        - (select coalesce(sum(p.amount), 0) from payment_reversals v join payments p on p.id = v.payment_id where p.method <> 'credit' and ${within("v.created_at")}))::text as collected`;
+  };
+  const { rows } = await inTenant(actor, (tx) => tx.execute<{ i: number; count: number; total: string; returned: string; margin: string; collected: string }>(sql.join(periods.map(row), sql` union all `)));
+  return rows
+    .sort((a, b) => a.i - b.i)
+    .map((r) => ({ count: r.count, total: big(r.total), returned: big(r.returned), margin: big(r.margin), collected: big(r.collected) }));
+}
+export type PeriodTotals = Awaited<ReturnType<typeof periodTotals>>[number];
+
 // Turnover and instalment sales of this quarter and the last one, against the thresholds of the Central Bank's
 // registry (PRD J-4, D-043). An estimate: instalment sales count with their markup in both figures, goods that came
 // back on the day they came back, and sales made outside this system are unknown.

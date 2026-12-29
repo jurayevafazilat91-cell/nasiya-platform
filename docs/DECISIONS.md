@@ -391,3 +391,13 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 - **What.** The seller's 09:00 list in Telegram (D-035) begins with up to three customers to call first, when it is longer than that. The rule is the one of the assistant's window: today's customers, with one place kept for the longest overdue (`firstToAsk`).
 - **Not by a model,** although the owner's specification asked for one and it was tried on 2026-12-29 (Llama on Workers AI). Left free to choose, it passed over the largest and longest overdue debt; given the order, it only repeated it in a fixed sentence. Code does the same for nothing, on time, and nothing leaves the site.
 - So there is no second cron at 08:50, no stored digest and no Queue.
+
+## D-047 — Tally knows periods, payments and prices; what of the AI specification is not built (2026-12-29, chosen by the owner)
+
+- **Periods.** `periodTotals` counts sales, returns, profit and money received by the rules of the reports (a test holds them equal). The model always gets yesterday, this month and the last one, and a week, quarter, year, named month or day only when the question names it. Differences and percents are counted by code. Profit is price minus cost, as in the reports, without the instalment markup.
+- **Payments.** For the agreements of a question: what is paid, what is left, the last five payments. No name.
+- **Prices.** The products whose words are in the question, at most ten, with the cash price. The cost never leaves.
+- **Only what the question needs,** because the free allowance is small (Groq: 8,000 tokens a minute for all stores) and a provider should not get the whole store.
+- **A date beside a sum or an agreement** has to be in the figures, like a sum. What is not caught: a right sum under a wrong period name, so the window says that AI wrote it.
+- **Not built, and why.** OpenRouter: its free models log what they get and forbid personal data. Reading PDFs: nothing in the product uses one. An AI report at 08:50: the morning list is ready without AI (D-046). SMS written by AI: ready templates exist (`lib/reminder.ts`). A hard PQ-294 block for everybody: the limits are for operators (D-044).
+- **Voice** waits for a test of how well Uzbek is recognised; a recording cannot be cleaned of names, so it would be an exception to D-045.

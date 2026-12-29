@@ -923,7 +923,7 @@
       "limit": "Bugungi erkin savollar tugadi, ertaga yana soʻrashingiz mumkin. Tayyor savollar ishlayveradi.",
       "thinking": "Oʻylayapman…",
       "check": "Buni AI yozdi. Muhim qarordan oldin shartnomani tekshiring.",
-      "privacy": "Erkin savol tashqi AI xizmatiga yuboriladi. Mijozlarning ismi va telefoni yashiriladi, lekin xato yozilgan ism oʻtib ketishi mumkin. Shaxsiy maʼlumot yozmang."
+      "privacy": "Erkin savol va unga kerakli doʻkon raqamlari (savdo, foyda, qarz, narx) tashqi AI xizmatiga yuboriladi. Mijozlarning ismi va telefoni yashiriladi, lekin xato yozilgan ism oʻtib ketishi mumkin. Shaxsiy maʼlumot yozmang."
     }
   }
 }
