@@ -86,14 +86,21 @@ describe("callAi", () => {
     expect(calls.filter((c) => c.host === GROQ)).toHaveLength(4);
   });
 
-  it("stops at 400, which is our own mistake, but not at Google's 400 for a wrong key", async () => {
+  it("stops at 400, which is our own mistake, but not at Google's 400 for a wrong key, a country or an account", async () => {
     answers[GROQ] = () => refused(400);
     expect(await ask()).toEqual({ ok: false, error: "failed" });
     expect(hosts()).toEqual(["groq"]);
     answers[GROQ] = () => refused(500);
-    answers[GEMINI] = () => refused(400, '{"reason":"API_KEY_INVALID"}');
     cloudflare.ai = { run: async () => ({ response: "from workers" }) };
-    expect(await ask()).toMatchObject({ text: "from workers" });
+    for (const body of ['{"reason":"API_KEY_INVALID"}', '{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}']) {
+      vi.resetModules();
+      ({ callAi } = await import("@/server/ai/router"));
+      calls = [];
+      answers[GEMINI] = () => refused(400, body);
+      expect(await ask()).toMatchObject({ text: "from workers" });
+      await ask();
+      expect(calls.filter((c) => c.host === GEMINI)).toHaveLength(1);
+    }
   });
 
   it("ends when the task's time is over", async () => {
