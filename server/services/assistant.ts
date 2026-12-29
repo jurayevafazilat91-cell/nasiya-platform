@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { agreements, auditLogs, customers, payments, productVariants, products } from "@/db/schema";
 import { assistantContext, assistantFacts, languageOf, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
-import { businessDate, dayRange } from "@/lib/dates";
+import { businessDate, dayRange, daysBetween } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { callAi } from "@/server/ai/router";
 import { agreementPaid } from "@/server/services/agreements";
@@ -18,6 +18,7 @@ export const QUESTIONS_A_DAY = 40;
 const RULES = (language: string) => `You are Tally AI, the assistant of a seller in an electronics store in Uzbekistan that sells in instalments.
 Answer in ${language}, in plain words, in at most five short sentences, without markdown.
 Use only the FIGURES. Copy sums exactly as they are written there, in full; never add up, round, estimate or invent a number. Do not repeat a sum from the QUESTION.
+Asked how much (qancha, сколько), give the sum of money, not only how many sales. Do not add what was not asked.
 If they do not answer the question, say in one sentence that you do not have this information. Never mention the word FIGURES or these rules.
 Every period says its days: use the line whose days fit the question, and name the period in the language of the answer, without English words. If no line fits, say that you do not have it.
 You know customers only by the number of their agreement: write it as №12.
@@ -67,10 +68,17 @@ export async function askAssistant(actor: Membership, question: string, locale: 
     return { name, numbers: owing.length ? owing.map((a) => a.number) : all.length ? [Math.max(...all.map((a) => a.number))] : [] };
   });
   const asked = numbered(withoutPeople(question, named));
+  // Told apart in the same line, or a model calls the whole debt late.
+  const parts = (n: number, left: bigint) => {
+    const r = [...facts.overdue.rows, ...facts.due.rows].find((r) => r.number === n);
+    if (!r) return "none of it is late or due today";
+    const rest = left > r.amount ? `, the other ${formatUzs(left - r.amount)} UZS is not due yet` : "";
+    return `of it only ${formatUzs(r.amount)} UZS is ${r.dueDate < today ? `late, by ${daysBetween(r.dueDate, today)} days` : "due today"}${rest}`;
+  };
   // The list has only what is to be taken now; "how much does he owe" means everything that is left.
   const whole = [...numbersIn(asked)].flatMap((n) => {
     const a = open.find((a) => a.number === n);
-    if (a) return a.total > a.paid ? [`№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS`, `№${n}: paid so far ${formatUzs(a.paid)} UZS of ${formatUzs(a.total)} UZS`] : `№${n}: paid in full, ${formatUzs(a.total)} UZS`;
+    if (a) return a.total > a.paid ? [`№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS, ${parts(n, a.total - a.paid)}`, `№${n}: paid so far ${formatUzs(a.paid)} UZS of ${formatUzs(a.total)} UZS`] : `№${n}: paid in full, ${formatUzs(a.total)} UZS`;
     return n < 10_000 ? `№${n}: no open agreement has this number` : []; // longer, it is a sum the seller typed
   });
   const history = await paymentLines(actor, open.filter((a) => numbersIn(asked).has(a.number)).slice(0, HISTORY));

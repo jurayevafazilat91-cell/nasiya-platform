@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addMonthsClamped, businessDate } from "@/lib/dates";
+import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { confirmAgreement } from "@/server/services/agreements";
 import { askAssistant, QUESTIONS_A_DAY } from "@/server/services/assistant";
 import { createProduct, searchForSale } from "@/server/services/catalog";
@@ -80,7 +80,7 @@ describe("a free question to the assistant", () => {
     const today = businessDate();
     const user = callAi.mock.calls[0][1].user.replaceAll("\u00a0", " ");
     expect(user).toContain(`№1: paid 600 000 UZS on ${today}, cash`);
-    expect(user).toContain("№1: whole debt left 2 700 000 UZS\n№1: paid so far 600 000 UZS of 3 300 000 UZS");
+    expect(user).toContain("№1: whole debt left 2 700 000 UZS, none of it is late or due today\n№1: paid so far 600 000 UZS of 3 300 000 UZS");
     expect(user).not.toContain("111 000");
     expect(user).toContain("Price of Demofon 15 128GB: 3 000 000 UZS");
     expect(user).toMatch(/This month so far \([^)]+\): sales 3 000 000 UZS, 1 sales, profit 654 322 UZS, instalment money collected 600 000 UZS/);
@@ -90,6 +90,25 @@ describe("a free question to the assistant", () => {
     const [totals] = await periodTotals(owner, [range]);
     const [sold, money] = [await salesReport(owner, range.from, range.to), await collectionsReport(owner, range.from, range.to)];
     expect(totals).toEqual({ count: sold.count, total: sold.total, returned: sold.returned, margin: sold.margin, collected: money.total });
+  });
+
+  it("tells the late part of a debt from the rest", async () => {
+    await createProduct(owner, { name: "Cable", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "CB", barcode: null, price: 3_000_000n, cost: 1n });
+    const [variant] = await searchForSale(owner, "Cable");
+    const { id: customerId } = (await createCustomer(owner, { fullName: "Testova Synthia", phone: "998900000077", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string };
+    const terms = { markup: 0n, downPayment: 0n, count: 3, firstDue: addMonthsClamped(businessDate(), 1), downMethod: "cash" as const };
+    const sale = await completeSale(owner, { customerId, type: "installment", lines: [{ variantId: variant.variantId, qty: 1, discount: 0n }], idempotencyKey: randomUUID().replaceAll("-", ""), terms });
+    await confirmAgreement(owner, sale.agreementId!, false);
+    const due = (day: string) => adminQuery("update installment_schedule_items set due_date = $1 where agreement_id = $2 and seq = 1", [day, sale.agreementId]);
+    const told = async () => {
+      callAi.mockClear();
+      await askAssistant(owner, "1-shartnoma qarzi qancha?", "uz");
+      return callAi.mock.calls[0][1].user.replaceAll("\u00a0", " ");
+    };
+    await due(addDays(businessDate(), -9));
+    expect(await told()).toContain("№1: whole debt left 3 000 000 UZS, of it only 1 000 000 UZS is late, by 9 days, the other 2 000 000 UZS is not due yet");
+    await due(businessDate());
+    expect(await told()).toContain("of it only 1 000 000 UZS is due today, the other 2 000 000 UZS is not due yet");
   });
 
   it("reads a receipt, records nothing, and has a limit of its own", async () => {
