@@ -5,10 +5,13 @@ import { Field, Form, Submit, Toggle } from "@/components/form";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { formatUzs } from "@/lib/money";
+import { titled } from "@/lib/title";
 import { requireMember } from "@/server/auth/session";
 import { listProducts } from "@/server/services/catalog";
 import { LIST_LIMIT } from "@/server/services/context";
 import { createProductAction } from "./actions";
+
+export const generateMetadata = titled("products.title");
 
 // What a product costs now: one price, or from the cheapest to the dearest variant still on sale.
 function Price({ variants }: { variants: { price: bigint; isActive: boolean }[] }) {

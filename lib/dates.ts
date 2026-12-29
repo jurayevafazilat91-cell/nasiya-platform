@@ -25,7 +25,11 @@ export function businessDate(at = new Date(), timeZone = BUSINESS_TZ): string {
 const split = (date: string) => date.split("-").map(Number) as [number, number, number];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-export const isIsoDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && iso(new Date(`${value}T00:00:00Z`)) === value;
+// Years 1000–2999: the day after 9999-12-31 has no "YYYY-MM-DD".
+export function isIsoDate(value: string) {
+  const at = new Date(`${value}T00:00:00Z`);
+  return /^[12]\d{3}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(at.getTime()) && iso(at) === value;
+}
 
 export function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();

@@ -5,11 +5,14 @@ import { Field, Form, Submit, TextArea, Toggle } from "@/components/form";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { businessDate, formatDate } from "@/lib/dates";
+import { titled } from "@/lib/title";
 import { formatPhone } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { duplicateGroups, listCustomers } from "@/server/services/customers";
 import { LIST_LIMIT } from "@/server/services/context";
 import { createCustomerAction } from "./actions";
+
+export const generateMetadata = titled("customers.title");
 
 export default async function CustomersPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
   const [{ slug }, { q }] = await Promise.all([params, searchParams]);

@@ -5,12 +5,15 @@ import { PageHero } from "@/components/page-hero";
 import { FilterChips } from "@/components/store-nav";
 import { Badge, Card } from "@/components/ui";
 import { addDays, businessDate, formatDate, formatNamed, formatRange } from "@/lib/dates";
+import { titled } from "@/lib/title";
 import { dateRange } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { EXPORTS } from "@/server/services/reports";
 import { Debt } from "./debt";
 import { FILTERS, Payments } from "./payments";
 import { Sales } from "./sales";
+
+export const generateMetadata = titled("storeNav.reports");
 
 const TABS = { sales: ShoppingBag, payments: Banknote, debt: Wallet };
 const TAB_KEYS = ["sales", "payments", "debt"] as const;

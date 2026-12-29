@@ -7,6 +7,8 @@ import { formatUzs } from "@/lib/money";
 // Badge tone of an agreement as the seller sees it (server/services/agreements viewStatus).
 export const AGREEMENT_TONE = { pending: "amber", active: "blue", overdue: "pink", completed: "green", disputed: "amber", cancelled: "gray" } as const;
 export const SALE_TONE = { completed: "green", partially_returned: "amber", returned: "gray", cancelled: "gray" } as const;
+// Nothing of the sum is left: lists strike it through.
+export const isVoid = (status: keyof typeof SALE_TONE) => status === "cancelled" || status === "returned";
 
 // Whole UZS, grouped the same on server and client (lib/money).
 export function Uzs({ value, strong = false }: { value: bigint | string | number; strong?: boolean }) {

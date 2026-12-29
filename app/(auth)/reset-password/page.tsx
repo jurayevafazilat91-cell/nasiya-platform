@@ -1,6 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { AuthPage } from "../auth-page";
 import { NewPasswordForm, RequestResetForm } from "./reset-forms";
+import { titled } from "@/lib/title";
+
+export const generateMetadata = titled("reset.requestTitle");
 
 // Better Auth sends the emailed link here as ?token=…, or ?error=INVALID_TOKEN when it has expired.
 export default async function ResetPasswordPage({

@@ -7,10 +7,13 @@ import { PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, InfoTile, table } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
+import { titled } from "@/lib/title";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getAgreement } from "@/server/services/agreements";
 import { confirmAgreementAction, recordPaymentAction, setDisputedAction } from "../actions";
+
+export const generateMetadata = titled("agreements.title");
 
 const ITEM_TONE = { paid: "green", partially_paid: "blue", overdue: "pink", due: "amber", upcoming: "gray" } as const;
 
@@ -90,32 +93,43 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
           <Card>
             <CardHeader title={t("schedule")} subtitle={t("scheduleLead", { count: a.installmentsCount })} />
             <div tabIndex={0} role="region" aria-label={t("schedule")} className={table.wrap}>
-              <table className={table.table}>
+              <table className={`${table.table} min-w-0! max-sm:[&_:is(td,th)]:px-2 max-[379px]:text-xs max-[379px]:[&_:is(td,th)]:px-1!`}>
                 <thead>
                   <tr>
                     <th className={table.th}>#</th>
                     <th className={table.th}>{t("dueDate")}</th>
                     <th className={`${table.th} text-right`}>{t("amount")}</th>
-                    <th className={`${table.th} text-right`}>{t("paid")}</th>
-                    <th className={table.th}>{t("status")}</th>
+                    <th className={`${table.th} hidden text-right mid:table-cell`}>{t("paid")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("status")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.schedule.map((i) => (
-                    <tr key={i.id} className={table.row}>
-                      <td className={`${table.td} tabular-nums`}>{i.seq === 0 ? t("down") : i.seq}</td>
-                      <td className={`${table.td} whitespace-nowrap`}>{formatDate(i.dueDate)}</td>
-                      <td className={`${table.td} text-right`}>
-                        <Uzs value={i.amount} strong />
-                      </td>
-                      <td className={`${table.td} text-right`}>{i.paid > 0n ? <Uzs value={i.paid} /> : "—"}</td>
-                      <td className={table.td}>
-                        <Badge tone={ITEM_TONE[i.status]} dot>
-                          {t(`itemStatus.${i.status}`)}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {data.schedule.map((i) => {
+                    const status = (
+                      <Badge tone={ITEM_TONE[i.status]} dot>
+                        {t(`itemStatus.${i.status}`)}
+                      </Badge>
+                    );
+                    return (
+                      <tr key={i.id} className={table.row}>
+                        <td className={`${table.td} tabular-nums`}>{i.seq === 0 ? t("down") : i.seq}</td>
+                        <td className={`${table.td} whitespace-nowrap`}>
+                          {formatDate(i.dueDate)}
+                          <span className="mt-1.5 block mid:hidden">{status}</span>
+                        </td>
+                        <td className={`${table.td} text-right`}>
+                          <Uzs value={i.amount} strong />
+                          {i.paid > 0n && i.paid < i.amount && (
+                            <span className="block text-xs text-dim mid:hidden">
+                              {t("paid")}: <Uzs value={i.paid} />
+                            </span>
+                          )}
+                        </td>
+                        <td className={`${table.td} hidden text-right mid:table-cell`}>{i.paid > 0n ? <Uzs value={i.paid} /> : "—"}</td>
+                        <td className={`${table.td} hidden mid:table-cell`}>{status}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -124,12 +138,12 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
           <Card>
             <CardHeader title={t("payments")} />
             <div className={table.wrap}>
-              <table className={table.table}>
+              <table className={`${table.table} min-w-0! max-sm:[&_:is(td,th)]:px-2 max-[379px]:text-xs max-[379px]:[&_:is(td,th)]:px-1!`}>
                 <thead>
                   <tr>
                     <th className={table.th}>№</th>
                     <th className={table.th}>{t("date")}</th>
-                    <th className={table.th}>{t("method")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("method")}</th>
                     <th className={`${table.th} text-right`}>{t("amount")}</th>
                   </tr>
                 </thead>
@@ -143,8 +157,11 @@ export default async function AgreementPage({ params }: { params: Promise<{ slug
                         </Link>
                         {p.reversed && <Badge tone="gray">{t("reversed")}</Badge>}
                       </td>
-                      <td className={`${table.td} whitespace-nowrap`}>{formatDateTime(p.receivedAt)}</td>
-                      <td className={table.td}>{c(`methods.${p.method}`)}</td>
+                      <td className={`${table.td} whitespace-nowrap`}>
+                        {formatDateTime(p.receivedAt)}
+                        <span className="block text-xs text-dim mid:hidden">{c(`methods.${p.method}`)}</span>
+                      </td>
+                      <td className={`${table.td} hidden mid:table-cell`}>{c(`methods.${p.method}`)}</td>
                       <td className={`${table.td} text-right ${p.reversed ? "text-faint line-through" : ""}`}>
                         <Uzs value={p.amount} strong />
                       </td>
