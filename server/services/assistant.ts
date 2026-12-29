@@ -46,9 +46,10 @@ export async function askAssistant(actor: Membership, question: string, locale: 
   const named = people.map(({ id, name }) => ({ name, numbers: open.filter((a) => a.customerId === id && a.total > a.paid).map((a) => a.number) }));
   const asked = withoutPeople(question, named);
   // The list has only what is to be taken now; "how much does he owe" means everything that is left.
-  const whole = [...numbersIn(asked)].map((n) => {
+  const whole = [...numbersIn(asked)].flatMap((n) => {
     const a = open.find((a) => a.number === n);
-    return a ? `№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS` : `№${n}: no open agreement has this number`;
+    if (a) return `№${n}: whole debt left ${formatUzs(a.total - a.paid)} UZS`;
+    return n < 10_000 ? `№${n}: no open agreement has this number` : []; // longer, it is a sum the seller typed
   });
   const figures = [assistantContext(facts, counted), ...whole].join("\n");
   // Checked against the figures only: a sum the seller typed is a question, not a fact.
