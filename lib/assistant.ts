@@ -167,7 +167,8 @@ export function withoutPeople(question: string, people: { name: string; numbers:
 // What a question is about decides what a model is told: the free allowance is small (server/ai/config.ts), and it
 // should not get more of the store than the question needs.
 export type Period = { label: string; from: string; to: string };
-const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyan", "iyal", "avgast", "sent", "akt", "nayabr", "dekabr"]; // as spell() writes them
+// As spell() writes them, with the endings of a month only: "mayli" is not May.
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may?", "iyan", "iyal", "avgast", "senty?abr", "akty?abr", "nayabr", "dekabr"].map((m) => new RegExp(`^${m}(?:ning|dagi|gacha|dan|ni|ga|da|y?a|e|i|y|y?[ae]m)?$`));
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export function periodsFor(question: string, today: string): Period[] {
@@ -189,16 +190,29 @@ export function periodsFor(question: string, today: string): Period[] {
     const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
     list.push({ label: "This week from Monday", from: monday, to: today }, { label: "Last week", from: addDays(monday, -7), to: addDays(monday, -1) }, { label: "The last 7 days", from: addDays(today, -6), to: today });
   }
-  if (says("charak", "kvartal")) {
-    const start = quarterStart(today);
-    list.push({ label: "This quarter so far", from: start, to: today }, { label: "Last quarter", from: addMonthsClamped(start, -3), to: addDays(start, -1) });
+  if (says("charak", "kvartal"))
+    for (let i = 0; i < 4; i++) {
+      const start = addMonthsClamped(quarterStart(today), -3 * i);
+      const quarter = `Quarter ${Math.ceil(Number(start.slice(5, 7)) / 3)} of ${start.slice(0, 4)}`;
+      list.push(i ? { label: quarter, from: start, to: addDays(addMonthsClamped(start, 3), -1) } : { label: `This quarter so far, ${quarter}`, from: start, to: today });
+    }
+  const days = new Set(datesOf(plain(question)).filter((d) => isIsoDate(d) && d <= today));
+  if (/pazavchera|allakecha/.test(words.map((w) => w.key).join(" ")) || /(?:o.?tgan|avvalgi|oldingi) kuni/iu.test(question)) days.add(addDays(today, -2));
+  for (const day of days) list.push({ label: "That day", from: day, to: day });
+  // "Oxirgi 30 kun", "последние 3 месяца"
+  const last = /(?:oxirgi|so.?nggi|послед\p{L}*)\s+(\d{1,3})\s*(?:ta\s+)?(kun|ҳ?afta|hafta|oy|дн|ден|недел|мес)/iu.exec(plain(question));
+  if (last) {
+    const [n, unit] = [Number(last[1]), last[2].toLowerCase()];
+    const from = /^(?:oy|мес)/.test(unit) ? addDays(addMonthsClamped(today, -Math.min(n, 36)), 1) : addDays(today, 1 - n * (/afta|недел/.test(unit) ? 7 : 1));
+    list.push({ label: `The last ${n} ${/^(?:oy|мес)/.test(unit) ? "months" : /afta|недел/.test(unit) ? "weeks" : "days"}`, from, to: today });
   }
   const year = Number(today.slice(0, 4));
-  const allMonths = says("yil", "gad", "aylar", "mesyatsam");
+  const allMonths = says("yil", "aylar", "mesyatsam") || words.some(({ key }) => /^gad(?:a|e|y|am)?$/.test(key));
+  const said = /(?<![\d.-])20\d\d(?![\d.-]*\d)/.exec(question)?.[0];
   if (allMonths) list.push({ label: "This year so far", from: `${year}-01-01`, to: today }, { label: "Last year", from: `${year - 1}-01-01`, to: `${year - 1}-12-31` });
-  const said = /(?<!\d)20\d\d(?!\d)/.exec(question)?.[0];
+  if (said && Number(said) < year - 1) list.push({ label: `The year ${said}`, from: `${said}-01-01`, to: `${said}-12-31` });
   MONTHS.forEach((name, m) => {
-    const named = words.filter(({ key }) => key.startsWith(name));
+    const named = words.filter(({ key }) => name.test(key));
     if (!allMonths && !named.length) return;
     // The last one that has begun: in December "November" is this year's, in January last year's.
     const start = (said ? [said] : [year, year - 1]).map((y) => `${y}-${String(m + 1).padStart(2, "0")}-01`).find((d) => d <= today);
@@ -241,19 +255,24 @@ const goodsWords = (text: string) =>
     .map((w) => [...w].map((c) => LATIN[c] ?? c).join("").replace(/[^a-z\d]/g, ""))
     .map((w) => { const said = Object.keys(ALIAS).find((a) => w.startsWith(a)); return said ? ALIAS[said] + w.slice(said.length) : w; });
 const PRICE_WORD = /narx|turadi|necha ?pul|цен|стоит|поч[её]м/iu;
+// Words of the question itself, though a product may have them too ("Pul sanash mashinasi").
+const NOT_GOODS = /^(?:narx|pul|nech|qanch|bugun|bor$|kim|kun|skolk|tsen|stoi|pochem)/;
+const isName = (t: string) => /^[a-z]{3}/.test(t) || /[a-z]\d|\d[a-z]/.test(t); // "samsung", "a55"
+const hits = (asked: string[], name: string) =>
+  [...new Set(goodsWords(name))].filter((t) => asked.some((w) => w === t || (/^[a-z]{3}/.test(t) && w.startsWith(t) && ENDING.test(spell(w.slice(t.length))))));
 
 // The products a question names, the best match first: "samsungning" is Samsung, "айфон" is iPhone.
 export function priceLines(question: string, goods: { name: string; price: bigint }[], limit = 10) {
-  const asked = goodsWords(question);
+  const asked = goodsWords(question).filter((w) => !NOT_GOODS.test(w));
   const found = goods
     .map((g) => {
-      const hit = [...new Set(goodsWords(g.name))].filter((t) => asked.some((w) => w === t || (/^[a-z]{3}/.test(t) && w.startsWith(t))));
-      return { ...g, score: hit.some((t) => /^[a-z]{3}/.test(t)) ? hit.length : 0 };
+      const hit = hits(asked, g.name);
+      return { ...g, score: hit.some(isName) ? hit.length : 0 };
     })
     .filter((g) => g.score > 0)
     .sort((a, b) => b.score - a.score);
   if (!found.length) return PRICE_WORD.test(question) ? ["Prices: no product in the catalogue has the words of the question"] : [];
-  return [`Cash prices${found.length > limit ? `, the first ${limit} of ${found.length} products` : ""}:`, ...found.slice(0, limit).map((g) => `${g.name.replace(/\s+/g, " ")}: ${formatUzs(g.price)} UZS`)];
+  return [`Cash prices${found.length > limit ? `, the first ${limit} of ${found.length} products` : ""}:`, ...found.slice(0, limit).map((g) => `Price of ${g.name.replace(/\s+/g, " ").replace(PRIVATE, "(…)")}: ${formatUzs(g.price)} UZS`)];
 }
 
 const NUMBERS = /\d{1,3}(?:(?:\s{1,2}|[.,'ʻʼ‘’`_-])\d{3})+(?!\d)|\d+/g;
@@ -262,7 +281,11 @@ const AGREEMENT = /(?:№|#|\bno\.)\s?(\d+)|(?<!\d)(\d+)-(?:(?:son|raqam)\p{L}*\
 const agreementsIn = (text: string) => [...text.matchAll(AGREEMENT)].map((m) => ({ at: m.index, number: m[1] ?? m[2] ?? m[3] }));
 // Sums in words or cut short cannot be compared: "1,2 mln", "bir million", "500k".
 const IN_WORDS = /(?<!\p{L})(?:mln|million|mlrd|milliard|ming|млн|миллион|млрд|миллиард|тыс|минг)/iu;
-const CUT_SHORT = /\d+\s?[kmкм](?!\p{L})/giu;
+const CUT_SHORT = /(?<!№\s?|\d)\d+\s?[kmкм](?!\p{L})/giu; // but "№2 к вечеру"
+// Said of money that came in, not of money that is owed ("toʻlashi kerak").
+const PAID = /to.?la(?:n?gan|n?di|b\b|yapti)|to.?lov|плат[её]ж|(?:о|за|у|вы)?плати(?:л|в)|плачен|вн[её]с|погас|погаш/iu;
+const SUM_OF = /summa|qiymat|сумм/iu; // "the agreement's sum is", "the sum was", but not of a debt
+const DEBT = /qarz|qol(?:di|gan)|долг|остат|остал|задолж/iu;
 const DATE = /(?<!\d)(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))(?!\d)/g;
 const datesOf = (text: string) => [...text.matchAll(DATE)].map((m) => (m[1] ? m[0] : `${m[6]}-${m[5].padStart(2, "0")}-${m[4].padStart(2, "0")}`));
 
@@ -276,12 +299,20 @@ export function onlyKnownNumbers(answer: string, figures: string) {
   if (!(answer.match(CUT_SHORT) ?? []).every((s) => figures.toLowerCase().includes(s.toLowerCase()))) return false;
   const shared = new Set(figures.split("\n").filter((line) => !line.startsWith("№")).flatMap(numbersOf));
   const own = new Map<string, Set<string>>();
+  const paid = new Map<string, Set<string>>(); // of lines "№6: paid …"
+  const prices: { name: string; sum: string }[] = [];
   for (const line of figures.split("\n")) {
     const number = /^№(\d+)/.exec(line)?.[1];
-    if (number) own.set(number, new Set([...(own.get(number) ?? []), ...numbersOf(line)]));
+    const price = /^Price of (.+): (\d[\d\s]*) UZS$/.exec(line);
+    if (price) prices.push({ name: price[1], sum: price[2].replace(/\D/g, "") });
+    if (!number) continue;
+    if (!own.has(number)) own.set(number, new Set());
+    const into = /^№\d+: paid/.test(line) ? paid : own;
+    into.set(number, new Set([...(into.get(number) ?? []), ...numbersOf(line)]));
   }
+  const priceOnly = new Set(prices.map((p) => p.sum).filter((sum) => !figures.split("\n").some((line) => !line.startsWith("Price of ") && numbersOf(line).includes(sum))));
   if (IN_WORDS.test(answer) || !numbersOf(answer).every((n) => n.length < 4 || known.has(n))) return false;
-  const anyOwn = new Set([...own].flatMap(([, sums]) => [...sums]));
+  const anyOwn = new Set([...own, ...paid].flatMap(([, sums]) => [...sums]));
   let last: ReturnType<typeof agreementsIn> = [];
   return answer.split(/[;!?\n]|(?<!\bno)\.(?=\s|$)/i).every((sentence) => {
     const named = agreementsIn(sentence);
@@ -292,14 +323,20 @@ export function onlyKnownNumbers(answer: string, figures: string) {
     const sums = [...sentence.matchAll(NUMBERS)].map((m) => ({ at: m.index, sum: m[0].replace(/\D/g, "") })).filter((n) => n.sum.length > 4);
     // A day beside a sum or an agreement is a fact about it; alone it may only repeat the question.
     if ((named.length || sums.length) && !datesOf(sentence).every((d) => dates.has(d))) return false;
+    // A price belongs to a product that the sentence names in full, or better than the others.
+    const said = goodsWords(sentence);
+    const best = Math.max(0, ...prices.map((p) => hits(said, p.name).length));
+    const fits = (name: string) => [best, new Set(goodsWords(name)).size].includes(hits(said, name).length);
+    if (!sums.every(({ sum }) => !priceOnly.has(sum) || prices.some((p) => p.sum === sum && fits(p.name)))) return false;
     if (!found.length) return true;
+    const came = PAID.test(sentence) || (SUM_OF.test(sentence) && !DEBT.test(sentence));
     // "№2 owes A, №6 owes B": a sum belongs to the agreements named just before it. When a sum comes first, to any.
     const sumFirst = sums.length > 0 && sums[0].at < found[0].at;
     return sums.every(({ at, sum }) => {
       const before = found.filter((a) => a.at < at);
       const previous = Math.max(...sums.filter((s) => s.at < at && s.at < before[before.length - 1]?.at).map((s) => s.at));
       const mine = sumFirst ? found : before.filter((a) => a.at > previous);
-      if (mine.some((a) => own.get(a.number)!.has(sum))) return true;
+      if (mine.some((a) => own.get(a.number)!.has(sum) || (came && paid.get(a.number)?.has(sum)))) return true;
       // A sum of the whole store may follow, but not as the debt of one agreement: "№6 owes [the total]".
       const apart = !named.length || named.length > 1 || sentence.slice(before[before.length - 1]?.at ?? 0, at).includes(",");
       return shared.has(sum) && !anyOwn.has(sum) && apart;
