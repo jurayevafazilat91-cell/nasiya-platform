@@ -152,6 +152,14 @@ it("gives a picture to Workers AI and reads the answer of its newer models", asy
   expect(body.messages[1]).toEqual({ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AA" } }, { type: "text", text: "u" }] });
 });
 
+it("asks Workers AI for an answer without thinking, also in words", async () => {
+  answers[GROQ] = answers[GEMINI] = () => refused(500);
+  const run = vi.fn(async () => ({ choices: [{ message: { content: "said" } }] }));
+  cloudflare.ai = { run };
+  expect(await ask()).toMatchObject({ ok: true, text: "said", model: "@cf/google/gemma-4-26b-a4b-it" });
+  expect(run).toHaveBeenCalledWith("@cf/google/gemma-4-26b-a4b-it", expect.objectContaining({ chat_template_kwargs: { enable_thinking: false } }));
+});
+
 describe("what a model is told", () => {
   const people = [
     { name: "Karimov Ali", numbers: [3] },
