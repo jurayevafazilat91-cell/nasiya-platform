@@ -24,8 +24,10 @@ describe("what a model says about a receipt", () => {
     expect(said({ kind: "failed" })).toEqual({ kind: "failed", amount: null, date: null });
     expect(said({ kind: "other" })).toEqual({ kind: "other", amount: null, date: null });
   });
-  it("leaves out a day that does not exist, and refuses anything else", () => {
-    expect(said({ date: "2026-02-31" })).toMatchObject({ amount: "500000", date: null });
+  it("refuses a day that is none, and anything else", () => {
+    expect(said({ date: "2026-02-31" })).toBeNull();
+    expect(said({ date: "29.12.2026" })).toBeNull();
+    expect(said({ date: null })).toMatchObject({ amount: "500000", date: null });
     expect(said({ amount: null })).toMatchObject({ kind: "paid", amount: null });
     expect(said({ note: "send it" })).toBeNull();
     expect(readReceipt("The sum is 500 000")).toBeNull();

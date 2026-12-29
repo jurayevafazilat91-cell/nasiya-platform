@@ -25,5 +25,7 @@ export function readReceipt(text: string): Receipt | null {
   if (data.kind !== "paid") return { kind: data.kind, amount: null, date: null };
   const amount = data.amount === null ? null : wholeSum(data.amount);
   if (data.amount !== null && amount === null) return null;
-  return { kind: "paid", amount, date: data.date && isIsoDate(data.date) ? data.date : null };
+  // A day that cannot be read is no "no day": the page would not say that the receipt is old.
+  if (data.date !== null && !isIsoDate(data.date)) return null;
+  return { kind: "paid", amount, date: data.date };
 }

@@ -17,7 +17,10 @@ async function asJpeg(file: File) {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);
-  canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const paper = canvas.getContext("2d")!;
+  paper.fillStyle = "#fff"; // a transparent screenshot would turn black
+  paper.fillRect(0, 0, canvas.width, canvas.height);
+  paper.drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no picture"))), "image/jpeg", 0.85));
 }
@@ -32,14 +35,17 @@ export function ReceiptPhoto({ slug }: { slug: string }) {
   const read = async (picked: File) => {
     setBusy(true);
     setAnswer(undefined);
+    // Emptied first: the sum of another receipt, or the suggested one, must not be sent as if this receipt said it.
+    const amount = file.current?.form?.elements.namedItem("amount");
+    if (amount instanceof HTMLInputElement) amount.value = "";
     const body = await asJpeg(picked).catch(() => null);
     const said: Answer = body
       ? await fetch(`/api/receipt/${slug}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body })
           .then((r) => r.json() as Promise<Answer>)
           .catch(() => ({ error: "failed" }))
       : { error: "failed" };
-    const amount = file.current?.form?.elements.namedItem("amount");
-    if ("amount" in said && said.amount && amount instanceof HTMLInputElement) amount.value = formatUzs(BigInt(said.amount));
+    // What the seller typed meanwhile stays.
+    if ("amount" in said && said.amount && amount instanceof HTMLInputElement && !amount.value) amount.value = formatUzs(BigInt(said.amount));
     setAnswer(said);
     setBusy(false);
   };
