@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { niceMax } from "@/components/charts";
-import { agingOf, calendarRows, dayChange, greetingKey, initials } from "@/lib/dashboard";
+import { agingOf, calendarRows, capitalize, dayChange, greetingKey, initials } from "@/lib/dashboard";
 import { reminderText } from "@/lib/reminder";
 
 describe("greetingKey", () => {
@@ -38,6 +38,12 @@ describe("niceMax", () => {
     [5_100_000, 10_000_000],
   ])("rounds the axis for %i up to %i", (value, max) => {
     expect(niceMax(value)).toBe(max);
+  });
+});
+
+describe("capitalize", () => {
+  it("raises the first letter only and survives an empty name", () => {
+    expect(["abdulla", "шерзод", "McAli", ""].map(capitalize)).toEqual(["Abdulla", "Шерзод", "McAli", ""]);
   });
 });
 

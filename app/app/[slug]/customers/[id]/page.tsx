@@ -44,41 +44,58 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
           <Card>
             <CardHeader title={a("title")} />
             <div tabIndex={0} role="region" aria-label={a("title")} className={table.wrap}>
-              <table className={table.table}>
+              <table className={`${table.table} min-w-0! max-sm:[&_:is(td,th)]:px-2`}>
                 <thead>
                   <tr>
                     <th className={table.th}>№</th>
-                    <th className={`${table.th} text-right`}>{a("total")}</th>
+                    <th className={`${table.th} hidden text-right mid:table-cell`}>{a("total")}</th>
                     <th className={`${table.th} text-right`}>{a("remaining")}</th>
-                    <th className={`${table.th} text-right`}>{a("overdue")}</th>
-                    <th className={table.th}>{a("nextDue")}</th>
-                    <th className={table.th}>{a("status")}</th>
+                    <th className={`${table.th} hidden text-right mid:table-cell`}>{a("overdue")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{a("nextDue")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{a("status")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {customer.agreements.length === 0 && <EmptyRow colSpan={6}>{a("empty")}</EmptyRow>}
-                  {customer.agreements.map((x) => (
-                    <tr key={x.id} className={table.row}>
-                      <td className={table.td}>
-                        <Link href={`${base}/agreements/${x.id}`} className="font-medium hover:underline">
-                          №{x.number}
-                        </Link>
-                      </td>
-                      <td className={`${table.td} text-right`}>
-                        <Uzs value={x.total} />
-                      </td>
-                      <td className={`${table.td} text-right`}>
-                        <Uzs value={x.total - x.paid} strong />
-                      </td>
-                      <td className={`${table.td} text-right ${x.overdue > 0n ? "text-down" : ""}`}>{x.overdue > 0n ? <Uzs value={x.overdue} /> : "—"}</td>
-                      <td className={table.td}>{x.nextDue ? formatDate(x.nextDue) : "—"}</td>
-                      <td className={table.td}>
-                        <Badge tone={AGREEMENT_TONE[x.view]} dot>
-                          {a(`views.${x.view}`)}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {customer.agreements.map((x) => {
+                    const status = (
+                      <Badge tone={AGREEMENT_TONE[x.view]} dot>
+                        {a(`views.${x.view}`)}
+                      </Badge>
+                    );
+                    return (
+                      <tr key={x.id} className={table.row}>
+                        <td className={table.td}>
+                          <Link href={`${base}/agreements/${x.id}`} className="font-medium hover:underline">
+                            №{x.number}
+                          </Link>
+                          <span className="mt-1 block text-xs text-dim mid:hidden">
+                            {a("total")}: <Uzs value={x.total} />
+                          </span>
+                          {x.nextDue && (
+                            <span className="block text-xs text-dim mid:hidden">
+                              {a("nextDue")}: {formatDate(x.nextDue)}
+                            </span>
+                          )}
+                        </td>
+                        <td className={`${table.td} hidden text-right mid:table-cell`}>
+                          <Uzs value={x.total} />
+                        </td>
+                        <td className={`${table.td} text-right`}>
+                          <Uzs value={x.total - x.paid} strong />
+                          {x.overdue > 0n && (
+                            <span className="block text-xs text-down mid:hidden">
+                              {a("overdue")}: <Uzs value={x.overdue} />
+                            </span>
+                          )}
+                          <span className="mt-1.5 block mid:hidden">{status}</span>
+                        </td>
+                        <td className={`${table.td} hidden text-right mid:table-cell ${x.overdue > 0n ? "text-down" : ""}`}>{x.overdue > 0n ? <Uzs value={x.overdue} /> : "—"}</td>
+                        <td className={`${table.td} hidden mid:table-cell`}>{x.nextDue ? formatDate(x.nextDue) : "—"}</td>
+                        <td className={`${table.td} hidden mid:table-cell`}>{status}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -141,8 +158,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
                 <CardHeader title={t("edit")} />
                 <Form action={updateCustomerAction.bind(null, slug, customer.id)}>
                   <Field name="fullName" label={t("fullName")} defaultValue={customer.fullName} />
-                  <Field name="phone" label={t("phone")} type="tel" inputMode="tel" defaultValue={customer.phone} />
-                  <Field name="phone2" label={t("phone2")} type="tel" inputMode="tel" defaultValue={customer.phone2 ?? ""} />
+                  <Field name="phone" label={t("phone")} type="tel" inputMode="tel" defaultValue={formatPhone(customer.phone)} />
+                  <Field name="phone2" label={t("phone2")} type="tel" inputMode="tel" defaultValue={customer.phone2 ? formatPhone(customer.phone2) : ""} />
                   <Field name="address" label={t("address")} defaultValue={customer.address ?? ""} />
                   <TextArea name="notes" label={t("notes")} defaultValue={customer.notes ?? ""} />
                   <Toggle name="consentTelegram" label={t("consentTelegram")} defaultChecked={!!customer.consent.telegram} />

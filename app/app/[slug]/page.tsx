@@ -9,7 +9,7 @@ import { FirstVisit } from "@/components/first-visit";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { HeroButton, PageHero } from "@/components/page-hero";
 import { Card, CardHeader } from "@/components/ui";
-import { calendarRows, dayChange, DUE_AHEAD, DUE_BACK, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
+import { calendarRows, capitalize, dayChange, DUE_AHEAD, DUE_BACK, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
 import { addDays, addMonthsClamped, formatDate, formatDateTime, formatNamed } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { formatPhone } from "@/lib/validation";
@@ -65,7 +65,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   return (
     <FirstVisit first={!jar.has(VISIT_COOKIE)}>
       <PageHero
-        title={t(`greeting.${greetingKey(now)}`, { name: member.user.name.trim().split(/\s+/)[0] })}
+        title={t(`greeting.${greetingKey(now)}`, { name: capitalize(member.user.name.trim().split(/\s+/)[0]) })}
         lead={formatNamed(d.today, "full", locale)}
         leadBesideActions
         actions={<HeroButton href={`${base}/pos`}>{t("newSale")}</HeroButton>}
@@ -104,8 +104,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 agreements={calendar.agreements.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))}
                 months={[0, 1, 2, 3].map((n) => {
                   const day = addMonthsClamped(calendar.from, n);
-                  const name = formatNamed(day, "month", locale);
-                  return { day, label: `${name[0].toUpperCase()}${name.slice(1)} ${day.slice(0, 4)}` };
+                  return { day, label: `${capitalize(formatNamed(day, "month", locale))} ${day.slice(0, 4)}` };
                 })}
                 weekdays={[0, 1, 2, 3, 4, 5, 6].map((n) => formatNamed(addDays(calendar.from, n), "short", locale))}
                 empty={<Nothing icon={<CircleCheck aria-hidden className="size-6" />} tone="bg-up/10 text-up" title={t("allPaid")} />}

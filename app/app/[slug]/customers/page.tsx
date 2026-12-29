@@ -20,7 +20,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   return (
     <>
       <PageHero title={t("title")} lead={t("lead")} actions={<HeroButton href="#add">{t("add")}</HeroButton>}>
-        <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
+        {/* The top bar hides its own customer search beside this one (layout.tsx). */}
+        <div id="customer-search">
+          <SearchForm label={t("search")} placeholder={t("searchPlaceholder")} q={q} submit={c("find")} />
+        </div>
       </PageHero>
       <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-3">
         <div className="space-y-4 wide:col-span-2">
@@ -47,13 +50,13 @@ export default async function CustomersPage({ params, searchParams }: { params: 
           <Card>
             <CardHeader title={t("list")} subtitle={t("listLead", { count: list.length })} />
             <div className={table.wrap}>
-              <table className={table.table}>
+              <table className={`${table.table} min-w-0! max-sm:[&_:is(td,th)]:px-2`}>
                 <thead>
                   <tr>
                     <th className={table.th}>{t("fullName")}</th>
-                    <th className={table.th}>{t("phone")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("phone")}</th>
                     <th className={`${table.th} text-right`}>{t("openAgreements")}</th>
-                    <th className={table.th}>{t("since")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("since")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -64,10 +67,11 @@ export default async function CustomersPage({ params, searchParams }: { params: 
                         <Link href={`${base}/customers/${r.id}`} className="font-medium hover:underline">
                           {r.fullName}
                         </Link>
+                        <span className="block font-mono text-xs whitespace-nowrap text-dim mid:hidden">{formatPhone(r.phone)}</span>
                       </td>
-                      <td className={`${table.td} font-mono text-xs`}>{formatPhone(r.phone)}</td>
+                      <td className={`${table.td} hidden font-mono text-xs mid:table-cell`}>{formatPhone(r.phone)}</td>
                       <td className={`${table.td} text-right`}>{r.openAgreements > 0 ? <Badge tone="violet">{r.openAgreements}</Badge> : "—"}</td>
-                      <td className={`${table.td} whitespace-nowrap`}>{formatDate(businessDate(r.createdAt))}</td>
+                      <td className={`${table.td} hidden whitespace-nowrap mid:table-cell`}>{formatDate(businessDate(r.createdAt))}</td>
                     </tr>
                   ))}
                 </tbody>

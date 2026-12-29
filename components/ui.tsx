@@ -77,7 +77,7 @@ export function InfoTile({ label, children }: { label: string; children: ReactNo
 export const table = {
   // `relative` keeps absolutely positioned descendants (sr-only labels) inside the scroller.
   wrap: "relative -mx-2 overflow-x-auto overflow-y-hidden px-2",
-  table: "w-full min-w-[640px] border-separate border-spacing-0 text-left text-sm",
+  table: "w-full min-w-[600px] border-separate border-spacing-0 text-left text-sm",
   th: "bg-inset px-3 py-2.5 text-xs font-normal text-dim first:rounded-l-lg last:rounded-r-lg",
   td: "border-b border-line px-3 py-3 align-middle",
   row: "transition-colors duration-150 hover:bg-inset [&:last-child>td]:border-0",
