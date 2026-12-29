@@ -169,21 +169,32 @@ describe("what a model is told", () => {
     ["Bu oy savdo qanday, 99 000 000 dan oshdimi?", "Bu oy savdo qanday, 99 000 000 dan oshdimi?"],
     ["2026-12-29 kuni 12 500 000 tushdimi?", "2026-12-29 kuni 12 500 000 tushdimi?"],
     ["kim sergeyning qarzi", "№24 qarzi"],
-    ["Li qancha qarz?", "№25 qancha qarz?"],
+    ["Li Viktor qancha qarz?", "№25 qancha qarz?"],
+    ["Выполнен ли план? Покажи нам, она заплатила?", "Выполнен ли план? Покажи нам, она заплатила?"],
+    ["29/12/2026 da 1 200 000 tushdimi, 29.12.2026, 500?", "29/12/2026 da 1 200 000 tushdimi, 29.12.2026, 500?"],
     ["Umidga yozaymi", "№23 yozaymi"],
     ["Kimga bugun qoʻngʻiroq qilay?", "Kimga bugun qoʻngʻiroq qilay?"],
   ])("%s", (question, told) => expect(withoutPeople(question, people)).toBe(told));
 
-  it.each("Karimovchi Karimovgacha KARIMOVGA Alijon Aliga Dilnozaxon Dilnozaga Дильнозе Дильнозы Кадырова Кадыровой Qodirov Юлдашев Юлдашеву Yuldashev Mukhammad Muxammadga Каримовым Shaxzodaxon Ганиева".split(" "))("hides %s", (word) => {
+  it.each("Karimovchi Karimovgacha KARIMOVGA Alijon Aliga Dilnozaxon Dilnozaga Дильнозе Дильнозы Кадырова Кадыровой Qodirov Юлдашев Юлдашеву Yuldashev Mukhammad Muxammadga Каримовым Shaxzodaxon Ганиева Kari\u200bmov Kari\u00admovga Ｋａｒｉｍｏｖ Yo´ldoshev Yo′ldoshev".split(" "))("hides %s", (word) => {
     expect(withoutPeople(`${word} qachon toʻlaydi?`, people)).toMatch(/^(№\d+(, №\d+)*|\(mijoz\)) qachon toʻlaydi\?$/);
   });
 
   it.each([
-    "+998901234567", "998901234567", "901234567", "90.123.45.67", "(90) 123-45-67", "+998 (90) 123 45 67", "90\u2011123\u201145\u201167", "8 90 123 45 67", "123-45-67",
+    "+998901234567", "998901234567", "901234567", "90.123.45.67", "(90) 123-45-67", "+998 (90) 123 45 67", "90\u2011123\u201145\u201167", "8 90 123 45 67", "123-45-67", "90/123/45/67", "90_123_45_67", "90·123·45·67", "90, 123, 45, 67", "９０１２３４５６７", "+998 90 1234 567", "90 12 34 567", "+7 916 123 45 67", "t.me/synthetic_user",
     "8600 1234 5678 9012", "8600123456789012", "AA1234567", "aa1234567", "AA 1234567", "31234567890123", "synthetic@example.test", "@synthetic_user",
   ])("cuts out %s", (secret) => {
     expect(withoutPeople(`${secret} kimniki?`, people)).toBe("(…) kimniki?");
     expect(withoutPeople(`Qarzi bor ${secret}ga`, people)).not.toMatch(/\d{3}|synthetic/);
+  });
+
+  it("answers at once for a store with thousands of customers", () => {
+    const syllables = ["ba", "do", "ka", "li", "mo", "ni", "ra", "so", "tu", "ve"];
+    const many = Array.from({ length: 5_000 }, (_, i) => ({ name: `${[...String(i).padStart(4, "0")].map((d) => syllables[+d]).join("")}v Test${i % 90}`, numbers: [i] }));
+    withoutPeople("Bugun kimga qoʻngʻiroq qilay, kim koʻp qarz, qancha kechikkan? ".repeat(5), many); // warm
+    const started = performance.now();
+    withoutPeople("Bugun kimga qoʻngʻiroq qilay, kim koʻp qarz, qancha kechikkan? ".repeat(5), many);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it("gets numbers, sums and dates, but no name and no phone", () => {
@@ -222,5 +233,18 @@ describe("what is believed of its answer", () => {
     ["1'300'000 soʻm.", false],
     ["99-shartnoma kechikkan.", false],
     ["Договор 99 просрочен.", false],
+    ["№12 kechikkan, bugungi jami qarz 5 700 000 soʻm.", true],
+    ["№12 ga qoʻngʻiroq qiling. Jami qarz 5 700 000 soʻm.", true],
+    ["Kechikkanlar №12 va №14. Ular 1 200 000 va 1 500 000 soʻm qarz.", true],
+    ["По договору №12 просрочка 9 дней. У договора 15 дней нет.", true],
+    ["№12 jami 1 500 000 soʻm qarz.", false],
+    ["№12 qarzi.\nSumma: 1 500 000 soʻm.", false],
+    ["77-raqamli shartnoma kechikkan.", false],
+    ["Shartnoma raqami 77.", false],
+    ["#77 kechikkan.", false],
+    ["Qarz 1_300_000 soʻm.", false],
+    ["Qarz 1-300-000 soʻm.", false],
+    ["Qarz 1  300  000 soʻm.", false],
+    ["Qarz １３０００００ soʻm.", false],
   ])("%s", (answer, believed) => expect(onlyKnownNumbers(answer, given)).toBe(believed));
 });
