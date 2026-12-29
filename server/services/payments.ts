@@ -99,6 +99,8 @@ export async function reversePayment(actor: Membership, paymentId: string, reaso
     if (!p) throw new ServiceError("notFound");
     const [reversed] = await tx.select({ id: paymentReversals.paymentId }).from(paymentReversals).where(eq(paymentReversals.paymentId, paymentId));
     if (reversed) throw new ServiceError("alreadyReversed");
+    // The lock makes a deletion of the customer that runs now wait and see the debt, or be seen here.
+    const [c] = await tx.select({ removedAt: customers.removedAt }).from(customers).where(eq(customers.id, p.customerId)).for("no key update");
     await lockCredit(tx, actor, p.customerId);
     const [{ toCredit }] = await tx
       .select({ toCredit: sql<string>`coalesce(sum(${creditEntries.amount}), 0)` })
@@ -111,7 +113,9 @@ export async function reversePayment(actor: Membership, paymentId: string, reaso
     const credit = { tenantId: actor.tenant.id, customerId: p.customerId, kind: "reversal" as const, refType: "payment_reversal", refId: paymentId };
     if (overpaid > 0n) await tx.insert(creditEntries).values({ ...credit, amount: -overpaid });
     if (p.method === "credit") await tx.insert(creditEntries).values({ ...credit, amount: p.amount });
-    await audit(tx, actor, { action: "payment.reverse", objectType: "payment", objectId: paymentId, diff: { amount: p.amount.toString(), reason } });
+    // The debt is open again, so a deleted customer returns to the list.
+    if (c.removedAt) await tx.update(customers).set({ removedAt: null }).where(eq(customers.id, p.customerId));
+    await audit(tx, actor, { action: "payment.reverse", objectType: "payment", objectId: paymentId, diff: { amount: p.amount.toString(), reason, ...(c.removedAt && { customerRestored: true }) } });
   });
 }
 
@@ -130,7 +134,8 @@ export async function refundCredit(
       if (done.customerId !== input.customerId || done.amount !== input.amount || done.method !== input.method) throw new ServiceError("keyReused");
       return { id: done.id, number: done.number, replay: true };
     }
-    const [c] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, input.customerId));
+    // The lock makes a merge that runs now finish first: its credit is then the other profile's.
+    const [c] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, input.customerId)).for("share");
     if (!c) throw new ServiceError("notFound");
     await lockCredit(tx, actor, input.customerId);
     if ((await creditBalance(tx, input.customerId)) < input.amount) throw new ServiceError("creditInsufficient");

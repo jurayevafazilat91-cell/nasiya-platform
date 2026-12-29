@@ -60,7 +60,7 @@ Fail: double click or retry → the same payment is returned (idempotency). Amou
 
 ## 8. Reversal and refund (G-4, G-5, G-7)
 
-Payment → reverse → reason → reversal record; schedule statuses recompute. Refund of customer credit (customer card) → amount ≤ credit balance → refund record.
+Payment → reverse → reason → reversal record; schedule statuses recompute; a deleted customer whose debt opens again returns to the list. Refund of customer credit (customer card) → amount ≤ credit balance → refund record.
 
 ## 9. Return (E-6)
 

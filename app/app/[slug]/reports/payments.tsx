@@ -124,7 +124,7 @@ export async function Payments({ member, base, slug, from, to, filter }: Props &
           {r.cashSales.length > 0 && (
             <Card>
               <CardHeader title={t("cashSales")} subtitle={t("cashSalesLead")} />
-              <Parts items={r.cashSales.map((x) => ({ label: c(`methods.${x.method ?? "cash"}`), value: x.total, color: METHOD[x.method ?? "cash"].color }))} boxed />
+              <Parts items={r.cashSales.map((x) => ({ label: c(`methods.${x.method}`), value: x.total, color: METHOD[x.method].color }))} boxed />
             </Card>
           )}
         </>

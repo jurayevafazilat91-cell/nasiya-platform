@@ -789,7 +789,7 @@
     },
     "byType": "Savdo turi",
     "pieces": "{count} dona",
-    "cashSalesLead": "Toʻlov usuli boʻyicha",
+    "cashSalesLead": "Toʻlov usuli boʻyicha, qaytarilganlari ayirilgan",
     "limited": "Oxirgi {count} tasi koʻrsatildi. Hammasi CSV faylda.",
     "headline": "Savdo, toʻlovlar va qarzdorlik",
     "debtLead": "Qarz bugungi holat boʻyicha hisoblanadi. Tanlangan davr faqat CSV eksportga tegishli.",

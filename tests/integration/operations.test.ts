@@ -9,7 +9,7 @@ import { confirmAgreement, getAgreement, setDisputed } from "@/server/services/a
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { inTenant, ServiceError } from "@/server/services/context";
 import { createCustomer, deleteCustomer, getCustomer, listCustomers, mergeCustomers } from "@/server/services/customers";
-import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment } from "@/server/services/payments";
+import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment, setReconciled } from "@/server/services/payments";
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
@@ -115,6 +115,10 @@ describe("cash sales", () => {
     const agreement = await completeSale(owner, credit);
     expect(await completeSale(owner, credit)).toEqual({ ...agreement, replay: true });
     await rejects(completeSale(owner, { ...credit, terms: { ...terms, count: 6 } }), "keyReused");
+    const down = { ...credit, lines: [{ ...credit.lines[0], serial: imei() }], idempotencyKey: key(), terms: { ...terms, downPayment: 100_000n } };
+    await completeSale(owner, down);
+    expect(await completeSale(owner, down)).toMatchObject({ replay: true });
+    await rejects(completeSale(owner, { ...down, terms: { ...down.terms, downMethod: "card" } }), "keyReused");
   });
 
   it("limits every discount to the store's setting", async () => {
@@ -329,6 +333,41 @@ describe("reminders, customers, reports", () => {
     expect(await listed(kept)).toBe(true);
   });
 
+  it("brings a deleted customer back when a reversed payment opens the debt again", async () => {
+    const { id } = (await createCustomer(owner, { fullName: "Back Again", phone: "998900000079", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string };
+    const { agreementId } = await installment({ customerId: id, downPayment: 0n });
+    await confirmAgreement(owner, agreementId!, true);
+    const payment = await recordPayment(owner, { agreementId: agreementId!, amount: 3_600_000n, method: "cash", idempotencyKey: key() });
+    await deleteCustomer(owner, id);
+    await reversePayment(owner, payment.id, "Mistake");
+    expect((await listCustomers(owner)).map((c) => c.id)).toContain(id);
+    await rejects(deleteCustomer(owner, id), "customerHasDebt");
+  });
+
+  it("merges a customer while a payment, a reversal, a refund, a cancellation or a bank check of theirs runs", { timeout: 30_000 }, async () => {
+    const person = async () => ((await createCustomer(owner, { fullName: "Busy", phone: "998900000080", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } }, true)) as { id: string }).id;
+    const pay = (agreementId: string, amount: bigint) => recordPayment(owner, { agreementId, amount, method: "cash", idempotencyKey: key() });
+    const during = {
+      payment: async (a: string) => () => pay(a, 100_000n),
+      reversal: async (a: string) => { const p = await pay(a, 3_700_000n); return () => reversePayment(owner, p.id, "Mistake"); },
+      refund: async (a: string, from: string) => { await pay(a, 3_700_000n); return () => refundCredit(owner, { customerId: from, amount: 100_000n, method: "cash", reason: "Asked", idempotencyKey: key() }); },
+      bankCheck: async (a: string) => { const ids = [(await pay(a, 100_000n)).id, (await pay(a, 100_000n)).id]; return () => setReconciled(owner, ids, null, true); },
+      cancellation: async (_: string, __: string, sale: string) => () => cancelInstallmentSale(owner, sale, "Mistake"),
+    };
+    for (const [name, prepare] of Object.entries(during)) {
+      for (let round = 0; round < 3; round++) {
+        const [from, into] = [await person(), await person()];
+        const sale = await installment({ customerId: from, downPayment: 0n });
+        await confirmAgreement(owner, sale.agreementId!, true);
+        const act = await prepare(sale.agreementId!, from, sale.id);
+        const [did, merged] = await Promise.allSettled([act(), mergeCustomers(owner, from, into)]);
+        expect(merged.status, name).toBe("fulfilled");
+        // After the merge the old profile has no credit to refund; everything else goes through.
+        if (did.status === "rejected") expect([name, did.reason.code]).toEqual(["refund", "creditInsufficient"]);
+      }
+    }
+  });
+
   it("reports agree with the ledger", async () => {
     const d = await dashboard(owner);
     const [{ open }] = await adminQuery<{ open: string }>(
@@ -356,6 +395,19 @@ describe("reminders, customers, reports", () => {
     expect(csv.csv.split("\r\n").length).toBeGreaterThan(2);
     expect(csv.csv).toContain(",'=Test Customer");
     expect(csv.csv).not.toMatch(/,=Test/);
+  });
+
+  it("exports a cancelled agreement without a debt", async () => {
+    const sale = await installment({ downPayment: 0n });
+    await adminQuery("update installment_schedule_items set due_date = $2 where agreement_id = $1 and seq = 1", [sale.agreementId, addDays(today, -1)]);
+    const row = async () => {
+      const [head, ...rows] = (await exportCsv(owner, "agreements", today, today)).csv.replace("\uFEFF", "").trim().split("\r\n").map((l) => l.split(","));
+      const { number } = (await getAgreement(owner, sale.agreementId!)).agreement;
+      return Object.fromEntries(rows.find((r) => r[0] === String(number))!.map((v, i) => [head[i], v]));
+    };
+    expect(await row()).toMatchObject({ remaining: "3600000", overdue: "1200000" });
+    await cancelInstallmentSale(owner, sale.id, "Mistake");
+    expect(await row()).toMatchObject({ status: "cancelled", total: "3600000", remaining: "0", overdue: "0" });
   });
 
   it("warns above 250 times the store's own BHM", async () => {
@@ -480,6 +532,22 @@ describe("reports (PRD J)", () => {
     await adminQuery("update payments set created_at = created_at - interval '1 day' where id = $1", [wrong.id]);
     expect(await collectionsReport(store, addDays(today, -1), addDays(today, -1))).toMatchObject({ total: 30_000n, byMethod: [{ method: "cash", total: 30_000n }], listed: { all: { count: 0, total: 0n } } });
     expect(await collectionsReport(store, today, today)).toMatchObject({ total: 50_000n });
+  });
+
+  it("takes returned goods off the cash sales on the day they came back", async () => {
+    const sale = await completeSale(store, { type: "cash", method: "transfer", lines: [line(kettle), line(lamp)], idempotencyKey: key() });
+    const { lines } = await getSale(store, sale.id);
+    const back = (price: bigint) => returnSaleLines(store, sale.id, [lines.find((l) => l.lineTotal === price)!.id], "Faulty");
+    const transfers = async (day: string) => (await collectionsReport(store, day, day)).cashSales.find((s) => s.method === "transfer")?.total;
+    expect(await transfers(today)).toBe(400_000n);
+    await back(300_000n);
+    expect(await transfers(today)).toBe(100_000n);
+    await back(100_000n);
+    expect(await transfers(today)).toBeUndefined();
+    // Sold yesterday, returned today: yesterday keeps the money, today gives it back.
+    await adminQuery("update sales set created_at = created_at - interval '1 day' where id = $1", [sale.id]);
+    expect(await transfers(addDays(today, -1))).toBe(400_000n);
+    expect(await transfers(today)).toBe(-400_000n);
   });
 
   it("groups late debts by age, counting each customer once", async () => {
