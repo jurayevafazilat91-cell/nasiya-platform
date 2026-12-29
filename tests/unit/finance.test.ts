@@ -79,6 +79,7 @@ describe("dates", () => {
     expect(formatDateTime(new Date("2026-12-21T09:05:00Z"))).toBe("21.12.2026 14:05");
     expect(isIsoDate("2027-02-29")).toBe(false);
     expect(isIsoDate("2028-02-29")).toBe(true);
+    for (const wrong of ["2026-13-01", "2026-01-32", "9999-12-31", "2026-1-1", ""]) expect(isIsoDate(wrong), wrong).toBe(false);
     const { start, end } = dayRange("2026-12-21", "2026-12-21");
     expect(start.toISOString()).toBe("2026-12-20T19:00:00.000Z");
     expect(end.toISOString()).toBe("2026-12-21T19:00:00.000Z");

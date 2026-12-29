@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { titled } from "@/lib/title";
 import { googleReady } from "@/server/auth/auth";
 import { getSession } from "@/server/auth/session";
 import { AuthPage } from "../auth-page";
 import { GoogleButton } from "../google-button";
 import { SignInForm } from "./sign-in-form";
+
+export const generateMetadata = titled("nav.signIn");
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ reset?: string; error?: string }> }) {
   if (await getSession()) redirect("/app");

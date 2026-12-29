@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Bars } from "@/components/charts";
-import { RollingUzs, Uzs } from "@/components/data";
+import { isVoid, RollingUzs, Uzs } from "@/components/data";
 import { FirstVisit } from "@/components/first-visit";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { HeroButton, PageHero } from "@/components/page-hero";
@@ -25,8 +25,10 @@ const RECENT = 5;
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const [{ slug }, jar] = await Promise.all([params, cookies()]);
   const member = await requireMember(slug);
-  const [t, locale, d, calendar] = await Promise.all([
+  const [t, sale, a, locale, d, calendar] = await Promise.all([
     getTranslations("overview"),
+    getTranslations("sales"),
+    getTranslations("agreements"),
     getLocale(),
     dashboard(member),
     dueCalendar(member),
@@ -42,8 +44,8 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const calm = calendarRows(calendar.agreements, addDays(calendar.today, -DUE_BACK), calendar.today).every((r) => r.main.state === "paid");
   const started = d.agreements + d.pendingAgreements.length > 0;
   const recent = [
-    ...sales.map((s) => ({ href: `${base}/sales/${s.id}`, title: s.customerName ?? t("walkIn"), kind: t("sale", { number: s.number }), at: s.createdAt, amount: s.total, icon: <ShoppingCart aria-hidden className="size-4" /> })),
-    ...payments.map((p) => ({ href: `${base}/payments/${p.id}`, title: p.customerName, kind: t("payment", { number: p.number }), at: p.receivedAt, amount: p.amount, icon: <Banknote aria-hidden className="size-4" /> })),
+    ...sales.map((s) => ({ href: `${base}/sales/${s.id}`, title: s.customerName ?? t("walkIn"), kind: t("sale", { number: s.number }), at: s.createdAt, amount: s.total, mark: s.status !== "completed" && sale(`statuses.${s.status}`), void: isVoid(s.status), icon: <ShoppingCart aria-hidden className="size-4" /> })),
+    ...payments.map((p) => ({ href: `${base}/payments/${p.id}`, title: p.customerName, kind: t("payment", { number: p.number }), at: p.receivedAt, amount: p.amount, mark: p.reversed && a("reversed"), void: p.reversed, icon: <Banknote aria-hidden className="size-4" /> })),
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, RECENT);
@@ -157,10 +159,11 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate text-sm">{r.title}</span>
                       <span className="block truncate text-[11px] text-dim">
+                        {r.mark && <span className="font-medium text-warn">{r.mark} · </span>}
                         {r.kind} · {formatDateTime(r.at)}
                       </span>
                     </span>
-                    <span className="text-sm">
+                    <span className={`text-sm ${r.void ? "text-faint line-through" : ""}`}>
                       <Uzs value={r.amount} />
                     </span>
                   </Link>

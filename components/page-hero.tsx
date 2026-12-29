@@ -54,7 +54,7 @@ export async function PageHero({
             {lead && <p className="text-sm text-dim text-pretty">{lead}</p>}
           </div>
         )}
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
       </div>
       {children && <div className="mt-4">{children}</div>}
     </div>

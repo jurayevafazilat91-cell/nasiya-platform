@@ -3,11 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { Uzs } from "@/components/data";
 import { PrintButton } from "@/components/print-button";
 import { formatDate } from "@/lib/dates";
+import { titled } from "@/lib/title";
 import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getAgreement } from "@/server/services/agreements";
 import type { TermsSnapshot } from "@/server/services/sales";
+
+export const generateMetadata = titled("agreements.title");
 
 // The printable contract (PRD E-3), rendered only from the stored terms snapshot, so it always
 // shows what the customer agreed to. Template text is a draft for counsel review (R4).

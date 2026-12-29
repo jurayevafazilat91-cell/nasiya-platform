@@ -5,11 +5,14 @@ import { PortalLink } from "@/components/portal-link";
 import { Card, CardHeader } from "@/components/ui";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { formatUzs } from "@/lib/money";
+import { titled } from "@/lib/title";
 import { requireMember } from "@/server/auth/session";
 import { getStoreSettings } from "@/server/services/settings";
 import { botStatus } from "@/server/services/telegram";
 import { connectBotAction, disconnectBotAction, issueSellerLinkAction, unlinkSellerAction, updateStoreSettingsAction } from "./actions";
 import { ChangePasswordForm } from "./change-password-form";
+
+export const generateMetadata = titled("settings.title");
 
 // Everything a store can set (PRD K-1): contacts on receipts and contracts, instalment rules,
 // reminders, the Telegram bot, and the seller's own password.

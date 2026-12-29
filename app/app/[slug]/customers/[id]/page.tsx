@@ -2,23 +2,27 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { AGREEMENT_TONE, EmptyRow, Uzs } from "@/components/data";
+import { AGREEMENT_TONE, EmptyRow, isVoid, SALE_TONE, Uzs } from "@/components/data";
 import { Field, Form, Select, Submit, TextArea, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
 import { PortalLink } from "@/components/portal-link";
 import { Badge, Card, CardHeader, InfoTile, table } from "@/components/ui";
 import { businessDate, formatDate } from "@/lib/dates";
+import { titled } from "@/lib/title";
 import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getCustomer } from "@/server/services/customers";
 import { botStatus } from "@/server/services/telegram";
-import { deleteCustomerAction, issuePortalAction, issueTelegramAction, mergeCustomerAction, refundCreditAction, revokePortalAction, unlinkTelegramAction, updateCustomerAction } from "../actions";
+import { deleteCustomerAction, issuePortalAction, issueTelegramAction, refundCreditAction, revokePortalAction, unlinkTelegramAction, updateCustomerAction } from "../actions";
+import { MergeForm } from "./merge-form";
+
+export const generateMetadata = titled("customers.title");
 
 export default async function CustomerPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
   const member = await requireMember(slug);
-  const [t, a, c, customer, bot] = await Promise.all([getTranslations("customers"), getTranslations("agreements"), getTranslations("common"), found(getCustomer(member, id)), botStatus(member)]);
+  const [t, a, sale, c, customer, bot] = await Promise.all([getTranslations("customers"), getTranslations("agreements"), getTranslations("sales"), getTranslations("common"), found(getCustomer(member, id)), botStatus(member)]);
   const base = `/app/${slug}`;
   if (customer.mergedIntoId) redirect(`${base}/customers/${customer.mergedIntoId}`);
 
@@ -107,11 +111,16 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
               {customer.sales.length === 0 && <li className="py-3 text-dim">{t("noSales")}</li>}
               {customer.sales.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <Link href={`${base}/sales/${s.id}`} className="font-medium hover:underline">
-                    №{s.number}
-                  </Link>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link href={`${base}/sales/${s.id}`} className="font-medium hover:underline">
+                      №{s.number}
+                    </Link>
+                    {s.status !== "completed" && <Badge tone={SALE_TONE[s.status]}>{sale(`statuses.${s.status}`)}</Badge>}
+                  </span>
                   <span className="text-dim">{formatDate(businessDate(s.createdAt))}</span>
-                  <Uzs value={s.total} />
+                  <span className={isVoid(s.status) ? "text-faint line-through" : ""}>
+                    <Uzs value={s.total} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -169,10 +178,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
               </Card>
               <Card>
                 <CardHeader title={t("merge")} subtitle={t("mergeLead")} />
-                <Form action={mergeCustomerAction.bind(null, slug, customer.id)}>
-                  <Field name="intoId" label={t("mergeInto")} hint={t("mergeIntoHint")} />
-                  <Submit compact>{t("mergeSubmit")}</Submit>
-                </Form>
+                <MergeForm slug={slug} id={customer.id} />
               </Card>
               <Card>
                 <CardHeader title={t("delete")} subtitle={t(customer.sales.length > 0 ? "deleteLeadSales" : "deleteLead")} />

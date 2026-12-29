@@ -3,10 +3,13 @@ import { Uzs } from "@/components/data";
 import { Field, Form, Submit, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
+import { titled } from "@/lib/title";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getProduct } from "@/server/services/catalog";
 import { addVariantAction, updateProductAction, updateVariantAction } from "../actions";
+
+export const generateMetadata = titled("products.title");
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -31,35 +34,46 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Card>
             <CardHeader title={t("variants")} />
             <div tabIndex={0} role="region" aria-label={t("variants")} className={table.wrap}>
-              <table className={table.table}>
+              <table className={`${table.table} min-w-0! max-sm:[&_:is(td,th)]:px-2`}>
                 <thead>
                   <tr>
                     <th className={table.th}>{t("variantName")}</th>
-                    <th className={table.th}>{t("sku")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("sku")}</th>
                     <th className={`${table.th} text-right`}>{t("price")}</th>
-                    <th className={`${table.th} text-right`}>{t("cost")}</th>
-                    <th className={table.th}>{t("status")}</th>
+                    <th className={`${table.th} hidden text-right mid:table-cell`}>{t("cost")}</th>
+                    <th className={`${table.th} hidden mid:table-cell`}>{t("status")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {variants.map((v) => (
-                    <tr key={v.id} className={table.row}>
-                      <td className={table.td}>{v.name || "—"}</td>
-                      <td className={`${table.td} font-mono text-xs`}>
+                  {variants.map((v) => {
+                    const codes = (
+                      <>
                         {v.sku}
                         {v.barcode && <span className="block text-faint">{v.barcode}</span>}
-                      </td>
-                      <td className={`${table.td} text-right`}>
-                        <Uzs value={v.price} />
-                      </td>
-                      <td className={`${table.td} text-right`}>
-                        <Uzs value={v.cost} />
-                      </td>
-                      <td className={table.td}>
-                        <Badge tone={v.isActive ? "green" : "gray"}>{v.isActive ? c("active") : c("inactive")}</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                      </>
+                    );
+                    const status = <Badge tone={v.isActive ? "green" : "gray"}>{v.isActive ? c("active") : c("inactive")}</Badge>;
+                    return (
+                      <tr key={v.id} className={table.row}>
+                        <td className={table.td}>
+                          {v.name || "—"}
+                          <span className="block font-mono text-xs break-all mid:hidden">{codes}</span>
+                          <span className="mt-1.5 block mid:hidden">{status}</span>
+                        </td>
+                        <td className={`${table.td} hidden font-mono text-xs mid:table-cell`}>{codes}</td>
+                        <td className={`${table.td} text-right`}>
+                          <Uzs value={v.price} />
+                          <span className="block text-xs text-dim mid:hidden">
+                            {t("cost")}: <Uzs value={v.cost} />
+                          </span>
+                        </td>
+                        <td className={`${table.td} hidden text-right mid:table-cell`}>
+                          <Uzs value={v.cost} />
+                        </td>
+                        <td className={`${table.td} hidden mid:table-cell`}>{status}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

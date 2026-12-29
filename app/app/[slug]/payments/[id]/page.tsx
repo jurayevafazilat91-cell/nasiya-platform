@@ -6,10 +6,13 @@ import { PageHero } from "@/components/page-hero";
 import { PrintButton } from "@/components/print-button";
 import { Badge, Card, CardHeader } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/dates";
+import { titled } from "@/lib/title";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getPayment } from "@/server/services/payments";
 import { reversePaymentAction } from "../actions";
+
+export const generateMetadata = titled("payments.title");
 
 // The payment receipt (USER_FLOWS 7, step 4): where the money went and what is left to pay.
 export default async function PaymentPage({ params }: { params: Promise<{ slug: string; id: string }> }) {

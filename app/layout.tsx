@@ -14,7 +14,7 @@ const onest = Onest({ subsets: ["cyrillic"], variable: "--font-onest", display: 
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
-  return { title: t("title"), description: t("description") };
+  return { title: { default: t("title"), template: "%s · Nasiya" }, description: t("description") };
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

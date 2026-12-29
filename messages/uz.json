@@ -276,7 +276,7 @@
     "phone2": "Qoʻshimcha telefonni +998 90 123 45 67 koʻrinishida kiriting.",
     "address": "Manzil 200 belgidan oshmasin.",
     "notes": "Izoh 500 belgidan oshmasin.",
-    "intoId": "Asosiy profil ID sini kiriting.",
+    "intoId": "Asosiy profilni tanlang.",
     "amount": "Summani soʻmda kiriting.",
     "method": "Usulni tanlang.",
     "reference": "Hujjat raqami 60 belgidan oshmasin.",
@@ -515,8 +515,7 @@
     "edit": "Tahrirlash",
     "merge": "Profillarni birlashtirish",
     "mergeLead": "Bu profildagi hamma narsa tanlangan profilga oʻtadi. Bu amal qaytarilmaydi.",
-    "mergeInto": "Asosiy profil ID si",
-    "mergeIntoHint": "Asosiy mijoz sahifasi manzilidagi ID.",
+    "mergeInto": "Asosiy profil",
     "mergeSubmit": "Birlashtirish",
     "removed": "Oʻchirilgan",
     "delete": "Mijozni oʻchirish",
@@ -532,7 +531,10 @@
     "telegramLink": "Telegram havolasi",
     "telegramOpen": "Telegramda ochish",
     "telegramUnlink": "Telegramni uzish",
-    "telegramUnlinked": "Telegram uzildi."
+    "telegramUnlinked": "Telegram uzildi.",
+    "mergeSearch": "Ism yoki telefon",
+    "mergeNobody": "Bunday mijoz topilmadi.",
+    "mergeChange": "Boshqa profilni tanlash"
   },
   "agreements": {
     "title": "Nasiya shartnomalari",

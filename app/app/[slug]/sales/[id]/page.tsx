@@ -7,10 +7,13 @@ import { PrintButton } from "@/components/print-button";
 import { Badge, Card, CardHeader, table } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { serialLabel } from "@/lib/imei";
+import { titled } from "@/lib/title";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getSale } from "@/server/services/sales";
 import { cancelSaleAction, returnSaleAction } from "../actions";
+
+export const generateMetadata = titled("sales.title");
 
 // Sale receipt (USER_FLOWS 5), returns and cancellation.
 export default async function SalePage({ params }: { params: Promise<{ slug: string; id: string }> }) {
@@ -57,13 +60,13 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
             <PrintButton label={c("print")} />
           </div>
           <div tabIndex={0} role="region" aria-label={t("number", { number: sale.number })} className={table.wrap}>
-            <table className={table.table}>
+            <table className={`${table.table} min-w-0!`}>
               <thead>
                 <tr>
                   <th className={table.th}>{t("item")}</th>
-                  <th className={`${table.th} text-right`}>{t("qty")}</th>
-                  <th className={`${table.th} text-right`}>{t("price")}</th>
-                  <th className={`${table.th} text-right`}>{t("discount")}</th>
+                  <th className={`${table.th} hidden text-right mid:table-cell`}>{t("qty")}</th>
+                  <th className={`${table.th} hidden text-right mid:table-cell`}>{t("price")}</th>
+                  <th className={`${table.th} hidden text-right mid:table-cell`}>{t("discount")}</th>
                   <th className={`${table.th} text-right`}>{t("total")}</th>
                 </tr>
               </thead>
@@ -79,12 +82,20 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
                         {l.serial && ` · ${serialLabel(l.serial)}`}
                       </span>
                       {!!l.warrantyMonths && <span className="block text-xs text-dim">{t("warranty", { months: l.warrantyMonths })}</span>}
+                      <span className="mt-1 block text-xs text-soft mid:hidden">
+                        {l.qty} × <Uzs value={l.unitPrice} />
+                        {l.discount > 0n && (
+                          <span className="block">
+                            {t("discount")}: −<Uzs value={l.discount} />
+                          </span>
+                        )}
+                      </span>
                     </td>
-                    <td className={`${table.td} text-right tabular-nums`}>{l.qty}</td>
-                    <td className={`${table.td} text-right`}>
+                    <td className={`${table.td} hidden text-right tabular-nums mid:table-cell`}>{l.qty}</td>
+                    <td className={`${table.td} hidden text-right mid:table-cell`}>
                       <Uzs value={l.unitPrice} />
                     </td>
-                    <td className={`${table.td} text-right`}>{l.discount > 0n ? <Uzs value={l.discount} /> : "—"}</td>
+                    <td className={`${table.td} hidden text-right mid:table-cell`}>{l.discount > 0n ? <Uzs value={l.discount} /> : "—"}</td>
                     <td className={`${table.td} text-right`}>
                       <Uzs value={l.lineTotal} strong />
                     </td>
