@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assistantContext, assistantFacts, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
+import { assistantContext, assistantFacts, languageOf, numbered, onlyKnownNumbers, periodLines, periodsFor, priceLines, withoutPeople } from "@/lib/assistant";
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock("@/lib/env", () => ({ env }));
@@ -377,4 +377,53 @@ describe("an agreement as it is written or said", () => {
     "15.03.2026 shartnoma, 5 000 000 shartnoma",
     "Bu oy qancha savdo qildik, oʻtgan oydan koʻpmi?",
   ])("leaves: %s", (question) => expect(numbered(question)).toBe(question));
+});
+
+describe("the language of an answer", () => {
+  it.each([
+    "Сколько денег собрали на этот месяц",
+    "Сколько денег собрали за этот месяц?",
+    "С кого сегодня взять деньги?",
+    "Сколько осталось по договору №12?",
+    "Кому звонить сегодня?",
+    "Почём айфон 15?",
+    "Прибыль за квартал",
+    "Кто больше всех должен?",
+    "Какие были платежи по №4?",
+    "Сколько савдо сегодня?",
+    "Есть долг у (mijoz)?",
+    "Сколько стоит Samsung Galaxy A55",
+    "Самые большие долги",
+    "Что продали вчера",
+    "Его долг?",
+    "Кому звонить?",
+    "Кто купил камеру?",
+  ])("Russian: %s", (question) => {
+    expect(languageOf(question, "uz")).toBe("ru");
+    expect(languageOf(question, "ru")).toBe("ru");
+  });
+
+  it.each([
+    "Bugun kimlardan pul olish kerak?",
+    "bu oy qancha savdo qildik o'tgan oydan ko'pmi",
+    "Oʻn ikkinchi shartnoma boʻyicha qancha qarz qoldi?",
+    "№12 qarzi",
+    "iPhone 15 narxi",
+    "Kecha nechta sotdik?",
+    "eng koʻp sotilgan tovar",
+    "Kim kechikkan?",
+    "Бугун канча савдо килдик",
+    "Кимлардан пул олиш керак",
+    "Самсунг а55 нархи қанча",
+    "канча карз колди",
+    "(mijoz) qachon toʻlagan?",
+  ])("Uzbek: %s", (question) => {
+    expect(languageOf(question, "uz")).toBe("uz");
+    expect(languageOf(question, "ru")).toBe("uz");
+  });
+
+  it.each(["№12?", "iPhone 15 Pro Max?", "A55", "(mijoz)?", "?"])("the site's own: %s", (question) => {
+    expect(languageOf(question, "uz")).toBe("uz");
+    expect(languageOf(question, "ru")).toBe("ru");
+  });
 });
