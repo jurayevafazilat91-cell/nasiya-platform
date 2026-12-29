@@ -85,6 +85,17 @@ export function pq294Warnings(t: Pick<Terms, "cashPrice" | "markup" | "downPayme
   return warnings;
 }
 
+// PQ-294 3(к): a quarter's turnover above this together with this share of instalment sales, or more, means the
+// Central Bank's registry. "near" comes before it: from 80% of the turnover and 40% in instalments.
+export const REGISTRY = { turnover: 500_000_000n, sharePercent: 50n };
+export type RegistryNotice = "ok" | "near" | "over";
+
+export function registryNotice(turnover: bigint, installment: bigint): RegistryNotice {
+  const share = (percent: bigint) => installment * 100n >= turnover * percent;
+  if (turnover > REGISTRY.turnover && share(REGISTRY.sharePercent)) return "over";
+  return turnover * 100n >= REGISTRY.turnover * 80n && share(40n) ? "near" : "ok";
+}
+
 // DECISIONS D-010: oldest unpaid item first; what is left over becomes customer credit. `items`
 // must be ordered by due date, then seq; `paid` is the net (non-reversed) amount already allocated.
 export function allocate(items: { id: string; amount: bigint; paid: bigint }[], amount: bigint) {

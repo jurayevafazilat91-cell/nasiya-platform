@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatNamed, formatRange, isIsoDate } from "@/lib/dates";
+import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatNamed, formatRange, isIsoDate, quarterStart } from "@/lib/dates";
 import { isValidImei, withCheckDigit } from "@/lib/imei";
-import { allocate, buildSchedule, computeAgreement, DEFAULT_PQ294, itemStatus, pq294Warnings, TermsError } from "@/lib/installments";
+import { allocate, buildSchedule, computeAgreement, DEFAULT_PQ294, itemStatus, pq294Warnings, registryNotice, TermsError } from "@/lib/installments";
 import { formatUzs, parseUzs, percent, share, sum } from "@/lib/money";
 
 describe("money", () => {
@@ -170,6 +170,29 @@ describe("PQ-294 warnings (F-4)", () => {
     expect(pq294Warnings({ ...t, count: 6, markup: 2_500_001n }, DEFAULT_PQ294)).toEqual(["markupCap"]);
     // Markup with nothing financed from the cash price is always flagged.
     expect(pq294Warnings({ ...t, markup: 1n, downPayment: 10_000_000n }, DEFAULT_PQ294)).toEqual(["markupCap"]);
+  });
+});
+
+describe("PQ-294 registry thresholds (J-4)", () => {
+  const mln = (n: number) => BigInt(n) * 1_000_000n;
+
+  it("asks for more than 500 mln and at least half in instalments", () => {
+    expect(registryNotice(mln(500) + 1n, mln(250) + 1n)).toBe("over");
+    expect(registryNotice(mln(600), mln(300))).toBe("over"); // exactly half is enough
+    expect(registryNotice(mln(500), mln(500))).toBe("near"); // exactly 500 mln is not above
+    expect(registryNotice(mln(600), mln(300) - 1n)).toBe("near");
+  });
+
+  it("warns early only when both figures are close", () => {
+    expect(registryNotice(mln(400), mln(160))).toBe("near");
+    expect(registryNotice(mln(400) - 1n, mln(400) - 1n)).toBe("ok");
+    expect(registryNotice(mln(5_000), mln(2_000) - 1n)).toBe("ok");
+    expect(registryNotice(0n, 0n)).toBe("ok");
+    expect(registryNotice(-mln(1), 0n)).toBe("ok"); // more came back than was sold
+  });
+
+  it("knows where a quarter starts", () => {
+    expect(["2026-12-31", "2027-01-01", "2026-05-15", "2026-09-30"].map(quarterStart)).toEqual(["2026-10-01", "2027-01-01", "2026-04-01", "2026-07-01"]);
   });
 });
 

@@ -14,7 +14,8 @@ import {
   scheduleItems,
 } from "@/db/schema";
 import { agingOf } from "@/lib/dashboard";
-import { addDays, addMonthsClamped, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime } from "@/lib/dates";
+import { addDays, addMonthsClamped, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime, quarterStart } from "@/lib/dates";
+import { registryNotice } from "@/lib/installments";
 import { sum } from "@/lib/money";
 import { agreementOverdue, agreementPaid, itemPaid, nextDue, paidOf } from "@/server/services/agreements";
 import { audit, inTenant, LIST_LIMIT, outer } from "@/server/services/context";
@@ -251,6 +252,30 @@ export async function salesReport(actor: Membership, from: string, to: string) {
       topProducts,
       positions: topProducts[0]?.positions ?? 0,
     };
+  });
+}
+
+// Turnover and instalment sales of this quarter and the last one, against the thresholds of the Central Bank's
+// registry (PRD J-4, D-043). An estimate: instalment sales count with their markup in both figures, goods that came
+// back on the day they came back, and sales made outside this system are unknown.
+export async function quarterReport(actor: Membership, today = businessDate()) {
+  const current = quarterStart(today);
+  return inTenant(actor, async (tx) => {
+    const quarter = async (from: string) => {
+      const next = addMonthsClamped(from, 3);
+      const to = addDays(next, -1);
+      const { start, end } = dayRange(from, to);
+      const [sold] = await tx
+        .select({ cash: sql<string>`coalesce(sum(${sales.total}) filter (where ${sales.type} = 'cash'), 0)`.mapWith(big), installment: sumOf(agreements.total) })
+        .from(sales)
+        .leftJoin(agreements, eq(agreements.saleId, sales.id))
+        .where(and(ne(sales.status, "cancelled"), gte(sales.createdAt, start), lt(sales.createdAt, end)));
+      const [returned] = await tx.select({ total: sumOf(saleReturns.amount) }).from(saleReturns).where(and(gte(saleReturns.createdAt, start), lt(saleReturns.createdAt, end)));
+      const turnover = sold.cash + sold.installment - returned.total;
+      // By the draft of the Central Bank's procedure: the 20th of the month after the quarter.
+      return { from, to, turnover, installment: sold.installment, notice: registryNotice(turnover, sold.installment), applyBy: addDays(next, 19) };
+    };
+    return [await quarter(current), await quarter(addMonthsClamped(current, -3))];
   });
 }
 
