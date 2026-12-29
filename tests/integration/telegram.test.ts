@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/telegram/[tenantId]/route";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
-import { confirmAgreement } from "@/server/services/agreements";
+import { confirmAgreement, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { createCustomer, deleteCustomer, getCustomer } from "@/server/services/customers";
 import { recordPayment, reversePayment } from "@/server/services/payments";
@@ -234,6 +234,20 @@ describe("the daily job", () => {
     expect(sent(store.token)).toHaveLength(1);
     expect(sent(store.token)[0]).toMatchObject({ chat_id: chat });
     expect(plain(sent(store.token)[0].text)).toMatch(/ertaga .* 300 000 soʻm .*Test Store/);
+  });
+
+  // The page of a disputed agreement promises both (agreements.disputeLead).
+  it("leaves a disputed agreement out; the seller can still remind by hand", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    await remindersOn(store);
+    const { id, agreementId } = await debtor(store, "Disputing Customer");
+    await start(store, ++chat, id);
+    await setDisputed(store.owner, agreementId, true);
+    await runDailyJob(firstDue);
+    expect(sent(store.token)).toHaveLength(0);
+    expect(await code(remind(store.owner, agreementId))).toBe("done");
+    expect(sent(store.token)).toHaveLength(1);
   });
 
   it("asks for what is left when a part was paid between two tries", async () => {

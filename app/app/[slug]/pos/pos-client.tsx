@@ -97,7 +97,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
   const change = (k: string, patch: Partial<Line>) => {
     setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
     setSold([]);
-    setQuote(null);
+    if (!("serial" in patch)) setQuote(null); // a code changes no sum
   };
   const add = (h: Hit) => {
     setError(null);
@@ -141,7 +141,17 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
       } else if (r?.error) setError(r.error);
     });
 
-  const ready = (sold.length === 0 || resell) && lines.length > 0 && lines.every((l) => !l.isSerialized || l.serial.trim()) && cashPrice >= 0n && (type === "cash" || (customer && quote && !quote.blocked));
+  // The first thing still missing, said under the button; the other reasons to keep it off have a notice of their own.
+  const missing = lines.some((l) => l.isSerialized && !l.serial.trim())
+    ? errors("serialRequired")
+    : cashPrice < 0n
+      ? errors("discountInvalid")
+      : type === "installment" && !customer
+        ? t("needCustomer")
+        : type === "installment" && !quote && lines.length > 0
+          ? t("needQuote")
+          : null;
+  const ready = !missing && lines.length > 0 && (sold.length === 0 || resell) && (type === "cash" || !quote?.blocked);
 
   return (
     <div className="mt-4 grid grid-cols-1 gap-4 wide:grid-cols-5">
@@ -405,8 +415,7 @@ export function PosClient(props: { slug: string; defaultFirstDue: string }) {
         <button type="button" disabled={!ready || busy || !key} onClick={complete} className="btn-violet w-full py-3">
           {busy ? t("completing") : type === "cash" ? t("completeCash") : t("completeInstallment")}
         </button>
-        {type === "installment" && !customer && <p className="text-xs text-dim">{t("needCustomer")}</p>}
-        {type === "installment" && customer && !quote && lines.length > 0 && <p className="text-xs text-dim">{t("needQuote")}</p>}
+        {missing && <p className="text-xs text-dim">{missing}</p>}
       </section>
     </div>
   );

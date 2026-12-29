@@ -595,7 +595,7 @@
     "note": "Izoh",
     "paySubmit": "Toʻlovni qabul qilish",
     "dispute": "Nizo",
-    "disputeLead": "Nizoli shartnomaga eslatma yuborilmaydi.",
+    "disputeLead": "Nizoli shartnomaga eslatma avtomatik yuborilmaydi. Oʻzingiz qoʻlda yuborishingiz mumkin.",
     "disputeMark": "Nizoli deb belgilash",
     "disputeClear": "Nizoni yopish",
     "terms": "Shartlar",
