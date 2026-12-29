@@ -31,7 +31,7 @@ export async function Debt({ member, base, slug }: Props) {
           {r.overdueAgreements} / {r.activeAgreements}
         </Stat>
         {AGING.map((age) => (
-          <Stat key={age} label={t(`aging.${age}`)} note={`UZS · ${t("customerCount", { count: r.aging[age].customers.size })}`} look={r.aging[age].total > 0n ? LATE[age].look : "plain"}>
+          <Stat key={age} label={t(`aging.${age}`)} note={`UZS · ${t("customerCount", { count: r.aging[age].customers })}`} look={r.aging[age].total > 0n ? LATE[age].look : "plain"}>
             {formatUzs(r.aging[age].total)}
           </Stat>
         ))}

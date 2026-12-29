@@ -12,7 +12,6 @@ import { Card, CardHeader } from "@/components/ui";
 import { calendarRows, capitalize, dayChange, DUE_AHEAD, DUE_BACK, DUE_VIEW_COOKIE, greetingKey, VISIT_COOKIE } from "@/lib/dashboard";
 import { addDays, addMonthsClamped, formatDate, formatDateTime, formatNamed } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
-import { formatPhone } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { listPayments } from "@/server/services/payments";
 import { dashboard, dueCalendar } from "@/server/services/reports";
@@ -103,7 +102,6 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 store={member.tenant.name}
                 initial={jar.get(DUE_VIEW_COOKIE)?.value === "list" ? "list" : "calendar"}
                 {...calendar}
-                agreements={calendar.agreements.map((i) => ({ ...i, phoneText: formatPhone(i.phone) }))}
                 months={[0, 1, 2, 3].map((n) => {
                   const day = addMonthsClamped(calendar.from, n);
                   return { day, label: `${capitalize(formatNamed(day, "month", locale))} ${day.slice(0, 4)}` };

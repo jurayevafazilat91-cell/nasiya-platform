@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { agreements, customers, payments, productVariants, products, saleItems, scheduleItems } from "@/db/schema";
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { agreements, customers, paymentAllocations, paymentReversals, payments, productVariants, products, saleItems, scheduleItems } from "@/db/schema";
 import { businessDate } from "@/lib/dates";
 import { itemStatus } from "@/lib/installments";
 import { sum } from "@/lib/money";
@@ -23,6 +23,49 @@ export const agreementOverdue = (day: string | SQL) =>
   sql`(select coalesce(sum(si.amount - ${paidOf(sql`si.id`)}), 0) from installment_schedule_items si where si.agreement_id = ${outer(agreements.id)} and si.due_date < ${day})`.mapWith(toBig);
 // The oldest date with something still to pay.
 export const nextDue = sql<string | null>`(select min(si.due_date) from installment_schedule_items si where si.agreement_id = ${outer(agreements.id)} and si.amount > ${paidOf(sql`si.id`)})`;
+
+// The same figures for many agreements at once. The subqueries above are looked up per instalment, which takes
+// seconds in a store with thousands of agreements; here the allocations are read once and joined.
+export const paidItems = (tx: Tx) =>
+  tx
+    .select({
+      itemId: paymentAllocations.itemId,
+      paid: sql`sum(${paymentAllocations.amount})`.as("paid"),
+      at: sql`max(${payments.receivedAt})`.as("paid_at"), // of the last payment that counts
+    })
+    .from(paymentAllocations)
+    // An outer join, so that the database leaves payments out when nobody asks for `at`.
+    .leftJoin(payments, eq(payments.id, paymentAllocations.paymentId))
+    .leftJoin(paymentReversals, eq(paymentReversals.paymentId, paymentAllocations.paymentId))
+    .where(isNull(paymentReversals.paymentId))
+    .groupBy(paymentAllocations.itemId)
+    .as("paid_items");
+
+export const owed = inArray(agreements.status, ["active", "disputed"]);
+
+// Every agreement that is owed or was paid off: `overdue` is what agreementOverdue gives, `nextDue` the oldest date
+// with something still to pay, `oldest` the same when it has passed.
+export function balances(tx: Tx, today: string) {
+  const p = paidItems(tx);
+  const left = sql`(${scheduleItems.amount} - coalesce(${p.paid}, 0))`;
+  const late = sql`${scheduleItems.dueDate} < ${today}`;
+  return tx
+    .select({
+      id: agreements.id,
+      customerId: agreements.customerId,
+      total: agreements.total,
+      paid: sql`coalesce(sum(${p.paid}), 0)`.mapWith(toBig).as("agreement_paid"),
+      overdue: sql`coalesce(sum(${left}) filter (where ${late}), 0)`.mapWith(toBig).as("overdue"),
+      oldest: sql<string | null>`min(${scheduleItems.dueDate}) filter (where ${late} and ${left} > 0)`.as("oldest"),
+      nextDue: sql<string | null>`min(${scheduleItems.dueDate}) filter (where ${left} > 0)`.as("next_due"),
+    })
+    .from(agreements)
+    .innerJoin(scheduleItems, eq(scheduleItems.agreementId, agreements.id))
+    .leftJoin(p, eq(p.itemId, scheduleItems.id))
+    .where(owed)
+    .groupBy(agreements.id)
+    .as("balances");
+}
 
 export type AgreementView = "pending" | "active" | "overdue" | "completed" | "disputed" | "cancelled";
 

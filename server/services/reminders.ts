@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, notInArray, sql } from "drizzle-orm";
 import { agreements, customers, memberships, outbox, scheduleItems, telegramBots, tenantSlugs, tenants } from "@/db/schema";
 import { firstToAsk } from "@/lib/assistant";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
@@ -40,13 +40,13 @@ async function queueReminders(tx: Tx, tenantId: string, today: string, totals: J
         .from(scheduleItems)
         .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
         .innerJoin(customers, eq(customers.id, agreements.customerId))
-        .where(and(eq(agreements.status, "active"), lte(scheduleItems.dueDate, addDays(today, 1)), sql`${itemPaid} < ${scheduleItems.amount}`));
+        .where(and(eq(agreements.status, "active"), inArray(scheduleItems.dueDate, RULES.map((r) => addDays(today, r.days))), sql`${itemPaid} < ${scheduleItems.amount}`));
   const wanted: string[] = [];
   for (const i of open) {
-    const rule = RULES.find((r) => addDays(today, r.days) === i.dueDate)?.rule;
+    const rule = RULES.find((r) => addDays(today, r.days) === i.dueDate)!.rule;
     // Only with the customer's consent and a channel that reaches them.
     const channel = i.consent.telegram && i.chatId && bot ? "telegram" : i.consent.sms && smsEnabled() ? "sms" : null;
-    if (!rule || !channel) continue;
+    if (!channel) continue;
     const dedupeKey = `${i.id}:${rule}:${i.dueDate}`;
     wanted.push(dedupeKey);
     const queued = await tx

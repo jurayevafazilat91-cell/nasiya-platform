@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { agreements, productVariants, regulatoryParameters, scheduleItems } from "@/db/schema";
 import { addDays, addMonthsClamped, businessDate } from "@/lib/dates";
 import { withCheckDigit } from "@/lib/imei";
 import { withContext } from "@/server/db";
-import { confirmAgreement, getAgreement, setDisputed } from "@/server/services/agreements";
+import { agreementOverdue, agreementPaid, balances, confirmAgreement, getAgreement, nextDue, owed, setDisputed } from "@/server/services/agreements";
 import { createProduct, searchForSale } from "@/server/services/catalog";
 import { inTenant, ServiceError } from "@/server/services/context";
 import { createCustomer, deleteCustomer, getCustomer, listCustomers, mergeCustomers } from "@/server/services/customers";
@@ -656,9 +656,9 @@ describe("reports (PRD J)", () => {
     await pay(oldest, 100_000n, "cash");
 
     const { aging, worst, overdue } = await receivablesReport(store);
-    expect([aging.d1_7.total - before.total, aging.d1_7.customers.size - before.customers.size]).toEqual([600_000n, 1]);
-    expect([aging.d8_30.total, aging.d8_30.customers.size]).toEqual([300_000n, 1]);
-    expect([aging.d31.total, aging.d31.customers.size]).toEqual([200_000n, 1]);
+    expect([aging.d1_7.total - before.total, aging.d1_7.customers - before.customers]).toEqual([600_000n, 1]);
+    expect([aging.d8_30.total, aging.d8_30.customers]).toEqual([300_000n, 1]);
+    expect([aging.d31.total, aging.d31.customers]).toEqual([200_000n, 1]);
     expect(aging.d1_7.total + aging.d8_30.total + aging.d31.total).toBe(overdue);
     expect(worst.find((w) => w.id === oldest)).toMatchObject({ customerName: "Late Long", daysLate: 31, overdue: 200_000n, due: 200_000n, telegram: false, disputed: false });
   });
@@ -753,14 +753,22 @@ describe("today at a glance (PRD B-1)", () => {
 
   it("puts payments on the calendar: what is due as one bar, each later one on its day, paid ones on the day of the payment", async () => {
     const id = await due([-70, -10, -3, 20]); // four of 75 000
-    const of = async (agreement = id) => (await dueCalendar(store)).agreements.find((a) => a.id === agreement);
-    const bars = async (agreement = id) => (await of(agreement))?.payments.map((p) => [p.seq, p.amount, p.dueDate, p.paidOn]);
     const day = (n: number) => addDays(today, n);
-    expect(await of()).toMatchObject({ customerName: "Due Customer", phone: "998900000077", product: "Kettle", count: 4, disputed: false, telegram: false });
-    expect(await bars()).toEqual([[1, 225_000n, day(-70), null], [4, 75_000n, day(20), null]]);
+    // Without a day: the ones around today, as the page opens. Otherwise the fifteen that begin on it.
+    const of = async (agreement = id, first?: string) => (await dueCalendar(store, first)).agreements.find((a) => a.id === agreement);
+    const bars = async (agreement = id, first?: string) => (await of(agreement, first))?.payments.map((p) => [p.seq, p.amount, p.dueDate, p.paidOn]);
+    expect(await of()).toMatchObject({ customerName: "Due Customer", phone: "998900000077", phoneText: "+998 90 000 00 77", product: "Kettle", count: 4, disputed: false, telegram: false });
+    expect(await bars()).toEqual([[1, 225_000n, day(-70), null]]);
+    // In later days too it says what has to be paid first; in earlier ones the debt is the whole of it.
+    expect(await bars(id, day(10))).toEqual([[1, 225_000n, day(-70), null], [4, 75_000n, day(20), null]]);
+    expect(await bars(id, day(-60))).toEqual([[1, 225_000n, day(-70), null]]);
+    expect(await bars(id, day(-80))).toEqual([[1, 225_000n, day(-70), null]]);
+    expect(await bars(id, day(-100))).toBeUndefined(); // before it was due
+    expect(await bars(id, day(21))).toBeUndefined();
 
     const first = await pay(id, 100_000n); // the first instalment and a part of the second
-    expect(await bars()).toEqual([[1, 75_000n, day(-70), today], [2, 125_000n, day(-10), null], [4, 75_000n, day(20), null]]);
+    expect(await bars()).toEqual([[1, 75_000n, day(-70), today], [2, 125_000n, day(-10), null]]);
+    expect(await bars(id, day(10))).toEqual([[2, 125_000n, day(-10), null], [4, 75_000n, day(20), null]]);
     await adminQuery("update payments set created_at = created_at - interval '2 days' where id = $1", [first.id]);
     await pay(id, 200_000n); // the rest in one go: one bar for the day
     expect(await bars()).toEqual([[1, 75_000n, day(-70), day(-2)], [4, 200_000n + 25_000n, day(-10), today]]);
@@ -769,12 +777,15 @@ describe("today at a glance (PRD B-1)", () => {
     expect((await bars())!.filter((b) => b[3] === day(-2))).toEqual([]);
 
     expect(await bars(await due([0]))).toEqual([[1, 300_000n, today, null]]);
-    expect(await bars(await due([100]))).toBeUndefined(); // later than the calendar shows
+    const later = await due([100]);
+    expect(await bars(later)).toBeUndefined();
+    expect(await bars(later, day(90))).toEqual([[1, 300_000n, day(100), null]]);
     expect(await bars(await due([5], { confirm: false }))).toBeUndefined();
     const longAgo = await due([-5]);
     const old = await pay(longAgo, 300_000n);
     await adminQuery("update payments set created_at = created_at - interval '100 days' where id = $1", [old.id]);
     expect(await bars(longAgo)).toBeUndefined();
+    expect(await bars(longAgo, day(-105))).toEqual([[1, 300_000n, day(-5), day(-100)]]);
 
     const c = await dueCalendar(store);
     const month = `${today.slice(0, 8)}01`;
@@ -790,6 +801,38 @@ describe("today at a glance (PRD B-1)", () => {
       terms: { markup: 0n, downPayment: 100_000n, count: 1, firstDue: addDays(today, 5), downMethod: "cash" },
     });
     await confirmAgreement(store, sale.agreementId!, true);
-    expect((await dueCalendar(store)).agreements.find((a) => a.id === sale.agreementId)!.payments.map((p) => p.amount)).toEqual([200_000n]);
+    expect((await dueCalendar(store, today)).agreements.find((a) => a.id === sale.agreementId)!.payments.map((p) => p.amount)).toEqual([200_000n]);
+  });
+
+  it("gives the same figures for all agreements at once as for each on its own", async () => {
+    const partly = await due([-20, -5, 0, 25]);
+    await pay(partly, 100_000n);
+    const undone = await pay(partly, 60_000n);
+    await reversePayment(store, undone.id, "Mistake");
+    await pay(await due([-3, 27]), 300_000n); // all of it
+    await due([12]); // nothing yet
+    const { together, apart } = await inTenant(store, async (tx) => {
+      const b = balances(tx, today);
+      return {
+        together: await tx.select({ id: b.id, paid: b.paid, overdue: b.overdue, next: sql<string | null>`${b.nextDue}::text` }).from(b).orderBy(b.id),
+        apart: await tx.select({ id: agreements.id, paid: agreementPaid, overdue: agreementOverdue(today), next: sql<string | null>`${nextDue}::text` }).from(agreements).where(owed).orderBy(agreements.id),
+      };
+    });
+    expect(together.length).toBeGreaterThan(5);
+    expect(together).toEqual(apart);
+    expect(together.find((b) => b.id === partly)).toMatchObject({ paid: 100_000n, overdue: 50_000n, next: addDays(today, -5) });
+    const d = await dashboard(store);
+    expect([d.overdue, d.overdueAgreements, d.agreements]).toEqual([apart.reduce((s, a) => s + a.overdue, 0n), apart.filter((a) => a.overdue > 0n).length, apart.length]);
+  });
+
+  // The calendar used to stop at 2 000 instalments, the oldest first: a large store did not see who pays today.
+  it("hides nobody behind thousands of old debts", async () => {
+    const [old, todays, soon] = [await due([-300]), await due([0]), await due([3])];
+    await adminQuery(`set session_replication_role = replica;
+      insert into installment_schedule_items (tenant_id, agreement_id, seq, due_date, amount)
+      select tenant_id, agreement_id, 100 + n, due_date, 1 from installment_schedule_items, generate_series(1, 2100) n where agreement_id = '${old}'`);
+    const { agreements: shown } = await dueCalendar(store);
+    const amounts = (id: string) => shown.find((a) => a.id === id)?.payments.map((p) => p.amount);
+    expect([amounts(old), amounts(todays), amounts(soon)]).toEqual([[302_100n], [300_000n], [300_000n]]);
   });
 });

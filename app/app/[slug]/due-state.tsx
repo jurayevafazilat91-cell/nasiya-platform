@@ -8,7 +8,7 @@ import type { DueAgreement } from "@/server/services/reports";
 
 // What the calendar, the list and the details of "who has to pay" share.
 
-export type Row = ReturnType<typeof calendarRows<DueAgreement & { phoneText: string }>>[number];
+export type Row = ReturnType<typeof calendarRows<DueAgreement>>[number];
 export type Bar = Row["bars"][number];
 export type Picked = { id: string; seq: number };
 

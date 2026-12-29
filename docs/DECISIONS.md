@@ -289,7 +289,7 @@ Replaces the last line of D-025: reminders now have a real channel.
 - **What a bar means.** It begins three days before the due day, when the list first names the debt, and ends on that day, or today while the debt is late. So a longer red bar is a longer delay. The picture gives colours to people; here a colour is a state, as everywhere else in the store.
 - **Dark, not white** as in the picture: the rest of the store is dark (D-027).
 - **Order.** Debts take the first lanes and paid bars fill the gaps, because only eight lanes show until "show all" is pressed.
-- shortcut: four months and 2 000 instalments are loaded at once; load month by month for a larger store.
+- ~~shortcut: four months and 2 000 instalments are loaded at once.~~ Replaced by D-051: with about 630 open agreements it began to hide who pays next.
 
 ## D-037 — A row per agreement, a board and a card with actions (2026-12-26, requested by the owner with two pictures)
 
@@ -422,3 +422,11 @@ Replaces "no model is connected yet" of D-040. The brief is the owner's AI route
 - **An agreement's number** is known as it is written or said ("12-shartnoma", "oʻn ikkinchi shartnoma", "по 12-му договору"), by code. A lone word ("ikkinchi shartnoma") is left alone: it may be somebody's second agreement.
 - **The answer comes in the language of the question**, not of the site: code tells them apart by the letters and by the words sellers ask with. Where the question says nothing ("№12?", "iPhone 15?"), the site's language stays.
 - **Tried** in Chrome on a computer with a synthetic voice, and by the owner on a Samsung phone. Chrome does not say when it lacks a language and may write in another one.
+
+## D-051 — The calendar loads the days on screen, debts are added up in one pass (2026-12-30, after a load test)
+
+Measured on a scratch database of 22 synthetic stores, 52 000 agreements and 303 000 payments.
+
+- **The fault.** The calendar read at most 2 000 instalments, the oldest first and without a word about the rest. In a store of 2 000 agreements it named none of the three who paid that day, and Tally, which reads the same rows, repeated it.
+- **Fifteen days at a time, without a limit.** The page brings the days around today; others come from the server when they are opened (`calendarAction`). Until then the days on screen stay, so an empty calendar always means that nobody has to pay.
+- **One pass over the allocations** (`paidItems`, `balances` in agreements.ts) instead of a lookup per instalment, for the start page, the debt report, the daily list and Tally. In the store of 2 000 agreements the figures of the start page take 36 ms instead of 492, its calendar 75 instead of 705; with 10 000 agreements 299 instead of 2 716 and 356 instead of 2 800. A single agreement or customer still uses the subqueries: there they are faster. A test keeps the two ways equal.
