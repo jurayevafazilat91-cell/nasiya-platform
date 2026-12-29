@@ -216,6 +216,22 @@ describe("what a model is told", () => {
     expect(text.replaceAll("\u00a0", " ")).toContain("№12, 1 200 000 UZS, 2026-12-20, 9 days late, disputed");
     expect(text).not.toMatch(/Karimov|Ali|99890/);
   });
+
+  it("puts the late ones and today's together, apart from those whose day comes later", () => {
+    const counted = { salesTotal: 0n, salesCount: 0, collected: 0n, cash: 0n, receivable: 0n, overdue: 0n, overdueAgreements: 0, activeAgreements: 0 };
+    const one = (number: number, dueDate: string, amount: bigint) => ({ id: `${number}`, number, disputed: false, customerId: `${number}`, customerName: "Demo", phone: "", payments: [{ seq: 1, dueDate, amount, paidOn: null }] });
+    const told = (...list: ReturnType<typeof one>[]) => assistantContext(assistantFacts(list, "2026-12-29", "Demo"), counted).replaceAll("\u00a0", " ");
+    const text = told(one(1, "2026-12-15", 1_500_000n), one(2, "2026-12-29", 1_000_000n), one(3, "2026-12-31", 700_000n));
+    expect(text).toContain("due today together: 2 500 000 UZS, 2 agreements");
+    expect(text).toMatch(/money from today: [^\n]+\n№1, [^\n]+\n№2, [^\n]+\nNot to be asked today[^\n]+\n№3, [^\n]+$/);
+    expect(text).toContain("Due tomorrow (2026-12-30): nobody\n");
+    expect(told(one(4, "2026-12-30", 700_000n), one(5, "2026-12-30", 300_000n))).toContain("Due tomorrow (2026-12-30): 1 000 000 UZS, 2 agreements: №4, №5\n");
+    expect(told(one(3, "2026-12-31", 700_000n))).toMatch(/Nobody has to pay today\.\nNot to be asked today[^\n]+\n№3/);
+    // More than fit: the late and today's come first, and it is said how many are left out.
+    const many = told(...Array.from({ length: 70 }, (_, i) => one(i + 1, "2026-12-20", 1_000n)), one(99, "2026-12-31", 1n));
+    expect(many).toContain("the first 60 of 70");
+    expect(many.match(/^№/gm)).toHaveLength(60);
+  });
 });
 
 describe("what is believed of its answer", () => {

@@ -60,6 +60,15 @@ const MAX_ROWS = 60; // about 2 000 tokens, a quarter of what the smallest free 
 export function assistantContext(facts: Facts, f: Figures) {
   const all = [...facts.overdue.rows, ...facts.due.rows, ...facts.upcoming.rows];
   const uzs = (n: bigint) => `${formatUzs(n)} UZS`;
+  const line = (r: FactRow) => {
+    const late = daysBetween(r.dueDate, facts.today);
+    return `№${r.number}, ${uzs(r.amount)}, ${r.dueDate}, ${late > 0 ? `${late} days late` : late === 0 ? "due today" : `in ${-late} days`}${r.disputed ? ", disputed" : ""}`;
+  };
+  // Counted here: asked whom to take money from today, a model named those due today and forgot the late ones.
+  const now = facts.overdue.rows.length + facts.due.rows.length;
+  const rows = all.slice(0, MAX_ROWS).map(line);
+  const tomorrow = addDays(facts.today, 1);
+  const next = facts.upcoming.rows.filter((r) => r.dueDate === tomorrow);
   return [
     `Today: ${facts.today}`,
     `Sales today: ${uzs(f.salesTotal)}, ${f.salesCount} sales`,
@@ -67,13 +76,13 @@ export function assistantContext(facts: Facts, f: Figures) {
     `Cash today: ${uzs(f.cash)}`,
     `All open debt: ${uzs(f.receivable)}, ${f.activeAgreements} agreements`,
     `Overdue debt: ${uzs(f.overdue)}, ${f.overdueAgreements} agreements`,
-    `Due today: ${uzs(facts.due.total)}, ${facts.due.customers} customers`,
-    `Due in the next ${DUE_AHEAD} days: ${uzs(facts.upcoming.total)}, ${facts.upcoming.customers} customers`,
-    `Agreements to collect from (number, sum to take now, due date, state)${all.length > MAX_ROWS ? `, the first ${MAX_ROWS} of ${all.length}` : ""}:`,
-    ...all.slice(0, MAX_ROWS).map((r) => {
-      const late = daysBetween(r.dueDate, facts.today);
-      return `№${r.number}, ${uzs(r.amount)}, ${r.dueDate}, ${late > 0 ? `${late} days late` : late === 0 ? "due today" : `in ${-late} days`}${r.disputed ? ", disputed" : ""}`;
-    }),
+    `To take today, from the late ones and from those due today together: ${uzs(facts.overdue.total + facts.due.total)}, ${now} agreements`,
+    `Of it due only today: ${uzs(facts.due.total)}, ${facts.due.customers} customers`,
+    `Due in the next ${DUE_AHEAD} days, not today: ${uzs(facts.upcoming.total)}, ${facts.upcoming.customers} customers`,
+    `Due tomorrow (${tomorrow}): ${next.length ? `${uzs(sum(next.map((r) => r.amount)))}, ${next.length} agreements: ${next.slice(0, MAX_ROWS).map((r) => `№${r.number}`).join(", ")}` : "nobody"}`,
+    `Who pays after ${addDays(facts.today, DUE_AHEAD)} is not known here.`,
+    ...(now ? [`Agreements to take money from today: every late one and every one due today${now > MAX_ROWS ? `, the first ${MAX_ROWS} of ${now}` : ""} (number, sum to take now, due date, state):`, ...rows.slice(0, now)] : ["Nobody has to pay today."]),
+    ...(rows.length > now ? [`Not to be asked today, the day comes later${all.length > MAX_ROWS ? `, the first ${MAX_ROWS - now} of ${facts.upcoming.rows.length}` : ""}:`, ...rows.slice(now)] : []),
   ].join("\n");
 }
 
