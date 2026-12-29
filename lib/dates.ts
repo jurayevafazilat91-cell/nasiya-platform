@@ -41,6 +41,12 @@ export function addMonthsClamped(date: string, months: number): string {
   return iso(new Date(Date.UTC(year, month - 1, Math.min(d, daysInMonth(year, month)))));
 }
 
+// First day of the calendar quarter of `date`.
+export function quarterStart(date: string): string {
+  const [y, m] = split(date);
+  return iso(new Date(Date.UTC(y, m - 1 - ((m - 1) % 3), 1)));
+}
+
 export function addDays(date: string, days: number): string {
   const [y, m, d] = split(date);
   return iso(new Date(Date.UTC(y, m - 1, d + days)));

@@ -814,7 +814,19 @@
     "worstLead": "{count} ta faol kechikkan shartnoma",
     "days": "{count} kun",
     "overdueSum": "Kechikkan summa",
-    "action": "Amal"
+    "action": "Amal",
+    "registry": "Markaziy bank reyestri chegarasi",
+    "registryLead": "PQ-294, chorak {range} · taxminiy hisob",
+    "turnover": "Chorakdagi savdo",
+    "turnoverLimit": "chegara: {sum} dan koʻp",
+    "installmentShare": "Nasiya ulushi",
+    "shareLimit": "chegara: {percent}% yoki koʻproq",
+    "lastQuarter": "Oʻtgan chorak ({range}): {sum} UZS, nasiya {percent}%",
+    "registryNotice": {
+      "near": "{range}: savdo chegaraga yaqin. Ikkala chegaraga yetilsa, Markaziy bank reyestriga kirish talab qilinishi mumkin.",
+      "over": "{range}: ikkala chegaraga ham yetildi. Qoida 01.01.2027 dan amal qiladi, tartib loyihasida ariza muddati {date}. Yurist yoki buxgalterdan maslahat oling."
+    },
+    "registryNote": "Nasiya ustamasi bilan, qaytarilgan tovarlarsiz. Dasturga kiritilmagan savdolar hisobga olinmagan, rasmiy aylanma soliq hisobotida."
   },
   "portal": {
     "kicker": "Mijoz kabineti",

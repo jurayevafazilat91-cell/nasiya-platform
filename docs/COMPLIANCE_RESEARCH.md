@@ -61,10 +61,10 @@ Key clauses as read on lex.uz (Russian text, our English summary):
 | 3(ж)(iv) | Early repayment in full or part at any time without penalty or commission | F-5 |
 | 3(ж)(v) | Max term 12 months; longer = consumer credit | Warning F-4 |
 | 3(и) | Operators: digital identification, credit-bureau exchange, Central Bank debt-burden limits | Not in MVP (D-003) |
-| 3(к) | Organizations giving commodity consumer credit, quarterly turnover > 500 mln UZS and installment share ≥ 50% (except manufacturers): must register in the Central Bank registry and meet operator requirements | Monitor J-4 and notice; D-003 |
+| 3(к) | Organizations giving commodity consumer credit, quarterly turnover > 500 mln UZS and installment share ≥ 50% (except manufacturers): must register in the Central Bank registry and meet operator requirements | Monitor J-4 in the reports, tab "Savdo" (D-043) |
 | 4 | From 01.01.2027, commodity-credit organizations need not report contracts up to 3 BHM to credit bureaus | Implies reporting may be expected above 3 BHM (Inferred) → counsel |
 | 6(б) | Base price, commission/markup and full cost shown in same-size letters at points of sale and on e-commerce platforms | Storefront S-1 and POS disclosure F-3 |
-| 7(б) | Central Bank and Tax Committee to define by 01.12.2026 how to identify organizations subject to registration | Status not checked — follow up |
+| 7(б) | Central Bank and Tax Committee to define by 01.12.2026 how to identify organizations subject to registration | Checked 2026-12-29: a draft of the Central Bank's procedure (project 11669, discussion closed 2026-12-01); no source reports its adoption. By the draft the organization works out its share each quarter as instalment turnover with its income ÷ all turnover (Tax Code Art. 239) × 100 and applies by the 20th of the month after the quarter; the Tax Committee sends its own list by the 15th. Open for counsel: whether Q4 2026 counts, whether sole traders are covered |
 
 Whether a retailer's own installment sale counts as "commodity consumer credit" (товарный потребительский кредит) for clause 3(к) is a legal question (Q-L1…Q-L2, G2).
 

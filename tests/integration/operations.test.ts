@@ -13,7 +13,7 @@ import { getPayment, insertPayment, recordPayment, refundCredit, reversePayment,
 import { issuePortalLink, portalView, revokePortalLinks, verifyPortal } from "@/server/services/portal";
 import { runDailyJob } from "@/server/services/reminders";
 import { cancelInstallmentSale, completeSale, getSale, returnSaleLines, termsHash } from "@/server/services/sales";
-import { collectionsReport, dashboard, dueCalendar, dueRows, exportCsv, receivablesReport, salesReport } from "@/server/services/reports";
+import { collectionsReport, dashboard, dueCalendar, dueRows, exportCsv, quarterReport, receivablesReport, salesReport } from "@/server/services/reports";
 import { getStoreSettings, updateStoreSettings } from "@/server/services/settings";
 import { actor, adminQuery, createTenant, expectPgError } from "../helpers";
 
@@ -561,6 +561,46 @@ describe("reports (PRD J)", () => {
     expect(r.topProducts.map((p) => [p.name, p.qty, p.revenue])).toEqual([["Kettle", 1, 300_000n], ["Lamp", 2, 200_000n]]);
     expect(r.byDay.map((d) => [d.day, d.count, d.total])).toEqual([[addDays(today, -2), 0, 0n], [yesterday, 1, 300_000n], [today, 2, 500_000n]]);
     expect(r.byDay[1].customerName).toBe("Day Buyer");
+  });
+
+  it("adds up a quarter's turnover and its instalment share (J-4)", async () => {
+    const own = await createTenant();
+    const shop = await actor(own.userId, own.slug);
+    await createProduct(shop, { name: "Fridge", brand: null, category: null, isSerialized: false, warrantyMonths: null }, { name: "", sku: "RF-1", barcode: null, price: 1_000_000n, cost: 1n });
+    const [{ variantId }] = await searchForSale(shop, "RF-1");
+    const { id: buyer } = (await createCustomer(shop, { fullName: "Quarter", phone: "998900000083", phone2: null, address: null, notes: null, consent: { telegram: false, sms: false } })) as { id: string };
+    const at = (table: "sales" | "sale_returns", column: "id" | "sale_id", id: string, time: string) => adminQuery(`update ${table} set created_at = $2 where ${column} = $1`, [id, time]);
+    const sell = async (qty: number, time: string, markup?: bigint) => {
+      const lines = [{ variantId, qty, discount: 0n }];
+      const sale = await completeSale(shop, markup === undefined
+        ? { type: "cash", method: "cash", lines, idempotencyKey: key() }
+        : { customerId: buyer, type: "installment", lines, idempotencyKey: key(), terms: { markup, downPayment: 0n, count: 3, firstDue: addMonthsClamped(today, 1), downMethod: "cash" } });
+      await at("sales", "id", sale.id, time);
+      return sale.id;
+    };
+    const day = "2026-11-15";
+    expect(await quarterReport(shop, day)).toEqual([
+      { from: "2026-10-01", to: "2026-12-31", turnover: 0n, installment: 0n, notice: "ok", applyBy: "2027-01-20" },
+      { from: "2026-07-01", to: "2026-09-30", turnover: 0n, installment: 0n, notice: "ok", applyBy: "2026-10-20" },
+    ]);
+
+    // Midnight in Tashkent is 19:00 UTC of the day before.
+    await sell(7, "2026-09-30T18:59:59Z");
+    await sell(200, "2026-09-30T19:00:00Z");
+    await sell(250, "2026-12-31T18:59:59Z", 50_000_000n); // the markup is part of the sale
+    await sell(900, "2026-12-31T19:00:00Z");
+    await cancelInstallmentSale(shop, await sell(90, "2026-11-01T10:00:00Z", 0n), "Mistake");
+    expect(await quarterReport(shop, day)).toMatchObject([
+      { turnover: 500_000_000n, installment: 300_000_000n, notice: "near" },
+      { turnover: 7_000_000n, installment: 0n, notice: "ok" },
+    ]);
+
+    // Goods that came back count on the day they came back, as in the other reports.
+    const extra = await sell(1, "2026-11-02T10:00:00Z");
+    expect(await quarterReport(shop, day)).toMatchObject([{ turnover: 501_000_000n, notice: "over" }, {}]);
+    await returnSaleLines(shop, extra, [(await getSale(shop, extra)).lines[0].id], "Faulty");
+    await at("sale_returns", "sale_id", extra, "2026-11-03T10:00:00Z");
+    expect(await quarterReport(shop, day)).toMatchObject([{ turnover: 500_000_000n, notice: "near" }, {}]);
   });
 
   it("splits the money by method so that the parts are the total", async () => {

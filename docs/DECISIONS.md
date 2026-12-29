@@ -353,3 +353,12 @@ The section "Hisobot" follows the pictures: one head card (headline, period, tab
 - **"Eslatma" opens the text first**, then the ways to send it: the same `Reminder` as on the start page, so nothing is sent by one press.
 - **"Barchasi yakunlangan"** appears only when every sale of the period is listed and completed.
 - **Not taken from the pictures**: the menu entry "Nasiya" (removed in D-039) and the monospaced figures (the site has one font, with figures of equal width).
+
+## D-043 — Quarterly monitor of the registry thresholds (2026-12-29, promised in D-003)
+
+PQ-294 3(к): an organization whose turnover for a quarter is above 500 mln UZS and whose instalment sales are 50% of it or more has to be in the Central Bank's registry from 2027-01-01. The reports show both figures for this quarter and the last one.
+
+- **An estimate, and the card says so.** Official turnover follows the Tax Code and includes sales made outside this system.
+- **The markup counts** in the instalment sales and in the turnover alike, so the share never passes 100%. Goods that came back count on the day they came back, cancelled sales not at all, as in the other reports.
+- **The notice** comes early: from 80% of the turnover together with a 40% share. It never says that the store must register, only that the thresholds were reached and whom to ask.
+- **The deadline** (20th of the month after the quarter) is from the draft of the procedure and is shown as such. When the procedure is adopted, compare it with `registryNotice` in `lib/installments.ts` and `quarterReport` in `server/services/reports.ts`.

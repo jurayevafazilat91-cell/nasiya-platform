@@ -7,15 +7,16 @@ import { Avatar, Badge, Card, CardHeader, table } from "@/components/ui";
 import { formatDate, formatDateTime, formatRange } from "@/lib/dates";
 import { formatUzs, share, sum } from "@/lib/money";
 import { LIST_LIMIT } from "@/server/services/context";
-import { salesReport } from "@/server/services/reports";
+import { quarterReport, salesReport } from "@/server/services/reports";
 import { listSales } from "@/server/services/sales";
 import { Limited, Meter, Parts, type Props, Split, Stat, Stats } from "./parts";
+import { Registry } from "./registry";
 
 const DAYS = 14; // columns of the chart
 const BEST = 5; // days named below it
 
 export async function Sales({ member, base, from, to }: Props) {
-  const [t, s, c, o, r, list] = await Promise.all([getTranslations("reports"), getTranslations("sales"), getTranslations("common"), getTranslations("overview"), salesReport(member, from, to), listSales(member, { from, to })]);
+  const [t, s, c, o, r, list, quarters] = await Promise.all([getTranslations("reports"), getTranslations("sales"), getTranslations("common"), getTranslations("overview"), salesReport(member, from, to), listSales(member, { from, to }), quarterReport(member)]);
   const typeOf = (type: "installment" | "cash") => r.byType.find((x) => x.type === type) ?? { count: 0, total: 0n };
   const lately = r.byDay.slice(-DAYS);
   const best = lately.filter((d) => d.count > 0).sort((a, b) => (a.total < b.total ? 1 : a.total > b.total ? -1 : 0));
@@ -45,8 +46,8 @@ export async function Sales({ member, base, from, to }: Props) {
       </Stats>
       <Split
         side={
-          r.count > 0 && (
-            <>
+          <>
+            {r.count > 0 && (
               <Card>
                 <CardHeader title={t("byType")} action={<span className="text-sm text-soft"><Uzs value={sum(r.byType.map((x) => x.total))} strong /></span>} />
                 <Parts
@@ -56,47 +57,48 @@ export async function Sales({ member, base, from, to }: Props) {
                   ]}
                 />
               </Card>
-              {from !== to && (
-                <Card>
-                  <CardHeader
-                    title={t("byDay")}
-                    subtitle={t("byDayLead", { count: lately.length, range: formatRange(lately[0].day, to) })}
-                    action={<Badge tone="violet"><Uzs value={sum(lately.map((d) => d.total))} /></Badge>}
+            )}
+            {r.count > 0 && from !== to && (
+              <Card>
+                <CardHeader
+                  title={t("byDay")}
+                  subtitle={t("byDayLead", { count: lately.length, range: formatRange(lately[0].day, to) })}
+                  action={<Badge tone="violet"><Uzs value={sum(lately.map((d) => d.total))} /></Badge>}
+                />
+                <div className="rounded-xl border border-line bg-canvas p-3">
+                  <DayBars
+                    bars={lately.map((d) => ({
+                      label: d.day.slice(8),
+                      value: Number(d.total),
+                      tip: (
+                        <>
+                          <span className="block text-dim">{formatDate(d.day)}</span>
+                          <span className="mt-1 block text-white tabular-nums">{formatUzs(d.total)} UZS</span>
+                          {d.count > 0 && <span className="mt-1 block text-dim">{t("saleCount", { count: d.count })}</span>}
+                        </>
+                      ),
+                    }))}
+                    summary={lately.map((d) => `${formatDate(d.day)}: ${formatUzs(d.total)} UZS`).join(", ")}
                   />
-                  <div className="rounded-xl border border-line bg-canvas p-3">
-                    <DayBars
-                      bars={lately.map((d) => ({
-                        label: d.day.slice(8),
-                        value: Number(d.total),
-                        tip: (
-                          <>
-                            <span className="block text-dim">{formatDate(d.day)}</span>
-                            <span className="mt-1 block text-white tabular-nums">{formatUzs(d.total)} UZS</span>
-                            {d.count > 0 && <span className="mt-1 block text-dim">{t("saleCount", { count: d.count })}</span>}
-                          </>
-                        ),
-                      }))}
-                      summary={lately.map((d) => `${formatDate(d.day)}: ${formatUzs(d.total)} UZS`).join(", ")}
-                    />
-                    <p className="mt-3 flex justify-between gap-2 border-t border-line pt-2.5 text-[11px] text-dim tabular-nums">
-                      <span>{formatDate(lately[0].day).slice(0, 5)}</span>
-                      {best.length > 0 && <span className="text-center">{t("bestDay", { day: formatDate(best[0].day).slice(0, 5), sum: short(Number(best[0].total)) })}</span>}
-                      <span>{formatDate(to).slice(0, 5)}</span>
-                    </p>
-                  </div>
-                  <ul className="mt-2 space-y-1.5">
-                    {best.slice(0, BEST).map((d) => (
-                      <li key={d.day} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-xs">
-                        <span className="font-medium tabular-nums">{formatDate(d.day)}</span>
-                        <span className="truncate text-center text-dim">{d.count === 1 ? buyer(d.customerName) : t("saleCount", { count: d.count })}</span>
-                        <Uzs value={d.total} strong />
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              )}
-            </>
-          )
+                  <p className="mt-3 flex justify-between gap-2 border-t border-line pt-2.5 text-[11px] text-dim tabular-nums">
+                    <span>{formatDate(lately[0].day).slice(0, 5)}</span>
+                    {best.length > 0 && <span className="text-center">{t("bestDay", { day: formatDate(best[0].day).slice(0, 5), sum: short(Number(best[0].total)) })}</span>}
+                    <span>{formatDate(to).slice(0, 5)}</span>
+                  </p>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {best.slice(0, BEST).map((d) => (
+                    <li key={d.day} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-xs">
+                      <span className="font-medium tabular-nums">{formatDate(d.day)}</span>
+                      <span className="truncate text-center text-dim">{d.count === 1 ? buyer(d.customerName) : t("saleCount", { count: d.count })}</span>
+                      <Uzs value={d.total} strong />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            <Registry quarters={quarters} />
+          </>
         }
       >
         <Card>
