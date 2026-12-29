@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatRange, isIsoDate } from "@/lib/dates";
+import { describe, expect, it, vi } from "vitest";
+import { addDays, addMonthsClamped, businessDate, dayRange, daysBetween, formatDate, formatDateTime, formatNamed, formatRange, isIsoDate } from "@/lib/dates";
 import { isValidImei, withCheckDigit } from "@/lib/imei";
 import { allocate, buildSchedule, computeAgreement, DEFAULT_PQ294, itemStatus, pq294Warnings, TermsError } from "@/lib/installments";
 import { formatUzs, parseUzs, percent, share, sum } from "@/lib/money";
@@ -53,6 +53,23 @@ describe("dates", () => {
     expect(addMonthsClamped("2028-02-29", 1)).toBe("2028-03-29");
     expect(addMonthsClamped("2028-02-29", 12)).toBe("2029-02-28");
     expect(addMonthsClamped("2026-12-15", 1)).toBe("2027-01-15");
+  });
+
+  it("names days and months in Uzbek without the runtime's locale data, which Cloudflare lacks", () => {
+    const intl = vi.spyOn(Intl, "DateTimeFormat");
+    expect(formatNamed("2026-12-30", "full", "uz")).toBe("chorshanba, 30-dekabr, 2026");
+    expect(formatNamed("2027-05-01", "full", "uz")).toBe("shanba, 1-may, 2027");
+    expect(Array.from({ length: 12 }, (_, i) => formatNamed(addMonthsClamped("2026-01-31", i), "month", "uz")).join(" ")).toBe("yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr");
+    const week = Array.from({ length: 7 }, (_, i) => addDays("2026-12-28", i)); // from a Monday
+    expect(week.map((d) => formatNamed(d, "weekday", "uz")).join(" ")).toBe("dushanba seshanba chorshanba payshanba juma shanba yakshanba");
+    expect(week.map((d) => formatNamed(d, "short", "uz")).join(" ")).toBe("du se ch pa ju sh ya");
+    expect(intl).not.toHaveBeenCalled();
+    intl.mockRestore();
+
+    expect(formatNamed("2026-12-30", "full", "ru")).toBe("среда, 30 декабря 2026 г.");
+    expect(formatNamed("2026-12-30", "month", "ru")).toBe("декабрь");
+    expect(formatNamed("2026-12-30", "weekday", "ru")).toBe("среда");
+    expect(week.map((d) => formatNamed(d, "short", "ru")).join(" ")).toBe("пн вт ср чт пт сб вс");
   });
 
   it("does day arithmetic and formatting", () => {

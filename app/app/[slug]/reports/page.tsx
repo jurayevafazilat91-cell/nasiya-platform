@@ -1,10 +1,10 @@
 import { Banknote, Download, ShoppingBag, Wallet } from "lucide-react";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { DateRangeForm } from "@/components/data";
 import { PageHero } from "@/components/page-hero";
 import { FilterChips } from "@/components/store-nav";
 import { Badge, Card } from "@/components/ui";
-import { addDays, BUSINESS_TZ, businessDate, formatDate, formatRange } from "@/lib/dates";
+import { addDays, businessDate, formatDate, formatNamed, formatRange } from "@/lib/dates";
 import { dateRange } from "@/lib/validation";
 import { requireMember } from "@/server/auth/session";
 import { EXPORTS } from "@/server/services/reports";
@@ -26,10 +26,9 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
   const filter = pick(FILTERS, sp.f);
   const today = businessDate();
   const { from, to } = dateRange(sp, today, addDays(today, -29));
-  const [t, c, format] = await Promise.all([getTranslations("reports"), getTranslations("common"), getFormatter()]);
+  const [t, c, locale] = await Promise.all([getTranslations("reports"), getTranslations("common"), getLocale()]);
   const base = `/app/${slug}`;
   const props = { member, slug, base, from, to };
-  const weekday = format.dateTime(new Date(), { weekday: "long", timeZone: BUSINESS_TZ });
   const debt = tab === "debt"; // always as of today, whatever the period
 
   return (
@@ -38,7 +37,7 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
         title={t("title")}
         badge={
           <span className="rounded-full border border-line bg-inset px-3 py-1 text-xs text-dim tabular-nums">
-            {formatDate(today)} · <span className="inline-block first-letter:uppercase">{weekday}</span>
+            {formatDate(today)} · <span className="inline-block first-letter:uppercase">{formatNamed(today, "weekday", locale)}</span>
           </span>
         }
       />
