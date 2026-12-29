@@ -24,7 +24,8 @@
     "backup:restore": "tsx scripts/restore-backup.ts",
     "cloudflare:secrets": "tsx scripts/cloudflare-secrets.ts",
     "email:setup": "tsx scripts/email-setup.ts",
-    "google:setup": "tsx scripts/google-setup.ts"
+    "google:setup": "tsx scripts/google-setup.ts",
+    "ai:setup": "tsx scripts/ai-setup.ts"
   },
   "dependencies": {
     "better-auth": "1.7.31",

@@ -17,19 +17,21 @@ import { STATE, useStateLabel } from "../due-state";
 
 export const NAME = "Tally AI";
 
-export type Kind = "today" | "sms" | "ahead" | "biggest" | "unknown";
+export type Kind = "today" | "sms" | "ahead" | "biggest" | "free";
+// A model's answer to a free question; undefined while it is on its way.
+export type Reply = { text: string; agreements: { id: string; number: number; name: string }[] } | { error: "off" | "failed" | "limit" };
 
-export function Answer({ slug, kind, facts, onAsk, onRetry }: { slug: string; kind: Kind; facts?: Facts | "failed"; onAsk: (kind: Kind, text: string) => void; onRetry: () => void }) {
+export function Answer({ slug, kind, reply, facts, onAsk, onRetry }: { slug: string; kind: Kind; reply?: Reply; facts?: Facts | "failed"; onAsk: (kind: Kind, text: string) => void; onRetry: () => void }) {
   const t = useTranslations("assistant");
   const common = useTranslations("common");
   const days = { days: DUE_AHEAD };
-  if (kind === "unknown") return <Card title={NAME}>{t("unknown")}</Card>;
-  if (!facts)
+  if (kind === "free" && reply) return <Card title={NAME}>{"text" in reply ? <Said slug={slug} {...reply} /> : t(`free.${reply.error}`)}</Card>;
+  if (!facts || kind === "free")
     return (
       <Card title={NAME}>
         <span className="flex items-center gap-3 text-dim">
           <TallyMarks />
-          {t("counting")}
+          {t(kind === "free" ? "free.thinking" : "counting")}
         </span>
       </Card>
     );
@@ -56,6 +58,27 @@ export function Answer({ slug, kind, facts, onAsk, onRetry }: { slug: string; ki
       <p>{rows.length ? t("textsLead") : t("aheadNone", days)}</p>
       <People slug={slug} today={facts.today} rows={rows} withText />
     </Card>
+  );
+}
+
+// A model knows a customer only by the agreement's number; the name is put back here.
+function Said({ slug, text, agreements }: { slug: string } & Extract<Reply, { text: string }>) {
+  const t = useTranslations("assistant");
+  return (
+    <>
+      <p className="leading-relaxed whitespace-pre-line text-pretty">
+        {text.split(/(№\s?\d+)/).map((part, i) => {
+          const row = i % 2 ? agreements.find((r) => r.number === Number(part.replace(/\D/g, ""))) : undefined;
+          if (!row) return part;
+          return (
+            <Link key={i} href={`/app/${slug}/agreements/${row.id}`} className="font-medium text-white underline underline-offset-2">
+              {part} {row.name}
+            </Link>
+          );
+        })}
+      </p>
+      <p className="mt-2.5 border-t border-line pt-2 text-xs text-dim">{t("free.check")}</p>
+    </>
   );
 }
 

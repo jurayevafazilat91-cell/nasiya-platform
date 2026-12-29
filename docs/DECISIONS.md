@@ -373,3 +373,15 @@ Replaces "BHM is a store setting" of D-029.
 - **Agreements made before** keep the warnings stored when they were made; nothing is counted again.
 - **Warn or block stays the store's choice.** A block that no store can switch off waits for counsel (gate G2).
 - `bhm` in old rows of `tenants.settings` is ignored and goes away with the next save. The previous build still runs on this schema: it reads its old setting.
+
+## D-045 — Free models for free questions (2026-12-29, approved by the owner)
+
+Replaces "no model is connected yet" of D-040. The brief is the owner's AI router specification; what of it was not built, and why, is below.
+
+- **Order:** Groq (Qwen), Google (Gemini Flash-Lite), Cloudflare Workers AI (Llama). The next one is asked after a refusal, a fault, a timeout or an answer that is not believed, within 14 seconds in all. A provider without a key is skipped; Workers AI needs none.
+- **A model explains, code counts.** It gets figures the site has already counted. An answer with a sum of four digits or more, or an agreement number, that it was not given is thrown away. It can write nothing and send nothing.
+- **No names, no phones.** Google's free tier forbids personal data. A customer's name in the question becomes the numbers of their agreements, and the page puts the name back beside the number.
+- **40 questions a day for a store,** counted in the audit log, because all stores share one free allowance. The log keeps that a question was asked, not its text.
+- **A route, not a server action:** actions wait for each other, and a slow model would hold up a payment taken on the page beside.
+- **Memory instead of KV** for providers that rest after a refusal: one Durable Object serves everybody.
+- **Not built:** D1, KV, Queues, a cache, a health page (there is no administrator to see it), OpenRouter, pictures, voice and PDF. Nothing needs them yet.

@@ -15,6 +15,9 @@ const schema = z.object({
   // Sign-in with Google (`npm run google:setup`); without both the button says it is not connected.
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  // Free models for the assistant (`npm run ai:setup`); a provider without its key is skipped.
+  GROQ_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
   // Bearer token of the daily job (/api/jobs/daily); without it the endpoint is off.
   CRON_SECRET: z.string().min(32).optional(),
 });
