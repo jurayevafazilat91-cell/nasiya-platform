@@ -292,7 +292,6 @@
     "pq294Mode": "Rejimni tanlang.",
     "last4": "4 ta raqam kiriting.",
     "status": "Holatni tanlang.",
-    "bhm": "BHM ni soʻmda kiriting.",
     "warningsExplained": "Belgini qoʻying.",
     "serialRequired": "IMEI yoki seriya raqamini kiriting.",
     "serialRepeated": "Bitta IMEI yoki seriya raqami savatga ikki marta kiritilgan.",
@@ -311,7 +310,8 @@
     "telegramNotLinked": "Mijoz Telegram botga ulanmagan yoki botni bloklagan. Unga SMS yozing.",
     "alreadyReminded": "Bu mijozga bugun eslatma yuborilgan.",
     "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring.",
-    "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining."
+    "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining.",
+    "bhmMissing": "Bugungi kun uchun BHM qiymati kiritilmagan, shuning uchun nasiya shartnomasi tuzilmaydi. Sayt yordamiga murojaat qiling."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -861,9 +861,7 @@
       "warn": "Ogohlantirish",
       "block": "Taqiqlash"
     },
-    "pq294Hint": "Taqiqlash rejimida chegaradan oshgan shartnoma tuzilmaydi.",
-    "bhm": "BHM, soʻm",
-    "bhmHint": "Bazaviy hisoblash miqdori. PQ-294 narx chegarasi undan hisoblanadi (250 BHM).",
+    "pq294Hint": "Taqiqlash rejimida chegaradan oshgan shartnoma tuzilmaydi. Narx chegarasi: {cap} soʻm (250 BHM, 1 BHM = {bhm} soʻm).",
     "reminders": "Eslatmalar",
     "remindersLead": "Toʻlov muddati oldidan va kechikkanda",
     "remindersSend": "Mijozlarga toʻlov eslatmasini yuborish",

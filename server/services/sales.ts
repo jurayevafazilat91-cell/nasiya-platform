@@ -129,7 +129,7 @@ export async function quoteInstallment(actor: Membership, input: { cashPrice: bi
     const settings = await loadSettings(tx);
     const terms = checkTerms({ ...input, unit: settings.roundingUnit, startDate: businessDate() });
     const calc = computeTerms(terms);
-    const warnings = pq294Warnings(terms, pq294Rules(settings));
+    const warnings = pq294Warnings(terms, await pq294Rules(tx, terms.startDate));
     return { calc, warnings, blocked: warnings.length > 0 && settings.pq294Mode === "block" };
   });
 }
@@ -209,7 +209,7 @@ export async function completeSale(actor: Membership, input: SaleInput) {
       const today = businessDate();
       const terms = checkTerms({ cashPrice: total, markup: input.terms.markup, downPayment: input.terms.downPayment, count: input.terms.count, firstDue: input.terms.firstDue, unit: settings.roundingUnit, startDate: today });
       const calc = computeTerms(terms);
-      const warnings = pq294Warnings(terms, pq294Rules(settings));
+      const warnings = pq294Warnings(terms, await pq294Rules(tx, terms.startDate));
       if (warnings.length && settings.pq294Mode === "block") throw new ServiceError("pq294Blocked");
       const agreementNumber = await nextNumber(tx, actor.tenant.id, "agreement");
       const [store] = await tx.select({ name: tenants.name }).from(tenants);
