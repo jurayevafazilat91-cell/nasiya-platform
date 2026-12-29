@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, not, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, not, or, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   agreements,
@@ -7,19 +7,21 @@ import {
   payments,
   productVariants,
   products,
+  reconciliationMarks,
   refunds,
   saleItems,
   saleReturns,
   sales,
   scheduleItems,
 } from "@/db/schema";
-import { agingOf } from "@/lib/dashboard";
+import { CALENDAR_DAYS, calendarRows, DUE_BACK } from "@/lib/dashboard";
 import { addDays, addMonthsClamped, BUSINESS_TZ, businessDate, daysBetween, dayRange, formatDate, formatDateTime, quarterStart } from "@/lib/dates";
 import { registryNotice } from "@/lib/installments";
 import { sum } from "@/lib/money";
-import { agreementOverdue, agreementPaid, itemPaid, nextDue, paidOf } from "@/server/services/agreements";
-import { audit, inTenant, LIST_LIMIT, outer } from "@/server/services/context";
-import { type PaymentMethod, unreconciledSql } from "@/server/services/payments";
+import { formatPhone } from "@/lib/validation";
+import { agreementOverdue, agreementPaid, balances, owed, paidItems } from "@/server/services/agreements";
+import { audit, inTenant, outer } from "@/server/services/context";
+import type { PaymentMethod } from "@/server/services/payments";
 import type { Tx } from "@/server/db";
 import type { Membership } from "@/server/services/tenancy";
 
@@ -31,8 +33,6 @@ const sumOf = (column: unknown) => sql<string>`coalesce(sum(${column}), 0)`.mapW
 // The zone is a constant written into the SQL: as a parameter, GROUP BY would not match the select.
 const dayOf = (column: unknown) => sql<string>`to_char((${column} at time zone ${sql.raw(`'${BUSINESS_TZ}'`)})::date, 'YYYY-MM-DD')`;
 const notReversed = sql`not exists (select 1 from payment_reversals r where r.payment_id = ${outer(payments.id)})`;
-const oldestOverdue = (today: string) =>
-  sql<string | null>`(select min(si.due_date)::text from installment_schedule_items si where si.agreement_id = ${outer(agreements.id)} and si.due_date < ${today} and si.amount > ${paidOf(sql`si.id`)})`;
 
 // Every day from `from` to `to`, so charts show days without sales as zero.
 function days(from: string, to: string) {
@@ -41,32 +41,27 @@ function days(from: string, to: string) {
   return out;
 }
 
-const owed = inArray(agreements.status, ["active", "disputed"]);
-
-// Open debt by agreement, with the age of its oldest overdue item (PRD J-3).
-// shortcut: computed per agreement in one query and summed here; fine for thousands of agreements,
-// a nightly snapshot table would be the upgrade for much larger stores.
+// Open debt of the store, with the age of each agreement's oldest overdue item (PRD J-3).
 async function openDebt(tx: Tx, today: string) {
-  const rows = await tx
-    .select({ customerId: agreements.customerId, total: agreements.total, paid: agreementPaid, overdue: agreementOverdue(today), oldest: oldestOverdue(today) })
-    .from(agreements)
-    .where(owed);
-  const group = () => ({ total: 0n, customers: new Set<string>() });
-  const aging = { d1_7: group(), d8_30: group(), d31: group() };
-  for (const r of rows) {
-    if (!r.oldest || r.overdue <= 0n) continue;
-    const late = aging[agingOf(daysBetween(r.oldest, today))];
-    late.total += r.overdue;
-    late.customers.add(r.customerId);
-  }
-  return {
-    receivable: sum(rows.map((r) => r.total - r.paid)),
-    overdue: sum(rows.map((r) => r.overdue)),
-    overdueAgreements: rows.filter((r) => r.overdue > 0n).length,
-    activeAgreements: rows.filter((r) => r.total > r.paid).length,
-    agreements: rows.length, // with those already paid off
-    aging,
-  };
+  const b = balances(tx, today);
+  const count = (which: SQL) => sql<number>`(count(*) filter (where ${which}))::int`;
+  // The limits of lib/dashboard agingOf. A customer with several late agreements of one age counts once.
+  const days = sql`${today}::date - ${b.oldest}`;
+  const late = (which: SQL) => ({ total: sql<string>`coalesce(sum(${b.overdue}) filter (where ${which}), 0)`.mapWith(big), customers: sql<number>`(count(distinct ${b.customerId}) filter (where ${which}))::int` });
+  const [debt] = await tx
+    .select({
+      receivable: sql<string>`coalesce(sum(${b.total} - ${b.paid}), 0)`.mapWith(big),
+      overdue: sumOf(b.overdue),
+      overdueAgreements: count(sql`${b.overdue} > 0`),
+      activeAgreements: count(sql`${b.total} > ${b.paid}`),
+      agreements: sql<number>`count(*)::int`, // with those already paid off
+      d1_7: late(sql`${days} <= 7`),
+      d8_30: late(sql`${days} between 8 and 30`),
+      d31: late(sql`${days} > 30`),
+    })
+    .from(b);
+  const { d1_7, d8_30, d31, ...totals } = debt;
+  return { ...totals, aging: { d1_7, d8_30, d31 } };
 }
 
 // The four figures and the week of the store's start page (PRD B-1).
@@ -119,6 +114,7 @@ export async function dashboard(actor: Membership) {
 // Who has to pay: one row per agreement with money due up to `ahead` days ahead (null: whenever), the longest
 // overdue first. The amount is everything due up to today or, when nothing is due yet, the next instalment.
 export async function dueRows(tx: Tx, today: string, ahead: number | null, limit: number, which?: SQL) {
+  const b = balances(tx, today);
   const rows = await tx
     .select({
       id: agreements.id,
@@ -126,14 +122,15 @@ export async function dueRows(tx: Tx, today: string, ahead: number | null, limit
       disputed: sql<boolean>`${agreements.status} = 'disputed'`,
       customerId: agreements.customerId,
       customerName: customers.fullName,
-      amount: agreementOverdue(sql`greatest(${today}::date, ${nextDue}) + 1`),
-      dueDate: sql<string>`${nextDue}::text`,
+      amount: agreementOverdue(sql`greatest(${today}::date, ${b.nextDue}) + 1`),
+      dueDate: sql<string>`${b.nextDue}::text`,
       matches: sql<number>`count(*) over ()::int`,
     })
-    .from(agreements)
+    .from(b)
+    .innerJoin(agreements, eq(agreements.id, b.id))
     .innerJoin(customers, eq(customers.id, agreements.customerId))
-    .where(and(owed, ahead === null ? sql`${nextDue} is not null` : sql`${nextDue} <= ${addDays(today, ahead)}`, which))
-    .orderBy(nextDue, agreements.number)
+    .where(and(ahead === null ? sql`${b.nextDue} is not null` : sql`${b.nextDue} <= ${addDays(today, ahead)}`, which))
+    .orderBy(b.nextDue, agreements.number)
     .limit(limit);
   return { total: rows[0]?.matches ?? 0, items: rows.map((r) => ({ ...r, days: daysBetween(r.dueDate, today) })) };
 }
@@ -141,28 +138,31 @@ export async function dueRows(tx: Tx, today: string, ahead: number | null, limit
 // Whether a reminder can go out through the store's bot (reminders.ts remind).
 const byTelegram = sql<boolean>`${customers.telegramChatId} is not null and coalesce((${customers.consent} ->> 'telegram')::boolean, false) and exists (select 1 from telegram_bots b where b.token is not null)`;
 
-// The day an instalment was paid: that of its last payment that still counts.
-const paidOn = dayOf(sql`(select max(p.created_at) from payment_allocations pa join payments p on p.id = pa.payment_id where pa.item_id = ${outer(scheduleItems.id)} and not exists (select 1 from payment_reversals r where r.payment_id = p.id))`);
-
-// "Who has to pay" on the start page: the agreements with a payment in four months, from the previous one, laid
-// out by lib/dashboard calendarRows. Everything owed up to today is one payment, and so is everything paid on one
-// day; each later instalment is its own.
-// shortcut: the limit covers LIST_LIMIT agreements; load month by month for a larger store.
-export async function dueCalendar(actor: Membership) {
+// "Who has to pay" on the start page: the agreements with a payment in the days of the calendar that begins on
+// `first`, laid out by lib/dashboard calendarRows. Everything owed up to today is one payment, and so is everything
+// paid on one day; each later instalment is its own. The seller can go from `from` to `to`; other days are asked
+// for when they are opened, so nobody is left out however large the store is.
+export async function dueCalendar(actor: Membership, first?: string) {
   const today = businessDate();
   const month = `${today.slice(0, 8)}01`;
   const from = addMonthsClamped(month, -1);
   const to = addDays(addMonthsClamped(month, 3), -1);
-  const open = gt(scheduleItems.amount, itemPaid);
+  const start = first ?? addDays(today, -DUE_BACK);
+  const last = addDays(start, CALENDAR_DAYS - 1);
   return inTenant(actor, async (tx) => {
+    const p = paidItems(tx);
+    const received = sql`coalesce(${p.paid}, 0)`.mapWith(big);
+    const paidOn = dayOf(p.at);
+    const open = gt(scheduleItems.amount, received);
     const items = await tx
-      .select({ agreementId: scheduleItems.agreementId, seq: scheduleItems.seq, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, received: itemPaid, paidOn })
+      .select({ agreementId: scheduleItems.agreementId, seq: scheduleItems.seq, dueDate: scheduleItems.dueDate, amount: scheduleItems.amount, received, paidOn })
       .from(scheduleItems)
       .innerJoin(agreements, eq(agreements.id, scheduleItems.agreementId))
-      // Item 0 is the down payment, taken at the sale: nothing to plan once it is paid.
-      .where(and(owed, or(and(open, lte(scheduleItems.dueDate, to)), and(not(open), gt(scheduleItems.seq, 0), gte(paidOn, from)))))
-      .orderBy(asc(scheduleItems.dueDate), agreements.number, scheduleItems.seq)
-      .limit(4 * LIST_LIMIT);
+      .leftJoin(p, eq(p.itemId, scheduleItems.id))
+      // What is late is one sum in earlier days too, so all of it is read. Item 0 is the down payment, taken at the
+      // sale: nothing to plan once it is paid.
+      .where(and(owed, or(and(open, lte(scheduleItems.dueDate, last > today ? last : today)), and(not(open), gt(scheduleItems.seq, 0), gte(paidOn, start), lte(paidOn, last)))))
+      .orderBy(asc(scheduleItems.dueDate), agreements.number, scheduleItems.seq);
     const byAgreement = new Map<string, { seq: number; dueDate: string; amount: bigint; paidOn: string | null }[]>();
     for (const { agreementId, received, ...item } of items) {
       const left = item.amount - received;
@@ -176,6 +176,7 @@ export async function dueCalendar(actor: Membership) {
         if (same.paidOn) same.seq = payment.seq;
       }
     }
+    const seen = calendarRows([...byAgreement].map(([id, payments]) => ({ id, payments })), start, today);
     const rows = await tx
       .select({
         id: agreements.id,
@@ -190,9 +191,9 @@ export async function dueCalendar(actor: Membership) {
       })
       .from(agreements)
       .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(inArray(agreements.id, [...byAgreement.keys()]))
+      .where(inArray(agreements.id, seen.map((r) => r.id)))
       .orderBy(agreements.number);
-    return { from, to, today, agreements: rows.map((r) => ({ ...r, payments: byAgreement.get(r.id)! })) };
+    return { from, to, today, agreements: rows.map((r) => ({ ...r, phoneText: formatPhone(r.phone), payments: byAgreement.get(r.id)! })) };
   });
 }
 export type DueAgreement = Awaited<ReturnType<typeof dueCalendar>>["agreements"][number];
@@ -309,9 +310,13 @@ export async function collectionsReport(actor: Membership, from: string, to: str
   return inTenant(actor, async (tx) => {
     const inRange = and(gte(payments.receivedAt, start), lt(payments.receivedAt, end));
     const only = (which: SQL) => ({ count: sql<number>`(count(*) filter (where ${which}))::int`, total: sql<string>`coalesce(sum(${payments.amount}) filter (where ${which}), 0)`.mapWith(big) });
+    // Joined, not payments.ts unreconciledSql: that one is looked up per payment, for each of these sums.
+    const live = isNull(paymentReversals.paymentId);
     const received = await tx
-      .select({ method: payments.method, total: sumOf(payments.amount), live: only(notReversed), unreconciled: only(unreconciledSql) })
+      .select({ method: payments.method, total: sumOf(payments.amount), live: only(live), unreconciled: only(sql`${live} and ${reconciliationMarks.paymentId} is null and ${payments.method} in ('card', 'transfer')`) })
       .from(payments)
+      .leftJoin(paymentReversals, eq(paymentReversals.paymentId, payments.id))
+      .leftJoin(reconciliationMarks, eq(reconciliationMarks.paymentId, payments.id))
       .where(inRange)
       .groupBy(payments.method);
     const reversed = await tx
@@ -365,6 +370,7 @@ export async function receivablesReport(actor: Membership) {
   const today = businessDate();
   return inTenant(actor, async (tx) => {
     const debt = await openDebt(tx, today);
+    const b = balances(tx, today);
     const worst = await tx
       .select({
         id: agreements.id,
@@ -373,15 +379,16 @@ export async function receivablesReport(actor: Membership) {
         customerName: customers.fullName,
         phone: customers.phone,
         telegram: byTelegram,
-        overdue: agreementOverdue(today),
-        oldest: sql<string>`${oldestOverdue(today)}`,
+        overdue: b.overdue,
+        oldest: sql<string>`${b.oldest}::text`,
         // With what falls due today: the sum a reminder names (reminders.ts remind).
         due: agreementOverdue(addDays(today, 1)),
       })
-      .from(agreements)
+      .from(b)
+      .innerJoin(agreements, eq(agreements.id, b.id))
       .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(and(owed, sql`${agreementOverdue(today)} > 0`))
-      .orderBy(desc(agreementOverdue(today)))
+      .where(gt(b.overdue, 0n))
+      .orderBy(desc(b.overdue))
       .limit(50);
     return { ...debt, worst: worst.map((w) => ({ ...w, daysLate: daysBetween(w.oldest, today) })) };
   });

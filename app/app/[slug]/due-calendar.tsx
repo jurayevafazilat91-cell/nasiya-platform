@@ -25,6 +25,7 @@ const slide = {
 export function DueCalendar({
   rows,
   first,
+  aim,
   side,
   today,
   from,
@@ -37,6 +38,7 @@ export function DueCalendar({
 }: {
   rows: Row[];
   first: string;
+  aim: string; // where the seller is going: other days than `first` while those are being loaded
   side: number; // where the days on screen came from: -1 earlier, 1 later, 0 the calendar has just opened
   today: string;
   from: string;
@@ -59,7 +61,7 @@ export function DueCalendar({
   const now = daysBetween(first, today);
   const wide = wideDay ? daysBetween(first, wideDay) : -1;
   // The month in the middle; today's while today is on screen where the calendar opens.
-  const month = months.findLastIndex((m) => m.day <= (first === home ? today : addDays(first, 7)));
+  const month = months.findLastIndex((m) => m.day <= (aim === home ? today : addDays(aim, 7)));
   const go = (day: string) => onMove(day < from ? from : day > latest ? latest : day);
 
   // On a phone the calendar opens with tomorrow at the right edge: the late ones and today are in sight.
@@ -102,7 +104,7 @@ export function DueCalendar({
           const Icon = s < 0 ? ChevronLeft : ChevronRight;
           const label = t(s < 0 ? "earlier" : "later");
           return (
-            <button key={s} type="button" aria-label={label} title={label} disabled={first === (s < 0 ? from : latest)} onClick={() => go(addDays(first, s * 14))} className="press grid size-9 place-items-center rounded-lg text-dim hover:bg-inset hover:text-white disabled:opacity-35">
+            <button key={s} type="button" aria-label={label} title={label} disabled={aim === (s < 0 ? from : latest)} onClick={() => go(addDays(aim, s * 14))} className="press grid size-9 place-items-center rounded-lg text-dim hover:bg-inset hover:text-white disabled:opacity-35">
               <Icon aria-hidden className="size-4" />
             </button>
           );
@@ -110,7 +112,7 @@ export function DueCalendar({
         <span className="ml-auto pr-1.5 text-right text-[11px] leading-tight text-dim">{t("namesHint")}</span>
       </div>
 
-      <motion.div ref={scroller} layoutScroll className="calendar-scroll overflow-x-auto overflow-y-hidden overscroll-x-contain">
+      <motion.div ref={scroller} layoutScroll aria-busy={aim !== first} className="calendar-scroll overflow-x-auto overflow-y-hidden overscroll-x-contain transition-opacity duration-200 aria-busy:opacity-50 aria-busy:delay-150">
         {/* overflow-x-clip: the days that slide in and out must not widen what can be scrolled. */}
         <div className="relative overflow-x-clip" style={{ minWidth: `${COLUMN * (CALENDAR_DAYS + 1)}rem`, marginLeft: hydrated ? undefined : `min(0px, calc(100cqw - ${COLUMN * (DUE_BACK + 3)}rem))` }}>
           <AnimatePresence mode="popLayout" initial={false} custom={side}>

@@ -4,7 +4,7 @@ import { assistantContext, assistantFacts, languageOf, numbered, onlyKnownNumber
 import { businessDate, dayRange, daysBetween } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { callAi } from "@/server/ai/router";
-import { agreementPaid } from "@/server/services/agreements";
+import { balances } from "@/server/services/agreements";
 import { audit, inTenant, lockKey, outer, ServiceError } from "@/server/services/context";
 import { dashboard, dueCalendar, periodTotals } from "@/server/services/reports";
 import type { Membership } from "@/server/services/tenancy";
@@ -44,21 +44,24 @@ export async function askAssistant(actor: Membership, question: string, locale: 
   await countAsk(actor, "assistant.ask", QUESTIONS_A_DAY);
   const periods = periodsFor(question, businessDate());
   const [{ agreements: due, today }, counted, totals] = await Promise.all([dueCalendar(actor), dashboard(actor), periodTotals(actor, periods)]);
-  const { people, open, goods } = await inTenant(actor, async (tx) => ({
-    // Deleted and merged customers too: their names are not for a model either.
-    people: await tx.select({ id: sql<string>`coalesce(${customers.mergedIntoId}, ${customers.id})`, name: customers.fullName }).from(customers),
-    open: await tx
-      .select({ id: agreements.id, number: agreements.number, customerId: agreements.customerId, name: customers.fullName, total: agreements.total, paid: agreementPaid })
-      .from(agreements)
-      .innerJoin(customers, eq(customers.id, agreements.customerId))
-      .where(inArray(agreements.status, ["active", "disputed"])),
-    // The cost stays here: a model gets only what the customer sees.
-    goods: await tx
-      .select({ name: sql<string>`concat_ws(' ', ${products.name}, nullif(${productVariants.name}, ''))`, price: productVariants.price })
-      .from(productVariants)
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(eq(products.isActive, true), eq(productVariants.isActive, true))),
-  }));
+  const { people, open, goods } = await inTenant(actor, async (tx) => {
+    const b = balances(tx, today);
+    return {
+      // Deleted and merged customers too: their names are not for a model either.
+      people: await tx.select({ id: sql<string>`coalesce(${customers.mergedIntoId}, ${customers.id})`, name: customers.fullName }).from(customers),
+      open: await tx
+        .select({ id: agreements.id, number: agreements.number, customerId: agreements.customerId, name: customers.fullName, total: agreements.total, paid: b.paid })
+        .from(b)
+        .innerJoin(agreements, eq(agreements.id, b.id))
+        .innerJoin(customers, eq(customers.id, agreements.customerId)),
+      // The cost stays here: a model gets only what the customer sees.
+      goods: await tx
+        .select({ name: sql<string>`concat_ws(' ', ${products.name}, nullif(${productVariants.name}, ''))`, price: productVariants.price })
+        .from(productVariants)
+        .innerJoin(products, eq(products.id, productVariants.productId))
+        .where(and(eq(products.isActive, true), eq(productVariants.isActive, true))),
+    };
+  });
   const facts = assistantFacts(due, today, actor.tenant.name);
   const byCustomer = Map.groupBy(open, (a) => a.customerId);
   const named = people.map(({ id, name }) => {

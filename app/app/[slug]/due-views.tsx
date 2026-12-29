@@ -11,6 +11,7 @@ import { calendarRows, DUE_AHEAD, DUE_BACK, DUE_STATES, DUE_VIEW_COOKIE, type Du
 import { addDays, formatDate } from "@/lib/dates";
 import { formatUzs, sum } from "@/lib/money";
 import type { DueAgreement } from "@/server/services/reports";
+import { calendarAction } from "./due-actions";
 import { DueCalendar } from "./due-calendar";
 import type { Flight } from "./due-card";
 import { DueDetail } from "./due-detail";
@@ -42,7 +43,7 @@ export function DueViews({
   today: string;
   from: string;
   to: string;
-  agreements: (DueAgreement & { phoneText: string })[];
+  agreements: DueAgreement[]; // of the days around today
   months: { day: string; label: string }[];
   weekdays: string[];
   empty: ReactNode; // the list when nobody has to pay
@@ -50,9 +51,12 @@ export function DueViews({
 }) {
   const t = useTranslations("overview");
   const status = useTranslations("agreements.itemStatus");
+  const failed = useTranslations("assistant")("failed");
   const home = addDays(today, -DUE_BACK);
   const [view, setView] = useState(initial);
-  const [moved, setMoved] = useState<{ first: string; side: number } | null>(null); // null: around today
+  const [moved, setMoved] = useState<{ first: string; side: number; agreements: DueAgreement[] } | null>(null); // null: around today
+  const [aim, setAim] = useState<string>(); // the days asked for, until they come from the server
+  const [lost, setLost] = useState(false); // they did not come
   const [states, setStates] = useState<DueState[]>([]); // none chosen: all of them
   const [picked, setPicked] = useState<Picked | null>(); // null: the details are closed
   const [dropped, setDropped] = useState<Ask>(); // on "recently paid", while the payment is asked about
@@ -63,6 +67,7 @@ export function DueViews({
   const panel = useRef<HTMLDivElement>(null);
   const before = useRef<number | null>(null);
   const flight = useRef<Flight>(undefined);
+  const asked = useRef<string>(undefined); // the last of them: an answer about others comes too late
 
   useEffect(() => {
     document.cookie = `${DUE_VIEW_COOKIE}=${view}; path=/app; max-age=31536000; SameSite=Lax`;
@@ -94,7 +99,7 @@ export function DueViews({
   const first = moved?.first ?? home;
   const homeRows = calendarRows(agreements, home, today);
   const open = homeRows.filter((r) => r.main.state !== "paid");
-  const rows = first === home ? homeRows : calendarRows(agreements, first, today);
+  const rows = first === home ? homeRows : calendarRows(moved!.agreements, first, today);
   const chosen = states.length ? rows.filter((r) => states.includes(r.main.state)) : rows;
   const shown = view === "calendar" && !all ? chosen.slice(0, ROWS) : chosen;
   // The most urgent one is open until another is picked; what is picked may be paid or filtered away.
@@ -131,14 +136,37 @@ export function DueViews({
         setStates((now) => (now.length && !now.includes("paid") ? add(now, "paid") : now));
       }),
     );
+  const aimAt = (to?: string) => {
+    asked.current = to;
+    setAim(to);
+    setLost(false);
+  };
   const show = (v: DueView) =>
     v !== view &&
     change(() => {
       setView(v);
       setMoved(null);
+      aimAt(undefined);
       setSwitched(true);
     });
-  const move = (to: string) => to !== first && change(() => setMoved({ first: to, side: to > first ? 1 : -1 }));
+  const arrive = (to: string, agreements: DueAgreement[]) => {
+    aimAt(undefined);
+    change(() => setMoved((now) => ({ first: to, side: to > (now?.first ?? home) ? 1 : -1, agreements })));
+  };
+  // The days on screen stay until the others are here, so an empty calendar always means that nobody has to pay.
+  const move = (to: string) => {
+    if (to === first) return aimAt(undefined);
+    if (to === home) return arrive(to, agreements);
+    aimAt(to);
+    calendarAction(slug, to).then(
+      (found) => asked.current === to && arrive(to, found),
+      () => {
+        if (asked.current !== to) return;
+        aimAt(undefined);
+        setLost(true);
+      },
+    );
+  };
 
   return (
     <>
@@ -206,12 +234,17 @@ export function DueViews({
         )}
       </div>
       {children}
+      {lost && (
+        <p role="alert" className="mb-3 rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn">
+          {failed}
+        </p>
+      )}
 
       <div ref={box} className="relative">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }} transition={{ duration: 0.2 }} className={switched ? "switched" : undefined}>
             {view === "calendar" ? (
-              <DueCalendar rows={shown} first={first} side={moved?.side ?? 0} today={today} from={from} to={to} months={months} weekdays={weekdays} picked={current} onPick={pick} onMove={move} />
+              <DueCalendar rows={shown} first={first} aim={aim ?? first} side={moved?.side ?? 0} today={today} from={from} to={to} months={months} weekdays={weekdays} picked={current} onPick={pick} onMove={move} />
             ) : (
               <DueList rows={shown} states={states} today={today} all={all} picked={current} dropped={dropped?.row.id} flight={flight} empty={empty} onPick={pick} onAll={() => change(() => setAll(true))} onDrop={(row) => carry(row.id, () => setDropped({ row, key: crypto.randomUUID() }))} />
             )}
