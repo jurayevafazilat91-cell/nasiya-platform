@@ -9,6 +9,8 @@ export const inviteText = (store: string, link: string) =>
 
 // Where to pay, on a line of its own; nothing for a store without a card.
 export const cardLine = (card: string) => (card ? `\nToʻlov kartasi: ${formatCard(card)}` : "");
+// Added in the bot only, and only when the seller has connected a chat to receive it.
+export const RECEIPT_HINT = "\nOʻtkazgach, chekni shu yerga yuboring.";
 export const formatCard = (card: string) => card.replace(/\d{4}(?=\d)/g, "$& ");
 
 // What a reminder says, `days` after the due day (negative before it). The seller sees the same text before

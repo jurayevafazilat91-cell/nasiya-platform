@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { auditLogs, customers, telegramBots, tenants } from "@/db/schema";
-import { formatDate } from "@/lib/dates";
+import { agreements, auditLogs, customers, paymentReversals, payments, telegramBots, tenants, tenantSlugs } from "@/db/schema";
+import { businessDate, dayRange, formatDate } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { formatUzs } from "@/lib/money";
-import { cardLine } from "@/lib/reminder";
+import { cardLine, RECEIPT_HINT } from "@/lib/reminder";
 import { callTelegram, TelegramError } from "@/server/adapters/telegram";
 import { type Tx, withContext } from "@/server/db";
 import { customerAgreements, scheduleOf } from "@/server/services/agreements";
@@ -107,9 +107,11 @@ export async function openBot(tx: Tx) {
 export type OpenBot = NonNullable<Awaited<ReturnType<typeof openBot>>>;
 
 // False: this chat cannot be written to any more, and the store forgets it. Other failures are thrown.
-export async function sendToChat(tx: Tx, bot: OpenBot, chatId: number, text: string) {
+export const sendToChat = (tx: Tx, bot: OpenBot, chatId: number, text: string) => toChat(tx, bot, chatId, "sendMessage", { text });
+
+async function toChat(tx: Tx, bot: OpenBot, chatId: number, method: "sendMessage" | "copyMessage", params: object) {
   try {
-    await callTelegram(bot.token, "sendMessage", { chat_id: chatId, text });
+    await callTelegram(bot.token, method, { chat_id: chatId, ...params });
     return true;
   } catch (e) {
     if (e instanceof TelegramError && e.gone) {
@@ -177,23 +179,92 @@ export async function unlinkTelegram(actor: Membership, customerId?: string) {
   });
 }
 
-// What the customers of this chat owe (a family may share one phone); null for a chat of no customer.
-async function debtText(tx: Tx, chatId: number) {
-  const people = await tx.select({ id: customers.id }).from(customers).where(and(liveCustomer, eq(customers.telegramChatId, chatId)));
+type Agreement = Awaited<ReturnType<typeof customerAgreements>>[number];
+
+async function leftOf(tx: Tx, a: Agreement) {
+  const next = (await scheduleOf(tx, a.id)).find((i) => i.paid < i.amount);
+  const lines = [`Shartnoma №${a.number}`, `Qoldi: ${formatUzs(a.total - a.paid)} soʻm`];
+  if (a.overdue > 0n) lines.push(`Kechikkan: ${formatUzs(a.overdue)} soʻm`);
+  else if (next) lines.push(`Keyingi toʻlov: ${formatDate(next.dueDate)}, ${formatUzs(next.amount - next.paid)} soʻm`);
+  return lines.join("\n");
+}
+
+// The customers of this chat: a family may share one phone.
+const peopleOf = (tx: Tx, chatId: number) => tx.select({ id: customers.id, name: customers.fullName }).from(customers).where(and(liveCustomer, eq(customers.telegramChatId, chatId)));
+// Before an agreement is confirmed nobody owes anything.
+const openAgreements = async (tx: Tx, customerId: string) => (await customerAgreements(tx, customerId)).filter((a) => a.view !== "completed" && a.view !== "pending");
+
+// What the customers of this chat owe; null for a chat of no customer.
+async function debtText(tx: Tx, bot: { sellerChatId: number | null }, chatId: number) {
+  const people = await peopleOf(tx, chatId);
   if (!people.length) return null;
   const parts: string[] = [];
-  for (const { id } of people) {
-    for (const a of await customerAgreements(tx, id)) {
-      if (a.view === "completed" || a.view === "pending") continue; // before it is confirmed nobody owes anything
-      const next = (await scheduleOf(tx, a.id)).find((i) => i.paid < i.amount);
-      const lines = [`Shartnoma №${a.number}`, `Qoldi: ${formatUzs(a.total - a.paid)} soʻm`];
-      if (a.overdue > 0n) lines.push(`Kechikkan: ${formatUzs(a.overdue)} soʻm`);
-      else if (next) lines.push(`Keyingi toʻlov: ${formatDate(next.dueDate)}, ${formatUzs(next.amount - next.paid)} soʻm`);
-      parts.push(lines.join("\n"));
-    }
-  }
+  for (const { id } of people) for (const a of await openAgreements(tx, id)) parts.push(await leftOf(tx, a));
   if (!parts.length) return "Ochiq qarzingiz yoʻq.";
-  return parts.join("\n\n") + cardLine((await loadSettings(tx)).card);
+  const card = cardLine((await loadSettings(tx)).card);
+  return parts.join("\n\n") + card + (card && bot.sellerChatId ? RECEIPT_HINT : "");
+}
+
+const RECEIPTS_A_DAY = 10; // of one chat: each one rings the seller's phone
+
+// A customer's receipt goes on to the seller's chat with what it is for (D-035). It records nothing: a receipt can
+// be forged. False: it did not arrive.
+async function passReceipt(tx: Tx, chatId: number, messageId: number, note: string) {
+  const bot = await openBot(tx);
+  if (!bot?.sellerChatId) return false;
+  const people = await peopleOf(tx, chatId);
+  const today = businessDate();
+  const passed = await tx.$count(auditLogs, and(eq(auditLogs.action, "telegram.receipt"), inArray(auditLogs.objectId, people.map((p) => p.id)), gte(auditLogs.createdAt, dayRange(today, today).start)));
+  if (passed >= RECEIPTS_A_DAY) return false;
+  const [{ slug }] = await tx.select({ slug: tenantSlugs.slug }).from(tenantSlugs).where(eq(tenantSlugs.tenantId, bot.tenantId));
+  const about: string[] = [];
+  for (const { id, name } of people) {
+    const open = await openAgreements(tx, id);
+    const page = open.length === 1 ? `agreements/${open[0].id}` : `customers/${id}`;
+    about.push([`Chek: ${name}`, ...(open.length === 1 ? [await leftOf(tx, open[0])] : []), `${env.BETTER_AUTH_URL}/app/${slug}/${page}`].join("\n"));
+  }
+  const said = note.replace(/\s+/g, " ").trim().slice(0, 200);
+  // Telegram takes 1024 characters.
+  const caption = [about.join("\n\n").slice(0, 700), ...(said ? [`Mijoz yozgan: ${said}`] : []), "Pul tushganini bank ilovasida koʻrib, toʻlovni saytga yozing."].join("\n\n");
+  try {
+    if (!(await toChat(tx, bot, bot.sellerChatId, "copyMessage", { from_chat_id: chatId, message_id: messageId, caption }))) return false;
+  } catch (e) {
+    console.warn("receipt not passed on:", (e as Error).message);
+    return false;
+  }
+  await tx.insert(auditLogs).values({ tenantId: bot.tenantId, actorKind: "customer", action: "telegram.receipt", objectType: "customer", objectId: people[0].id });
+  return true;
+}
+
+// Tells a connected customer that a payment was recorded or reversed. The payment stands whatever Telegram says.
+// shortcut: one try, because "Qarzim" shows the same figures; use the outbox if lost messages matter.
+export async function tellPayment(actor: Membership, paymentId: string) {
+  const lost = (e: Error) => console.warn("payment message not sent:", e.message);
+  await inTenant(actor, async (tx) => {
+    const bot = await openBot(tx);
+    if (!bot) return;
+    // The agreement's customer, not the payment's: a merge moves only the agreement.
+    const [p] = await tx
+      .select({ amount: payments.amount, agreementId: payments.agreementId, customerId: customers.id, chatId: customers.telegramChatId, consent: customers.consent, reversed: paymentReversals.paymentId })
+      .from(payments)
+      .innerJoin(agreements, eq(agreements.id, payments.agreementId))
+      .innerJoin(customers, eq(customers.id, agreements.customerId))
+      .leftJoin(paymentReversals, eq(paymentReversals.paymentId, payments.id))
+      .where(eq(payments.id, paymentId));
+    if (!p?.chatId || !p.consent.telegram) return;
+    const a = (await customerAgreements(tx, p.customerId)).find((a) => a.id === p.agreementId);
+    if (!a) return;
+    const sum = `${formatUzs(p.amount)} soʻm`;
+    const said = p.reversed ? `Sotuvchi ${sum} toʻlovingizni bekor qildi. ${await callStore(tx)}` : `Toʻlovingiz qabul qilindi: ${sum}.`;
+    const left = a.paid >= a.total ? `Shartnoma №${a.number} toʻliq toʻlandi. Rahmat!` : await leftOf(tx, a);
+    // Caught here, so that what sendToChat forgot stays forgotten.
+    await sendToChat(tx, bot, p.chatId, `${said}\n\n${left}`).catch(lost);
+  }).catch(lost);
+}
+
+async function callStore(tx: Tx) {
+  const { phone } = await loadSettings(tx);
+  return `Savolingiz boʻlsa, doʻkonga qoʻngʻiroq qiling${phone ? `: ${phone}` : "."}`;
 }
 
 // Whether the person of this link is connected with this very chat. The signature does not matter: a chat only
@@ -225,12 +296,25 @@ async function link(tx: Tx, tenantId: string, chatId: number, code: string) {
         .returning({ id: customers.id });
   if (!linked) return "Bu havola boshqa Telegramga ulangan. Sotuvchidan yangisini soʻrang.";
   await tx.insert(auditLogs).values({ tenantId, actorKind: seller ? "system" : "customer", action: "telegram.link", objectType: seller ? "tenant" : "customer", objectId: linked.id });
-  if (seller) return "Ulandi. Har kuni ertalab shu yerga bugungi va kechikkan toʻlovlar roʻyxati keladi.";
+  if (seller) return "Ulandi. Har kuni ertalab shu yerga bugungi va kechikkan toʻlovlar roʻyxati keladi. Mijozlar yuborgan cheklar ham shu yerga tushadi.";
   const [store] = await tx.select({ name: tenants.name }).from(tenants);
-  return `${store.name}: toʻlov eslatmalari shu yerga keladi. Qancha qolganini koʻrish uchun «Qarzim» tugmasini bosing. Eslatma kerak boʻlmasa, botni bloklang.`;
+  return `${store.name}: toʻlov eslatmalari va tasdiqlari shu yerga keladi. Qancha qolganini koʻrish uchun «Qarzim» tugmasini bosing. Eslatma kerak boʻlmasa, botni bloklang.`;
 }
 
-const messageSchema = z.object({ message: z.object({ text: z.string().default(""), chat: z.object({ id: z.number().int(), type: z.literal("private") }) }) });
+const messageSchema = z.object({
+  message: z.object({
+    message_id: z.number().int(),
+    text: z.string().default(""),
+    caption: z.string().default(""),
+    photo: z.array(z.unknown()).default([]),
+    document: z.object({ mime_type: z.string().default(""), file_name: z.string().default("") }).optional(),
+    chat: z.object({ id: z.number().int(), type: z.literal("private") }),
+  }),
+});
+
+// A photo, or a file that is a picture or a PDF by its type and by its name: the bot must not hand the seller a program.
+const isReceipt = ({ photo, document: d }: z.infer<typeof messageSchema>["message"]) =>
+  photo.length > 0 || (!!d && /^(image\/|application\/pdf$)/.test(d.mime_type) && /\.(pdf|jpe?g|png|webp|heic)$/i.test(d.file_name));
 
 // One request of Telegram's webhook. The answer travels in the response, so nothing has to be sent.
 // Null: not Telegram, or the bot is not connected; then `read` is not called, so a stranger's body is never loaded.
@@ -241,16 +325,23 @@ export async function answerTelegram(tenantId: string, secret: string, read: () 
     if (!bot?.token || !equal(Buffer.from(secret), Buffer.from(webhookSecret(tenantId, bot.botId)))) return null;
     const parsed = messageSchema.safeParse(await read());
     if (!parsed.success) return {}; // a group: nothing to answer
-    const { text, chat } = parsed.data.message;
+    const { message } = parsed.data;
+    const { text, chat } = message;
     const code = /^\/start (\S+)$/.exec(text)?.[1];
     const linked = code && (await link(tx, tenantId, chat.id, code));
-    const debt = await debtText(tx, chat.id);
-    // A photo of a receipt or "I have paid" must not look delivered: the seller never sees this chat.
+    const debt = await debtText(tx, bot, chat.id);
     const asked = /^(\/start|qarzim)\b/i.test(text);
-    const phone = debt && !asked && (await loadSettings(tx)).phone;
-    const unread = `Bu yerdagi xabarlarni sotuvchi oʻqimaydi. Savolingiz boʻlsa, doʻkonga qoʻngʻiroq qiling${phone ? `: ${phone}` : "."}`;
+    // "I have paid" must not look delivered: of this chat the seller gets only the receipts.
+    const reply = async () => {
+      if (bot.sellerChatId && isReceipt(message)) {
+        if (await passReceipt(tx, chat.id, message.message_id, message.caption)) return "Chekingiz sotuvchiga yuborildi. U toʻlovni yozgach, shu yerga xabar keladi.";
+        return `Chek sotuvchiga yetib bormadi. ${await callStore(tx)}`;
+      }
+      const how = bot.sellerChatId ? " Toʻlov chekini rasm yoki PDF qilib yuborsangiz, unga yetkazaman." : "";
+      return `Bu yerdagi xabarlarni sotuvchi oʻqimaydi.${how} ${await callStore(tx)}\n\n${debt}`;
+    };
     const stranger = "Bu bot doʻkon mijozlari uchun. Ulanish havolasini sotuvchidan oling.";
-    const answer = linked || (debt && !asked ? `${unread}\n\n${debt}` : debt) || (bot.sellerChatId === chat.id ? "Bugungi toʻlovlar roʻyxati har kuni ertalab keladi." : stranger);
+    const answer = linked || (debt && !asked ? await reply() : debt) || (bot.sellerChatId === chat.id ? "Bugungi toʻlovlar roʻyxati har kuni ertalab, mijozlar cheki esa yuborilishi bilan shu yerga keladi." : stranger);
     return { method: "sendMessage", chat_id: chat.id, text: answer, ...(debt && { reply_markup: { keyboard: [[{ text: "Qarzim" }]], resize_keyboard: true, is_persistent: true } }) };
   });
 }

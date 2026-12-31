@@ -54,13 +54,15 @@ Fail: customer leaves before signing → the agreement stays `pending` until the
 1. From the start page's list, or Mijozlar → customer → agreement.
 2. The agreement shows the schedule, the overdue amount and the remaining balance.
 3. Enter amount and method → the oldest instalment is paid first, the excess goes to the customer's credit.
-4. The receipt opens with the remaining balance.
+4. The receipt opens with the remaining balance. A customer connected to the bot gets the sum and what is left in Telegram.
+
+A customer who paid to the store's card sends the receipt to the bot; it comes to the seller's Telegram with a link to the agreement (D-035).
 
 Fail: double click or retry → the same payment is returned (idempotency). Amount ≤ 0 → field error, the chosen method stays.
 
 ## 8. Reversal and refund (G-4, G-5, G-7)
 
-Payment → reverse → reason → reversal record; schedule statuses recompute; a deleted customer whose debt opens again returns to the list. Refund of customer credit (customer card) → amount ≤ credit balance → refund record.
+Payment → reverse → reason → reversal record; schedule statuses recompute; a deleted customer whose debt opens again returns to the list; a connected customer is told in Telegram. Refund of customer credit (customer card) → amount ≤ credit balance → refund record.
 
 ## 9. Return (E-6)
 

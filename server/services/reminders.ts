@@ -3,7 +3,7 @@ import { agreements, customers, memberships, outbox, scheduleItems, telegramBots
 import { firstToAsk } from "@/lib/assistant";
 import { addDays, businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
-import { type ReminderFacts, reminderText } from "@/lib/reminder";
+import { RECEIPT_HINT, reminderText, type ReminderFacts } from "@/lib/reminder";
 import { deliver, smsEnabled } from "@/server/adapters/notify";
 import { TelegramError } from "@/server/adapters/telegram";
 import { db, type Tx, withContext } from "@/server/db";
@@ -96,7 +96,7 @@ async function sendNext(tenantId: string, bot: OpenBot | null, card: string, tot
     try {
       let sent = true;
       if (row.channel === "sms") await deliver({ channel: "sms", to: `+${phone}`, text });
-      else sent = !!bot && !!chatId && (await sendToChat(tx, bot, chatId, text));
+      else sent = !!bot && !!chatId && (await sendToChat(tx, bot, chatId, text + (card && bot.sellerChatId ? RECEIPT_HINT : "")));
       await tx.update(outbox).set(sent ? { status: "sent", attempts, sentAt: new Date(), lastError: null } : { status: "cancelled", attempts }).where(eq(outbox.id, row.id));
       if (sent) totals.sent++;
     } catch (e) {

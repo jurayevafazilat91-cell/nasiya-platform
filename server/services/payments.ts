@@ -6,6 +6,7 @@ import type { Tx } from "@/server/db";
 import { itemPaid, scheduleOf } from "@/server/services/agreements";
 import { audit, inTenant, LIST_LIMIT, lockKey, nextNumber, outer, requireId, ServiceError } from "@/server/services/context";
 import { creditBalance } from "@/server/services/customers";
+import { tellPayment } from "@/server/services/telegram";
 import type { Membership } from "@/server/services/tenancy";
 
 // Payments against agreements (PRD F, USER_FLOWS 7–8). A payment is allocated oldest item first;
@@ -69,13 +70,13 @@ export async function recordPayment(
 ) {
   requireId(input.agreementId);
   validKey(input.idempotencyKey);
-  return inTenant(actor, async (tx) => {
+  const done = await inTenant(actor, async (tx) => {
     // FI-8: a double-submitted form waits here, then finds the first payment.
     await lockKey(tx, actor.tenant.id, "payment", input.idempotencyKey);
-    const [done] = await tx.select().from(payments).where(eq(payments.idempotencyKey, input.idempotencyKey));
-    if (done) {
-      if (done.agreementId !== input.agreementId || done.amount !== input.amount || done.method !== input.method) throw new ServiceError("keyReused");
-      return { id: done.id, replay: true };
+    const [before] = await tx.select().from(payments).where(eq(payments.idempotencyKey, input.idempotencyKey));
+    if (before) {
+      if (before.agreementId !== input.agreementId || before.amount !== input.amount || before.method !== input.method) throw new ServiceError("keyReused");
+      return { id: before.id, replay: true };
     }
     const [a] = await tx.select().from(agreements).where(eq(agreements.id, input.agreementId)).for("update");
     if (!a) throw new ServiceError("notFound");
@@ -89,12 +90,14 @@ export async function recordPayment(
     });
     return { id: result.id, replay: false };
   });
+  if (!done.replay) await tellPayment(actor, done.id);
+  return done;
 }
 
 // USER_FLOWS 8: a reversal row plus compensating entries; the payment itself stays as it was.
 export async function reversePayment(actor: Membership, paymentId: string, reason: string) {
   requireId(paymentId);
-  return inTenant(actor, async (tx) => {
+  await inTenant(actor, async (tx) => {
     const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
     if (!p) throw new ServiceError("notFound");
     const [reversed] = await tx.select({ id: paymentReversals.paymentId }).from(paymentReversals).where(eq(paymentReversals.paymentId, paymentId));
@@ -117,6 +120,7 @@ export async function reversePayment(actor: Membership, paymentId: string, reaso
     if (c.removedAt) await tx.update(customers).set({ removedAt: null }).where(eq(customers.id, p.customerId));
     await audit(tx, actor, { action: "payment.reverse", objectType: "payment", objectId: paymentId, diff: { amount: p.amount.toString(), reason, ...(c.removedAt && { customerRestored: true }) } });
   });
+  await tellPayment(actor, paymentId);
 }
 
 // PRD F-5: customer credit paid back in money; once per idempotency key (FI-8), like payments.

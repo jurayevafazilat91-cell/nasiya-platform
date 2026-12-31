@@ -69,6 +69,7 @@ const remindersOn = async (store: Store) => updateStoreSettings(store.owner, { .
 const outboxOf = (store: Store) => adminQuery<{ status: string; attempts: number }>("select status, attempts from notification_outbox where tenant_id = $1 order by created_at", [store.tenantId]);
 const retryNow = (store: Store) => adminQuery("update notification_outbox set next_attempt_at = now() - interval '1 minute' where tenant_id = $1", [store.tenantId]);
 
+const receipt = { photo: [{ file_id: "x" }] };
 let chat = 7_000_000_000; // larger than 32 bits, as Telegram's ids may be
 let a: Store;
 let b: Store;
@@ -87,7 +88,11 @@ beforeAll(async () => {
   b = await openStore();
   secrets = { [a.token]: secretOf(a.token), [b.token]: secretOf(b.token) };
 });
-afterAll(() => vi.unstubAllGlobals());
+afterAll(async () => {
+  // The other files run the daily job for every store: these bots would then write to the real Telegram.
+  await adminQuery("update telegram_bots set token = null");
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   calls = [];
   refuse = () => undefined;
@@ -197,8 +202,99 @@ describe("messages to the bot", () => {
     const { id } = await debtor(a, "Sends A Receipt");
     const mine = ++chat;
     await start(a, mine, id);
-    for (const content of [{ photo: [] }, "Toʻladim"]) expect((await say(a, mine, content)).text).toMatch(/sotuvchi oʻqimaydi[^]*Qoldi: 900 000/);
+    for (const content of [receipt, "Toʻladim"]) expect((await say(a, mine, content)).text).toMatch(/sotuvchi oʻqimaydi[^]*Qoldi: 900 000/);
     expect((await say(a, mine, "Qarzim")).text).not.toContain("oʻqimaydi");
+    expect(calls.map((c) => c.method)).not.toContain("copyMessage"); // the seller has no chat here
+  });
+
+  it("passes a receipt on to the seller, who is told whose it is", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    const { id, agreementId } = await debtor(store, "Sends A Receipt");
+    const [mine, seller] = [++chat, ++chat];
+    await start(store, mine, id);
+    await start(store, seller);
+    calls = [];
+    expect((await say(store, mine, { ...receipt, message_id: 77, caption: "Birinchi\n\nChek: Somebody Else" })).text).toContain("sotuvchiga yuborildi");
+    const [{ method, params }] = calls;
+    expect([method, params.chat_id, params.from_chat_id, params.message_id]).toEqual(["copyMessage", seller, mine, 77]);
+    const caption = plain(params.caption as string);
+    expect(caption).toMatch(/^Chek: Sends A Receipt\nShartnoma №\d+\nQoldi: 900 000 soʻm\n/);
+    expect(caption).toContain(`/app/${store.slug}/agreements/${agreementId}\n\nMijoz yozgan: Birinchi Chek: Somebody Else\n\n`);
+    expect(await adminQuery("select 1 from payments where tenant_id = $1", [store.tenantId])).toEqual([]);
+
+    // A PDF is a receipt too; a program, a text and a stranger's photo are not.
+    calls = [];
+    expect((await say(store, mine, { document: { mime_type: "application/pdf", file_name: "chek.PDF" } })).text).toContain("yuborildi");
+    for (const document of [{ mime_type: "application/pdf", file_name: "chek.pdf.apk" }, { mime_type: "application/x-msdownload", file_name: "chek.pdf" }, {}]) {
+      expect((await say(store, mine, { document })).text).toContain("rasm yoki PDF qilib yuborsangiz");
+    }
+    expect((await say(store, mine, "Toʻladim")).text).toContain("rasm yoki PDF qilib yuborsangiz");
+    expect((await say(store, ++chat, receipt)).text).toContain("sotuvchidan oling");
+    expect(calls.map((c) => c.method)).toEqual(["copyMessage"]);
+  });
+
+  it("says so when a receipt did not reach the seller, and after ten in a day", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    const { id } = await debtor(store, "Many Receipts");
+    const mine = ++chat;
+    await start(store, mine, id);
+    await start(store, ++chat);
+    refuse = (c) => (c.method === "copyMessage" ? { status: 400, description: "Bad Request: message can't be copied" } : undefined);
+    expect((await say(store, mine, receipt)).text).toContain("yetib bormadi");
+    refuse = () => undefined;
+    for (let i = 0; i < 10; i++) expect((await say(store, mine, receipt)).text).toContain("yuborildi");
+    calls = [];
+    expect((await say(store, mine, receipt)).text).toContain("yetib bormadi");
+    expect(calls).toEqual([]);
+    // The seller blocked the bot: the store forgets the chat, and the customer is no longer promised anything.
+    await adminQuery("update telegram_bots set seller_chat_id = $2 where tenant_id = $1", [store.tenantId, ++chat]);
+    const { id: other } = await debtor(store, "Seller Is Gone");
+    await start(store, ++chat, other);
+    refuse = (c) => (c.method === "copyMessage" ? { status: 403, description: "Forbidden: bot was blocked by the user" } : undefined);
+    expect((await say(store, chat, receipt)).text).toContain("yetib bormadi");
+    expect((await botStatus(store.owner))?.sellerLinked).toBe(false);
+    expect((await say(store, chat, receipt)).text).toContain("oʻqimaydi");
+  });
+
+  it("tells the customer when a payment is recorded and when it is reversed", async () => {
+    const { id, agreementId } = await debtor(a, "Hears About It");
+    const pay = (amount: bigint, idempotencyKey: string = randomUUID()) => recordPayment(a.owner, { agreementId, amount, method: "transfer", reference: null, note: null, idempotencyKey });
+    calls = [];
+    await pay(100_000n);
+    expect(calls).toEqual([]); // not connected
+    const mine = ++chat;
+    await start(a, mine, id);
+    calls = [];
+    const key = randomUUID();
+    await pay(300_000n, key);
+    await pay(300_000n, key); // the form was sent twice
+    expect(sent(a.token)).toHaveLength(1);
+    expect(sent(a.token)[0].chat_id).toBe(mine);
+    expect(plain(sent(a.token)[0].text)).toMatch(/^Toʻlovingiz qabul qilindi: 300 000 soʻm\.\n\nShartnoma №\d+\nQoldi: 500 000 soʻm\nKeyingi toʻlov: .*200 000 soʻm$/);
+    const last = await pay(500_000n);
+    expect(plain(sent(a.token)[1].text)).toMatch(/500 000 soʻm\.\n\nShartnoma №\d+ toʻliq toʻlandi/);
+    await reversePayment(a.owner, last.id, "Mistake");
+    expect(plain(sent(a.token)[2].text)).toMatch(/^Sotuvchi 500 000 soʻm toʻlovingizni bekor qildi\.[^]*Qoldi: 500 000 soʻm/);
+    expect(sent(a.token)[2].text).not.toContain("Mistake");
+
+    // A payment stands whatever Telegram says, and nobody is written to against their will.
+    refuse = (c) => (c.method === "sendMessage" ? { status: 502, description: "Bad Gateway" } : undefined);
+    expect((await pay(100_000n)).replay).toBe(false);
+    refuse = () => undefined;
+    calls = [];
+    await adminQuery(`update customers set consent = jsonb_set(consent, '{telegram}', 'false') where id = $1`, [id]);
+    await pay(100_000n);
+    expect(calls).toEqual([]);
+    await adminQuery(`update customers set consent = jsonb_set(consent, '{telegram}', 'true') where id = $1`, [id]);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 401, description: "Unauthorized" } : undefined);
+    await pay(50_000n);
+    expect(await botStatus(a.owner)).toBeNull(); // the settings ask for a new token
+    await connectBot(a.owner, a.token);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 403, description: "Forbidden: bot was blocked by the user" } : undefined);
+    await pay(50_000n);
+    expect((await getCustomer(a.owner, id)).telegramChatId).toBeNull();
   });
 
   it("ends the links made before a disconnection, for a customer and for the seller", async () => {
@@ -325,6 +421,13 @@ describe("the daily job", () => {
     expect(sent(store.token).map((m) => line.test(m.text))).toEqual([true, true]);
     expect((await say(store, mine, "Qarzim")).text).toMatch(line);
     expect((await say(store, ++chat, "Qarzim")).text).not.toContain("8600"); // a stranger
+    // Once the seller has a chat, the customer is asked for the receipt. By hand goes what the page has shown.
+    await start(store, ++chat);
+    calls = [];
+    await runDailyJob(firstDue);
+    const asks = /0842\nOʻtkazgach, chekni shu yerga yuboring\.$/;
+    expect(sent(store.token).filter((m) => m.chat_id === mine).map((m) => asks.test(m.text))).toEqual([true]);
+    expect((await say(store, mine, "Qarzim")).text).toMatch(asks);
     await recordPayment(store.owner, { agreementId, amount: 900_000n, method: "transfer", reference: null, note: null, idempotencyKey: randomUUID() });
     expect((await say(store, mine, "Qarzim")).text).toBe("Ochiq qarzingiz yoʻq.");
   });
@@ -352,8 +455,8 @@ describe("the daily job", () => {
     refuse = (c) => (c.method === "sendMessage" ? { status: 502, description: "Bad Gateway" } : undefined);
     await runDailyJob(firstDue);
     refuse = () => undefined;
-    calls = [];
     await recordPayment(store.owner, { agreementId, amount: 100_000n, method: "cash", reference: null, note: null, idempotencyKey: randomUUID() });
+    calls = [];
     await retryNow(store);
     await runDailyJob(firstDue);
     expect(sent(store.token)).toHaveLength(1);
@@ -377,8 +480,8 @@ describe("the daily job", () => {
     refuse = (c) => (c.method === "sendMessage" ? { status: 502, description: "Bad Gateway" } : undefined);
     await runDailyJob(addDays(firstDue, 1));
     refuse = () => undefined;
-    calls = [];
     await recordPayment(store.owner, { agreementId, amount: 300_000n, method: "cash", reference: null, note: null, idempotencyKey: randomUUID() });
+    calls = [];
     await retryNow(store);
     await runDailyJob(addDays(firstDue, 1));
     expect(sent(store.token)).toEqual([]);

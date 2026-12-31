@@ -41,7 +41,7 @@ Logged actions (actor, tenant, action, object, timestamp, safe diff, request ID;
 
 - Sign-in success/failure, password reset, session revocation.
 - Store creation. Rows about staff, branches and cash shifts written before D-029 stay.
-- Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink.
+- Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink, receipt passed on to the seller.
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.
 - Payment create, allocation, reversal, refund, reconciliation.
 - Returns; discounts.
