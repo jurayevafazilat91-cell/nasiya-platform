@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@/components/ui";
 import { businessDate } from "@/lib/dates";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { formatUzs } from "@/lib/money";
+import { formatCard } from "@/lib/reminder";
 import { titled } from "@/lib/title";
 import { requireMember } from "@/server/auth/session";
 import { inTenant } from "@/server/services/context";
@@ -50,6 +51,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               <CardHeader title={t("reminders")} subtitle={t("remindersLead")} />
             </div>
             <Toggle name="reminders" label={t("remindersSend")} defaultChecked={s.reminders} />
+            <Field name="card" label={t("card")} inputMode="numeric" autoComplete="off" defaultValue={formatCard(s.card)} hint={t("cardHint")} />
             {!bot && <p className="rounded-xl bg-warn/10 px-4 py-3 text-xs text-warn">{t("messagingOff")}</p>}
             <Submit>{t("save")}</Submit>
           </Form>

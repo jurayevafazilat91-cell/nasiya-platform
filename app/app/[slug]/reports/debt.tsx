@@ -6,6 +6,7 @@ import { AGING, agingOf } from "@/lib/dashboard";
 import { formatUzs, share } from "@/lib/money";
 import { reminderText } from "@/lib/reminder";
 import { receivablesReport } from "@/server/services/reports";
+import { getStoreSettings } from "@/server/services/settings";
 import { type Props, StackedBar, Stat, Stats } from "./parts";
 import { Remind } from "./remind";
 
@@ -17,7 +18,7 @@ const LATE = {
 } as const;
 
 export async function Debt({ member, base, slug }: Props) {
-  const [t, a, r] = await Promise.all([getTranslations("reports"), getTranslations("agreements"), receivablesReport(member)]);
+  const [t, a, r, { card }] = await Promise.all([getTranslations("reports"), getTranslations("agreements"), receivablesReport(member), getStoreSettings(member)]);
   return (
     <>
       <Stats>
@@ -109,7 +110,7 @@ export async function Debt({ member, base, slug }: Props) {
                         number={w.number}
                         phone={w.phone}
                         telegram={w.telegram}
-                        text={reminderText(w.daysLate, { amount: String(w.due), dueDate: w.oldest, number: String(w.number), store: member.tenant.name })}
+                        text={reminderText(w.daysLate, { amount: String(w.due), dueDate: w.oldest, number: String(w.number), store: member.tenant.name }, card)}
                       />
                     </td>
                   </tr>

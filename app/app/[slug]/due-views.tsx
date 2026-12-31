@@ -27,6 +27,7 @@ const ROWS = 14; // of the calendar, until "more" is pressed
 export function DueViews({
   slug,
   store,
+  card,
   initial,
   today,
   from,
@@ -39,6 +40,7 @@ export function DueViews({
 }: {
   slug: string;
   store: string;
+  card: string;
   initial: DueView;
   today: string;
   from: string;
@@ -274,7 +276,7 @@ export function DueViews({
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div key={`${row.id} ${bar.seq}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.1 } }} transition={{ duration: 0.2, ease: EASE_OUT }} className="p-3 sm:p-4">
-                <DueDetail slug={slug} store={store} today={today} row={row} bar={bar} />
+                <DueDetail slug={slug} store={store} card={card} today={today} row={row} bar={bar} />
                 {receipt?.agreementId === row.id && (
                   <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-up/10 px-3 py-2 text-sm font-medium text-up">
                     <CircleCheck aria-hidden className="size-4 shrink-0" />

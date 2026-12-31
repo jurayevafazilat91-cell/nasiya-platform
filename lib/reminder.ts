@@ -7,14 +7,18 @@ export type ReminderFacts = { amount: string; dueDate: string; number: string; s
 export const inviteText = (store: string, link: string) =>
   `Assalomu alaykum! ${store}: toʻlov eslatmalarini olish va qarzingizni koʻrish uchun havolani oching va Start bosing. Havola 24 soat ishlaydi: ${link}`;
 
+// Where to pay, on a line of its own; nothing for a store without a card.
+export const cardLine = (card: string) => (card ? `\nToʻlov kartasi: ${formatCard(card)}` : "");
+export const formatCard = (card: string) => card.replace(/\d{4}(?=\d)/g, "$& ");
+
 // What a reminder says, `days` after the due day (negative before it). The seller sees the same text before
 // sending it as the customer gets.
 // shortcut: Uzbek text only; customers have no language field yet. Never includes the name or
 // other personal data beyond what the reminder needs.
-export function reminderText(days: number, { amount, dueDate, number, store }: ReminderFacts) {
+export function reminderText(days: number, { amount, dueDate, number, store }: ReminderFacts, card: string) {
   const date = formatDate(dueDate);
   const sum = `${formatUzs(amount)} soʻm`;
-  const tail = `Shartnoma №${number}. ${store}`;
+  const tail = `Shartnoma №${number}. ${store}${cardLine(card)}`;
   if (days > 0) return `${date} dagi ${sum} toʻlov kechikmoqda. Iltimos, toʻlovni amalga oshiring. ${tail}`;
   const when = days === 0 ? "bugun" : days === -1 ? `ertaga (${date})` : `${date} kuni`;
   return `Eslatma: ${when} ${sum} toʻlov muddati. ${tail}`;

@@ -21,7 +21,7 @@ export const firstToAsk = <T>(due: T[], overdue: T[]) => [...due.slice(0, overdu
 
 // What the assistant knows: the open rows of "who has to pay" on the start page, so both always show the same
 // sums, each with the reminder the seller can send.
-export function assistantFacts(agreements: Agreement[], today: string, store: string) {
+export function assistantFacts(agreements: Agreement[], today: string, store: string, card = "") {
   const rows = calendarRows(agreements, addDays(today, -DUE_BACK), today)
     .filter((r) => r.main.state !== "paid")
     .map(({ id, number, disputed, customerId, customerName, phone, main }) => ({
@@ -32,7 +32,7 @@ export function assistantFacts(agreements: Agreement[], today: string, store: st
       customerId,
       customerName,
       phone,
-      text: reminderText(daysBetween(main.dueDate, today), { amount: String(main.amount), dueDate: main.dueDate, number: String(number), store }),
+      text: reminderText(daysBetween(main.dueDate, today), { amount: String(main.amount), dueDate: main.dueDate, number: String(number), store }, card),
     }));
   const of = (state: DueState) => {
     const mine = rows.filter((r) => r.state === state);

@@ -17,7 +17,7 @@ import { type Bar, Mark, type Row, StateBadge, useStateLabel } from "./due-state
 
 // The payment that is picked in the calendar or the list: whom to call, how much, and the two things to do
 // about it. A payment ends with its receipt (USER_FLOWS 7).
-export function DueDetail({ slug, store, today, row, bar }: { slug: string; store: string; today: string; row: Row; bar: Bar }) {
+export function DueDetail({ slug, store, card, today, row, bar }: { slug: string; store: string; card: string; today: string; row: Row; bar: Bar }) {
   const t = useTranslations("overview");
   const a = useTranslations("agreements");
   const c = useTranslations("common");
@@ -92,7 +92,7 @@ export function DueDetail({ slug, store, today, row, bar }: { slug: string; stor
           <motion.div key={open.what} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }} className="overflow-hidden">
             <div className="mt-3 rounded-xl bg-inset p-4">
               {open.what === "remind" ? (
-                next && <Reminder slug={slug} id={row.id} phone={row.phone} telegram={row.telegram} text={reminderText(daysBetween(next.dueDate, today), { amount: String(next.amount), dueDate: next.dueDate, number: String(row.number), store })} />
+                next && <Reminder slug={slug} id={row.id} phone={row.phone} telegram={row.telegram} text={reminderText(daysBetween(next.dueDate, today), { amount: String(next.amount), dueDate: next.dueDate, number: String(row.number), store }, card)} />
               ) : (
                 <Form action={recordPaymentAction.bind(null, slug, row.id)} className="space-y-4">
                   <input type="hidden" name="idempotencyKey" value={open.key} />
@@ -120,7 +120,7 @@ export function Reminder({ slug, id, phone, telegram, text }: { slug: string; id
   const t = useTranslations("overview");
   return (
     <div className="space-y-3">
-      <p className="text-sm text-pretty">{text}</p>
+      <p className="text-sm text-pretty whitespace-pre-line">{text}</p>
       {telegram ? (
         <Form action={remindAction.bind(null, slug, id)} className="space-y-3">
           <Submit>{t("remindTelegram")}</Submit>

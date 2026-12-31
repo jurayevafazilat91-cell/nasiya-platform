@@ -311,7 +311,8 @@
     "alreadyReminded": "Bu mijozga bugun eslatma yuborilgan.",
     "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring.",
     "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining.",
-    "bhmMissing": "Bugungi kun uchun BHM qiymati kiritilmagan, shuning uchun nasiya shartnomasi tuzilmaydi. Sayt yordamiga murojaat qiling."
+    "bhmMissing": "Bugungi kun uchun BHM qiymati kiritilmagan, shuning uchun nasiya shartnomasi tuzilmaydi. Sayt yordamiga murojaat qiling.",
+    "card": "Karta raqami notoʻgʻri. 16 ta raqamni tekshirib, qayta kiriting."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -893,7 +894,9 @@
     "botListLead": "Har kuni 09:00 da bugungi va kechikkan toʻlovlar, mijozlar ismi bilan. Oʻz Telegramingizni ulang.",
     "botListOn": "Har kuni 09:00 da Telegramingizga keladi.",
     "botListStop": "Roʻyxatni toʻxtatish",
-    "botListStopped": "Roʻyxat endi kelmaydi."
+    "botListStopped": "Roʻyxat endi kelmaydi.",
+    "card": "Toʻlov uchun karta raqami",
+    "cardHint": "Mijoz uni eslatmada va botning «Qarzim» javobida koʻradi. Faqat 16 ta raqam: muddati, CVV yoki SMS kodni yozmang."
   },
   "assistant": {
     "open": "Moliyaviy yordamchi",

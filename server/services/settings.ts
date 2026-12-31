@@ -19,6 +19,7 @@ export const storeSettingsSchema = z.object({
   discountLimitPercent: z.number().int().min(0).max(100).catch(5),
   pq294Mode: z.enum(["warn", "block"]).catch("warn"),
   reminders: z.boolean().catch(false),
+  card: z.string().regex(/^(\d{16})?$/).catch(""), // customers pay to it; shown in reminders and by the bot
 });
 export type StoreSettings = z.infer<typeof storeSettingsSchema>;
 
