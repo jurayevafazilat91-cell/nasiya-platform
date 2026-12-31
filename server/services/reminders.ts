@@ -59,8 +59,13 @@ async function queueReminders(tx: Tx, tenantId: string, today: string, totals: J
         payload: { amount: (i.amount - i.paid).toString(), dueDate: i.dueDate, number: String(i.number), store: tenant.name },
         dedupeKey,
       })
-      // One that waits for another try asks for what is left now.
-      .onConflictDoUpdate({ target: [outbox.tenantId, outbox.dedupeKey], set: { payload: sql`excluded.payload` }, setWhere: sql`${outbox.status} = 'pending' and ${outbox.payload} <> excluded.payload` })
+      // One that waits for another try asks for what is left now. A cancelled one is wanted again: the customer
+      // unblocked the bot, the seller connected it again, or a payment was reversed.
+      .onConflictDoUpdate({
+        target: [outbox.tenantId, outbox.dedupeKey],
+        set: { payload: sql`excluded.payload`, status: "pending" },
+        setWhere: sql`${outbox.status} = 'cancelled' or (${outbox.status} = 'pending' and ${outbox.payload} <> excluded.payload)`,
+      })
       .returning({ id: outbox.id });
     totals.queued += queued.length;
   }
@@ -113,7 +118,7 @@ async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals
 export async function remind(actor: Membership, agreementId: string) {
   requireId(agreementId);
   const today = businessDate();
-  const delivered = await inTenant(actor, async (tx) => {
+  const refused = await inTenant(actor, async (tx) => {
     const { items: [due] } = await dueRows(tx, today, null, 1, eq(agreements.id, agreementId));
     if (!due) throw new ServiceError("notFound");
     const [customer] = await tx.select({ chatId: customers.telegramChatId, consent: customers.consent }).from(customers).where(eq(customers.id, due.customerId));
@@ -123,40 +128,48 @@ export async function remind(actor: Membership, agreementId: string) {
     const [row] = await tx
       .insert(outbox)
       .values({ tenantId: actor.tenant.id, channel: "telegram", customerId: due.customerId, templateKey: "manual", payload, dedupeKey: `${agreementId}:manual:${today}`, status: "sent", attempts: 1, sentAt: new Date() })
-      .onConflictDoNothing()
+      // Today's earlier one did not arrive.
+      .onConflictDoUpdate({ target: [outbox.tenantId, outbox.dedupeKey], set: { payload, status: "sent", sentAt: new Date() }, setWhere: eq(outbox.status, "cancelled") })
       .returning({ id: outbox.id });
     if (!row) throw new ServiceError("alreadyReminded");
-    // Any other failure undoes the row above, so the seller can press again.
-    const ok = await sendToChat(tx, bot, customer.chatId, reminderText(due.days, payload)).catch((e: Error) => {
-      console.warn("reminder not sent:", e.message);
-      throw new ServiceError("telegramFailed");
-    });
-    if (ok) await audit(tx, actor, { action: "reminder.send", objectType: "agreement", objectId: agreementId });
-    else await tx.update(outbox).set({ status: "cancelled", sentAt: null }).where(eq(outbox.id, row.id));
-    return ok;
+    // What sendToChat forgot (the chat, or a withdrawn token) has to stay forgotten, so those two are returned.
+    // Any other failure undoes everything, and the seller can press again.
+    const code = await sendToChat(tx, bot, customer.chatId, reminderText(due.days, payload)).then(
+      (ok) => (ok ? null : "telegramNotLinked"),
+      (e: Error) => {
+        console.warn("reminder not sent:", e.message);
+        if (e instanceof TelegramError && e.status === 401) return "telegramOff";
+        throw new ServiceError("telegramFailed");
+      },
+    );
+    if (code) await tx.update(outbox).set({ status: "cancelled", sentAt: null }).where(eq(outbox.id, row.id));
+    else await audit(tx, actor, { action: "reminder.send", objectType: "agreement", objectId: agreementId });
+    return code;
   });
-  if (!delivered) throw new ServiceError("telegramNotLinked");
+  if (refused) throw new ServiceError(refused);
 }
 
 const LIST_ROWS = 20; // a message has room for 4096 characters
 
 // The seller's list for the day (D-035): who pays today and who is late. Names, because the seller has to know who.
 function renderList(today: string, { total, items: all }: Awaited<ReturnType<typeof dueRows>>) {
-  const items = all.slice(0, LIST_ROWS);
-  const line = (i: (typeof items)[number]) => `• ${i.customerName}, №${i.number}: ${formatUzs(i.amount)} soʻm${i.days > 0 ? `, ${i.days} kun` : ""}${i.disputed ? " (nizoli)" : ""}`;
-  const group = (title: string, rows: typeof items) => (rows.length ? [`${title}:`, ...rows.map(line), ""] : []);
-  const due = items.filter((i) => i.days === 0);
-  const late = items.filter((i) => i.days > 0);
-  // From all of them: with many late ones, today's are not among the rows printed.
-  const first = firstToAsk(all.filter((i) => i.days === 0), all.filter((i) => i.days > 0));
+  const dueAll = all.filter((i) => i.days === 0);
+  const lateAll = all.filter((i) => i.days > 0);
+  // Each group keeps half of the rows and takes what the other leaves: many late ones do not push today's out.
+  const due = dueAll.slice(0, Math.max(LIST_ROWS / 2, LIST_ROWS - lateAll.length));
+  const late = lateAll.slice(0, LIST_ROWS - due.length);
+  const shown = due.length + late.length;
+  const line = (i: (typeof all)[number]) => `• ${i.customerName}, №${i.number}: ${formatUzs(i.amount)} soʻm${i.days > 0 ? `, ${i.days} kun` : ""}${i.disputed ? " (nizoli)" : ""}`;
+  const group = (title: string, rows: typeof all) => (rows.length ? [`${title}:`, ...rows.map(line), ""] : []);
+  const first = firstToAsk(dueAll, lateAll);
   return [
     `Toʻlovlar, ${formatDate(today)}`,
     "",
     // Counted by code, like the assistant's window (D-046). A list as short as this one needs no order.
-    ...(items.length > first.length ? group("Avval shularga qoʻngʻiroq qiling", first) : []),
+    ...(shown > first.length ? group("Avval shularga qoʻngʻiroq qiling", first) : []),
     ...group("Bugun toʻlaydi", due),
     ...group("Kechikkan", late),
-    total === 0 ? "Bugun toʻlov kutilmaydi, kechikkanlar ham yoʻq." : total > items.length ? `Yana ${total - items.length} ta shartnoma saytda.` : "",
+    total === 0 ? "Bugun toʻlov kutilmaydi, kechikkanlar ham yoʻq." : total > shown ? `Yana ${total - shown} ta shartnoma saytda.` : "",
   ].join("\n").trim();
 }
 

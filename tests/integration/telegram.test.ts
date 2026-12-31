@@ -54,11 +54,11 @@ async function debtor(store: Store, name: string) {
 const secretOf = (token: string) => calls.find((c) => c.token === token && c.method === "setWebhook")!.params.secret_token as string;
 let secrets: Record<string, string> = {};
 
-async function say(store: Store, chatId: number, text: string, secret = secrets[store.token]) {
+async function say(store: Store, chatId: number, content: string | object, secret = secrets[store.token]) {
   const request = new Request(`http://localhost/api/telegram/${store.tenantId}`, {
     method: "POST",
     headers: { "x-telegram-bot-api-secret-token": secret },
-    body: JSON.stringify({ update_id: 1, message: { message_id: 1, text, chat: { id: chatId, type: "private" } } }),
+    body: JSON.stringify({ update_id: 1, message: { message_id: 1, ...(typeof content === "string" ? { text: content } : content), chat: { id: chatId, type: "private" } } }),
   });
   const response = await POST(request, { params: Promise.resolve({ tenantId: store.tenantId }) });
   return { status: response.status, text: response.ok ? plain(((await response.json()) as { text: string }).text) : "" };
@@ -121,6 +121,26 @@ describe("connecting a bot", () => {
     expect(await code(connectBot(a.owner, newToken()))).toBe("telegramFailed");
     expect((await botStatus(a.owner))?.username).toContain(a.token.split(":")[0]);
   });
+
+  it("lets go of the bot it replaces or disconnects, unless that one already answers elsewhere", async () => {
+    const store = await openStore();
+    const released = () => calls.filter((c) => c.method === "deleteWebhook").map((c) => c.token);
+    const second = newToken();
+    // The new bot has no webhook yet; the old one still has the store's, set when the site had another address.
+    refuse = (c) => {
+      webhookElsewhere = c.token === second ? "" : `https://former.example/api/telegram/${store.tenantId}`;
+      return undefined;
+    };
+    await connectBot(store.owner, second);
+    expect(released()).toEqual([store.token]);
+    refuse = () => undefined;
+    webhookElsewhere = "";
+    await connectBot(store.owner, second); // the same bot again keeps its webhook
+    expect(released()).toEqual([store.token]);
+    webhookElsewhere = "https://other.example/hook"; // the seller has moved the bot to another service
+    await disconnectBot(store.owner);
+    expect(released()).toEqual([store.token]);
+  });
 });
 
 describe("messages to the bot", () => {
@@ -145,6 +165,40 @@ describe("messages to the bot", () => {
     expect((await start(a, ++chat, id)).text).toContain("boshqa Telegramga");
     await unlinkTelegram(a.owner, id);
     expect((await say(a, mine, "Qarzim")).text).toContain("sotuvchidan oling");
+  });
+
+  it("shows a connected person their debt when they open their old link again", async () => {
+    const { id } = await debtor(a, "Opens The Link Again");
+    const [old, sellers] = [codeOf(await issueTelegramLink(a.owner, id)), codeOf(await issueTelegramLink(a.owner))];
+    const mine = ++chat;
+    await say(a, mine, `/start ${old}`);
+    const seller = ++chat;
+    await say(a, seller, `/start ${sellers}`);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 25 * 3_600_000 });
+    try {
+      expect((await say(a, mine, `/start ${old}`)).text).toMatch(/^Shartnoma №/);
+      expect((await say(a, seller, `/start ${sellers}`)).text).toContain("har kuni ertalab");
+      for (const link of [old, sellers]) expect((await say(a, ++chat, `/start ${link}`)).text).toContain("eskirgan");
+    } finally {
+      vi.useRealTimers();
+      await unlinkTelegram(a.owner);
+    }
+  });
+
+  it("does not call an agreement a debt before it is confirmed", async () => {
+    const { id } = await debtor(a, "Signs Later");
+    const mine = ++chat;
+    await start(a, mine, id);
+    await adminQuery("update installment_agreements set status = 'pending' where customer_id = $1", [id]);
+    expect((await say(a, mine, "Qarzim")).text).toBe("Ochiq qarzingiz yoʻq.");
+  });
+
+  it("says that nobody reads the chat when a customer sends a receipt or a question", async () => {
+    const { id } = await debtor(a, "Sends A Receipt");
+    const mine = ++chat;
+    await start(a, mine, id);
+    for (const content of [{ photo: [] }, "Toʻladim"]) expect((await say(a, mine, content)).text).toMatch(/sotuvchi oʻqimaydi[^]*Qoldi: 900 000/);
+    expect((await say(a, mine, "Qarzim")).text).not.toContain("oʻqimaydi");
   });
 
   it("ends the links made before a disconnection, for a customer and for the seller", async () => {
@@ -207,6 +261,27 @@ describe("a reminder sent by the seller", () => {
     expect(plain(sent(store.token)[0].text)).toMatch(/^Eslatma: \d\d\.\d\d\.\d{4} kuni 300 000 soʻm toʻlov muddati\. Shartnoma №\d+\./);
     expect(await code(remind(store.owner, agreementId))).toBe("alreadyReminded");
     expect(sent(store.token)).toHaveLength(1);
+    expect(await outboxOf(store)).toEqual([{ status: "sent", attempts: 1 }]);
+  });
+
+  it("goes out after all when the customer or the bot comes back the same day", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    const { id, agreementId } = await debtor(store, "Back Today");
+    await start(store, ++chat, id);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 403, description: "Forbidden: bot was blocked by the user" } : undefined);
+    expect(await code(remind(store.owner, agreementId))).toBe("telegramNotLinked");
+    refuse = () => undefined;
+    await start(store, chat, id);
+
+    // The token was withdrawn: the settings ask for a new one at once, not only after the next morning's job.
+    refuse = (c) => (c.method === "sendMessage" ? { status: 401, description: "Unauthorized" } : undefined);
+    expect(await code(remind(store.owner, agreementId))).toBe("telegramOff");
+    expect(await botStatus(store.owner)).toBeNull();
+    refuse = () => undefined;
+    await connectBot(store.owner, store.token);
+    expect(await code(remind(store.owner, agreementId))).toBe("done");
+    expect(await code(remind(store.owner, agreementId))).toBe("alreadyReminded");
     expect(await outboxOf(store)).toEqual([{ status: "sent", attempts: 1 }]);
   });
 
@@ -326,6 +401,22 @@ describe("the daily job", () => {
     expect(await botStatus(store.owner)).toBeNull();
   });
 
+  it("sends a cancelled reminder when it is wanted again the same day, and only once", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    await remindersOn(store);
+    const { id } = await debtor(store, "Unblocked Us");
+    await start(store, ++chat, id);
+    refuse = (c) => (c.method === "sendMessage" ? { status: 403, description: "Forbidden: bot was blocked by the user" } : undefined);
+    await runDailyJob(firstDue);
+    refuse = () => undefined;
+    await start(store, chat, id);
+    calls = [];
+    await runDailyJob(firstDue);
+    await runDailyJob(firstDue);
+    expect(sent(store.token)).toHaveLength(1);
+  });
+
   it("sends the seller one list a day, with today's and late payments", async () => {
     const store = await openStore();
     secrets[store.token] = secretOf(store.token);
@@ -362,14 +453,14 @@ describe("the daily job", () => {
     const text = plain(sent(store.token)[0].text);
     expect(text).toMatch(/Avval shularga qoʻngʻiroq qiling:\n• Payer A, .*\n• Payer B, .*\n• Payer D, №\d+: 300 000 soʻm, 9 kun\n\nBugun toʻlaydi:\n• Payer A/);
     expect(text.match(/•/g)).toHaveLength(7);
-    // More late ones than the list has room for: today's customers still come first.
+    // More late ones than the list has room for: everybody who pays today is still there.
     for (let i = 0; i < 20; i++) await debtor(store, `Late ${i}`);
     await adminQuery("update installment_schedule_items i set due_date = due_date - 8 from installment_agreements a join customers c on c.id = a.customer_id where a.id = i.agreement_id and c.full_name like 'Late %' and i.seq = 1 and a.tenant_id = $1", [store.tenantId]);
     await adminQuery("update telegram_bots set list_sent_on = null where tenant_id = $1", [store.tenantId]);
     calls = [];
     await runDailyJob(firstDue);
     const long = plain(sent(store.token)[0].text);
-    expect(long).toMatch(/qiling:\n• Payer A, .*\n• Payer B, .*\n• Payer D, .*\n\nKechikkan:/);
+    expect(long).toMatch(/qiling:\n• Payer A, .*\n• Payer B, .*\n• Payer D, .*\n\nBugun toʻlaydi:\n• Payer A, .*\n• Payer B, .*\n• Payer C, .*\n\nKechikkan:/);
     expect(long).toMatch(/Yana 4 ta shartnoma saytda\.$/);
   });
 });
