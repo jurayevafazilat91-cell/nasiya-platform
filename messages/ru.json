@@ -534,7 +534,9 @@
     "telegramUnlinked": "Telegram отключён.",
     "mergeSearch": "Имя или телефон",
     "mergeNobody": "Такой клиент не найден.",
-    "mergeChange": "Выбрать другой профиль"
+    "mergeChange": "Выбрать другой профиль",
+    "telegramSend": "Отправить в Telegram",
+    "telegramSendHint": "В вашем Telegram откроется чат клиента с готовым текстом, останется нажать «Отправить». Если чат не открылся, напишите SMS."
   },
   "agreements": {
     "title": "Договоры рассрочки",
