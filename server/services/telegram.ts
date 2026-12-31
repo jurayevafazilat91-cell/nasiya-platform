@@ -6,6 +6,7 @@ import { auditLogs, customers, telegramBots, tenants } from "@/db/schema";
 import { formatDate } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { formatUzs } from "@/lib/money";
+import { cardLine } from "@/lib/reminder";
 import { callTelegram, TelegramError } from "@/server/adapters/telegram";
 import { type Tx, withContext } from "@/server/db";
 import { customerAgreements, scheduleOf } from "@/server/services/agreements";
@@ -191,7 +192,8 @@ async function debtText(tx: Tx, chatId: number) {
       parts.push(lines.join("\n"));
     }
   }
-  return parts.join("\n\n") || "Ochiq qarzingiz yoʻq.";
+  if (!parts.length) return "Ochiq qarzingiz yoʻq.";
+  return parts.join("\n\n") + cardLine((await loadSettings(tx)).card);
 }
 
 // Whether the person of this link is connected with this very chat. The signature does not matter: a chat only

@@ -311,6 +311,24 @@ describe("the daily job", () => {
     expect(plain(sent(store.token)[0].text)).toMatch(/ertaga .* 300 000 soʻm .*Test Store/);
   });
 
+  it("names the store's card in every reminder and beside a debt, and only there", async () => {
+    const store = await openStore();
+    secrets[store.token] = secretOf(store.token);
+    await remindersOn(store);
+    await updateStoreSettings(store.owner, { ...(await getStoreSettings(store.owner)), name: "Test Store", card: "8600060921090842" });
+    const { id, agreementId } = await debtor(store, "Card Payer");
+    const mine = ++chat;
+    await start(store, mine, id);
+    const line = /\nToʻlov kartasi: 8600 0609 2109 0842$/;
+    await runDailyJob(addDays(firstDue, -1));
+    await remind(store.owner, agreementId);
+    expect(sent(store.token).map((m) => line.test(m.text))).toEqual([true, true]);
+    expect((await say(store, mine, "Qarzim")).text).toMatch(line);
+    expect((await say(store, ++chat, "Qarzim")).text).not.toContain("8600"); // a stranger
+    await recordPayment(store.owner, { agreementId, amount: 900_000n, method: "transfer", reference: null, note: null, idempotencyKey: randomUUID() });
+    expect((await say(store, mine, "Qarzim")).text).toBe("Ochiq qarzingiz yoʻq.");
+  });
+
   // The page of a disputed agreement promises both (agreements.disputeLead).
   it("leaves a disputed agreement out; the seller can still remind by hand", async () => {
     const store = await openStore();

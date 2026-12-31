@@ -191,7 +191,7 @@ function People({ slug, today, rows, withText = false }: { slug: string; today: 
           </Link>
           {withText && (
             <div className="space-y-2.5 border-t border-line p-2.5">
-              <p className="text-[13px] leading-snug text-pretty">{r.text}</p>
+              <p className="text-[13px] leading-snug text-pretty whitespace-pre-line">{r.text}</p>
               <ByHand phone={r.phone} text={r.text} />
             </div>
           )}

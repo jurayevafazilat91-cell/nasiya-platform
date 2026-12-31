@@ -95,11 +95,14 @@ describe("calendarRows", () => {
 });
 
 describe("reminderText", () => {
-  const text = (days: number) => reminderText(days, { amount: "260000", dueDate: "2026-12-09", number: "19", store: "Test Store" }).replaceAll("\u00a0", " ");
+  const text = (days: number, card = "") => reminderText(days, { amount: "260000", dueDate: "2026-12-09", number: "19", store: "Test Store" }, card).replaceAll("\u00a0", " ");
   it("says when the payment is due, or that it is late", () => {
     expect(text(17)).toBe("09.12.2026 dagi 260 000 soʻm toʻlov kechikmoqda. Iltimos, toʻlovni amalga oshiring. Shartnoma №19. Test Store");
     expect(text(0)).toBe("Eslatma: bugun 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
     expect(text(-1)).toBe("Eslatma: ertaga (09.12.2026) 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
     expect(text(-3)).toBe("Eslatma: 09.12.2026 kuni 260 000 soʻm toʻlov muddati. Shartnoma №19. Test Store");
+  });
+  it("says where to pay when the store has a card", () => {
+    expect(text(0, "8600060921090842")).toMatch(/Test Store\nToʻlov kartasi: 8600 0609 2109 0842$/);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseForm, signInInput, signUpInput, slug } from "@/lib/validation";
+import { parseForm, signInInput, signUpInput, slug, storeSettingsInput } from "@/lib/validation";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -14,6 +14,15 @@ describe("slug", () => {
 
   it.each(["ab", "a".repeat(41), "my store", "do'kon", "магазин", "a_b"])("rejects %j", (value) => {
     expect(slug.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("the store's card", () => {
+  it("is 16 digits with a right check digit, or nothing", () => {
+    const { card } = storeSettingsInput.shape;
+    expect(card.parse(" 8600 0609 2109 0842 ")).toBe("8600060921090842"); // Payme's published test card
+    expect(card.parse("")).toBe("");
+    for (const bad of ["8600060921090843", "860006092109084", "8600 0609 2109 0842 03/99", "+998900000001"]) expect(card.safeParse(bad).success).toBe(false);
   });
 });
 

@@ -16,6 +16,7 @@ import { requireMember } from "@/server/auth/session";
 import { listPayments } from "@/server/services/payments";
 import { dashboard, dueCalendar } from "@/server/services/reports";
 import { listSales } from "@/server/services/sales";
+import { getStoreSettings } from "@/server/services/settings";
 import { DueViews } from "./due-views";
 
 const RECENT = 5;
@@ -24,13 +25,14 @@ const RECENT = 5;
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const [{ slug }, jar] = await Promise.all([params, cookies()]);
   const member = await requireMember(slug);
-  const [t, sale, a, locale, d, calendar] = await Promise.all([
+  const [t, sale, a, locale, d, calendar, { card }] = await Promise.all([
     getTranslations("overview"),
     getTranslations("sales"),
     getTranslations("agreements"),
     getLocale(),
     dashboard(member),
     dueCalendar(member),
+    getStoreSettings(member),
   ]);
   const week = { from: d.week[0].day, to: d.today, limit: RECENT };
   const [sales, payments] = await Promise.all([listSales(member, week), listPayments(member, week)]);
@@ -100,6 +102,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               <DueViews
                 slug={slug}
                 store={member.tenant.name}
+                card={card}
                 initial={jar.get(DUE_VIEW_COOKIE)?.value === "list" ? "list" : "calendar"}
                 {...calendar}
                 months={[0, 1, 2, 3].map((n) => {

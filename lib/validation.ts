@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { addMonthsClamped, isIsoDate } from "@/lib/dates";
 import { readForm } from "@/lib/form-data";
+import { luhnSum } from "@/lib/imei";
 import { ROUNDING_UNITS } from "@/lib/installments";
 import { parseUzs } from "@/lib/money";
 
@@ -83,6 +84,11 @@ export const refundInput = z.object({ amount: positiveUzs, method: z.enum(["cash
 export const confirmInput = z.object({ warningsExplained: checkbox });
 export const returnInput = z.object({ itemIds: list(z.uuid(), 1), reason });
 export const reconcileInput = z.object({ paymentIds: list(z.uuid(), 1), statementRef: optionalText(60) });
+// The store's own card, "" = none. A wrong digit would send a customer's money to a stranger, so its check digit counts.
+const card = z
+  .string()
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .refine((v) => v === "" || (/^\d{16}$/.test(v) && luhnSum(v) % 10 === 0));
 export const storeSettingsInput = z.object({
   storeName: name,
   storePhone: text(40),
@@ -92,6 +98,7 @@ export const storeSettingsInput = z.object({
   discountLimitPercent: int(0, 100),
   pq294Mode: z.enum(["warn", "block"]),
   reminders: checkbox,
+  card,
 });
 export const botInput = z.object({ botToken: z.string().trim().regex(/^\d{5,20}:[\w-]{30,100}$/) });
 export const portalCheckInput = z.object({ last4: z.string().regex(/^\d{4}$/) });

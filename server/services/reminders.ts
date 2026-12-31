@@ -71,7 +71,7 @@ async function queueReminders(tx: Tx, tenantId: string, today: string, totals: J
   }
   // A reminder that failed before and is not wanted now: paid since, consent withdrawn, or written for another day.
   await tx.update(outbox).set({ status: "cancelled" }).where(and(eq(outbox.status, "pending"), notInArray(outbox.dedupeKey, wanted)));
-  return { bot };
+  return { bot, card: settings.card };
 }
 
 const MAX_ATTEMPTS = 5;
@@ -79,7 +79,7 @@ const MAX_ATTEMPTS = 5;
 // Sends one reminder in its own transaction, so a failure later never sends it twice. False when nothing is left.
 // What is due is told by the database's clock: it has queued the reminder, and ours may be behind it.
 // A failure retries with backoff (5, 10, 20, 40 minutes) when the job runs again, then gives up.
-async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals) {
+async function sendNext(tenantId: string, bot: OpenBot | null, card: string, totals: JobTotals) {
   return withContext({ tenantId }, async (tx) => {
     const [due] = await tx
       .select({ row: outbox, phone: customers.phone, chatId: customers.telegramChatId })
@@ -92,7 +92,7 @@ async function sendNext(tenantId: string, bot: OpenBot | null, totals: JobTotals
     if (!due) return false;
     const { row, phone, chatId } = due;
     const attempts = row.attempts + 1;
-    const text = reminderText(-RULES.find((r) => r.rule === row.templateKey)!.days, row.payload as ReminderFacts);
+    const text = reminderText(-RULES.find((r) => r.rule === row.templateKey)!.days, row.payload as ReminderFacts, card);
     try {
       let sent = true;
       if (row.channel === "sms") await deliver({ channel: "sms", to: `+${phone}`, text });
@@ -134,7 +134,7 @@ export async function remind(actor: Membership, agreementId: string) {
     if (!row) throw new ServiceError("alreadyReminded");
     // What sendToChat forgot (the chat, or a withdrawn token) has to stay forgotten, so those two are returned.
     // Any other failure undoes everything, and the seller can press again.
-    const code = await sendToChat(tx, bot, customer.chatId, reminderText(due.days, payload)).then(
+    const code = await sendToChat(tx, bot, customer.chatId, reminderText(due.days, payload, (await loadSettings(tx)).card)).then(
       (ok) => (ok ? null : "telegramNotLinked"),
       (e: Error) => {
         console.warn("reminder not sent:", e.message);
@@ -205,7 +205,7 @@ export async function runDailyJob(today = businessDate()) {
       const store = await withContext({ tenantId }, (tx) => queueReminders(tx, tenantId, today, totals));
       if (!store) continue;
       if (store.bot) await sendList(tenantId, store.bot, today, totals);
-      while (left > 0 && (await sendNext(tenantId, store.bot, totals))) left--;
+      while (left > 0 && (await sendNext(tenantId, store.bot, store.card, totals))) left--;
     } catch (e) {
       totals.errors++;
       console.error("daily job failed for tenant", tenantId, (e as Error).message);

@@ -1,6 +1,6 @@
 // IMEI: 15 digits whose last digit is the Luhn check digit (PRD C-3).
 
-function luhnSum(digits: string) {
+export function luhnSum(digits: string) {
   let total = 0;
   for (let i = 0; i < digits.length; i++) {
     let d = Number(digits[digits.length - 1 - i]);
