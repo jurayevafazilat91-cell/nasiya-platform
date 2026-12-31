@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Send } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -8,13 +9,15 @@ import { PageHero } from "@/components/page-hero";
 import { PortalLink } from "@/components/portal-link";
 import { Badge, Card, CardHeader, InfoTile, table } from "@/components/ui";
 import { businessDate, formatDate } from "@/lib/dates";
+import { inviteText } from "@/lib/reminder";
 import { titled } from "@/lib/title";
 import { formatPhone } from "@/lib/validation";
 import { found } from "@/server/actions";
 import { requireMember } from "@/server/auth/session";
 import { getCustomer } from "@/server/services/customers";
-import { botStatus } from "@/server/services/telegram";
-import { deleteCustomerAction, issuePortalAction, issueTelegramAction, refundCreditAction, revokePortalAction, unlinkTelegramAction, updateCustomerAction } from "../actions";
+import { botStatus, issueTelegramLink } from "@/server/services/telegram";
+import { ByHand } from "../../due-detail";
+import { deleteCustomerAction, issuePortalAction, refundCreditAction, revokePortalAction, unlinkTelegramAction, updateCustomerAction } from "../actions";
 import { MergeForm } from "./merge-form";
 
 export const generateMetadata = titled("customers.title");
@@ -25,6 +28,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
   const [t, a, sale, c, customer, bot] = await Promise.all([getTranslations("customers"), getTranslations("agreements"), getTranslations("sales"), getTranslations("common"), found(getCustomer(member, id)), botStatus(member)]);
   const base = `/app/${slug}`;
   if (customer.mergedIntoId) redirect(`${base}/customers/${customer.mergedIntoId}`);
+  // A bot cannot write first (D-035), so the seller sends its link from their own Telegram.
+  const invite = bot && !customer.removedAt && !customer.telegramChatId && inviteText(member.tenant.name, (await issueTelegramLink(member, id)).path);
 
   return (
     <>
@@ -145,7 +150,17 @@ export default async function CustomerPage({ params }: { params: Promise<{ slug:
                   <Submit compact>{t("telegramUnlink")}</Submit>
                 </Form>
               ) : (
-                <PortalLink kind="telegram" action={issueTelegramAction.bind(null, slug, customer.id)} />
+                invite && (
+                  <div className="space-y-3">
+                    <p className="text-sm break-words">{invite}</p>
+                    <a href={`https://t.me/+${customer.phone}?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer" className="btn-violet">
+                      <Send aria-hidden className="size-4" />
+                      {t("telegramSend")}
+                    </a>
+                    <p className="text-xs text-dim text-pretty">{t("telegramSendHint")}</p>
+                    <ByHand phone={customer.phone} text={invite} />
+                  </div>
+                )
               )}
             </Card>
           )}

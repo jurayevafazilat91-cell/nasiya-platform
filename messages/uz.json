@@ -534,7 +534,9 @@
     "telegramUnlinked": "Telegram uzildi.",
     "mergeSearch": "Ism yoki telefon",
     "mergeNobody": "Bunday mijoz topilmadi.",
-    "mergeChange": "Boshqa profilni tanlash"
+    "mergeChange": "Boshqa profilni tanlash",
+    "telegramSend": "Telegramda yuborish",
+    "telegramSendHint": "Telegramingizda mijozning chati tayyor matn bilan ochiladi, sizga faqat «Yuborish»ni bosish qoladi. Chat ochilmasa, SMS yozing."
   },
   "agreements": {
     "title": "Nasiya shartnomalari",
