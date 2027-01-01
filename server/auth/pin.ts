@@ -9,7 +9,7 @@ import { buttonLetter } from "@/server/adapters/letter";
 import { auditAuthEvent } from "@/server/auth/auth";
 import { db } from "@/server/db";
 
-// The seller's own six-digit code in front of the cabinet (DECISIONS D-052). Being signed in is not enough: the
+// The seller's own code in front of the cabinet (DECISIONS D-052, D-053). Being signed in is not enough: the
 // session also has to be opened with the code, and stays open only in this browser (a cookie that goes when it
 // closes) and only while it is used.
 
@@ -21,7 +21,7 @@ type Session = { session: { id: string }; user: { id: string; email: string } };
 export type PinError = "wrongPin" | "pinLocked" | "pinLockedDay";
 
 const sha = (token: string) => createHash("sha256").update(token).digest("hex");
-// A million codes are tried in hours against any hash, so a stolen database must not be enough: the server's secret goes in too.
+// Six digits are allowed, and a million codes are tried in hours against any hash, so a stolen database must not be enough: the server's secret goes in too.
 const secret = (userId: string, code: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(`pin:${userId}:${code}`).digest("base64url");
 
 // "none": the seller has not chosen a code yet.

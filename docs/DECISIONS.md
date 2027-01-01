@@ -439,6 +439,8 @@ Measured on a scratch database of 22 synthetic stores, 52 000 agreements and 303
 
 ## D-052 — The seller's own code in front of the cabinet (2027-01-01, chosen by the owner)
 
+What the code may consist of: changed by D-053.
+
 Since the landing page sends a signed-in seller straight to the store, whoever opened the shop's computer was in the cabinet. Now a signed-in session also has to be opened with a code of six digits that the seller chooses. Every seller has one.
 
 - **One place asks for it:** `requireUser` in `server/auth/session.ts`, which every page, action and download of the cabinet passes. Without the code a session is sent to `/lock`. A test fails when a new page or action forgets to ask.
@@ -449,3 +451,11 @@ Since the landing page sends a signed-in seller straight to the store, whoever o
 - **A forgotten code** is replaced by a link to the account's address: one hour, once, a new letter after 10 minutes at the earliest. Signing in again does not replace it, because the shop's computer may have the seller's Google account open. The link opens nothing: it only sets the code.
 - **The field is not a password field,** so the browser does not offer to remember the code and fill it in for a stranger.
 - **What it does not stop:** somebody at a computer where the cabinet was used less than 15 minutes ago, and somebody who can read the seller's mail.
+
+## D-053 — Letters and symbols in the cabinet's code, and an eye to hold down (2027-01-01, chosen by the owner)
+
+- **Any characters, 6 to 64.** Capitals count. Digits alone are still allowed, so the codes chosen before keep working. qwerty, parol123 and the like are refused next to 123456.
+- **One code from every keyboard.** The apostrophes of oʻ are taken as the same character, and a space at either end, which phones add after a word, is dropped.
+- **The sixth character no longer sends the form:** the length is not known any more, and a code sent half typed would count as a miss.
+- **The eye shows what was typed only while it is held down** (mouse, finger, Space or Enter). Letting go anywhere hides it, and so does another window coming to the front. Every password field has the same eye; the one of the sign-in pages used to stay open after a click.
+- **The keyboard is asked not to suggest, correct or learn the code,** and the browser not to check its spelling, which can send the text away.

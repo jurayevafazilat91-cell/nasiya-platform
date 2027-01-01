@@ -180,7 +180,6 @@
     "lead": "Nasiya boshqaruv paneliga kiring",
     "remember": "Eslab qolish",
     "or": "yoki",
-    "showPassword": "Parolni koʻrsatish",
     "googleSoon": "Google orqali kirish hali ulanmagan. Email va parol yozing."
   },
   "reset": {
@@ -312,8 +311,8 @@
     "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining.",
     "bhmMissing": "Bugungi kun uchun BHM qiymati kiritilmagan, shuning uchun nasiya shartnomasi tuzilmaydi. Sayt yordamiga murojaat qiling.",
     "card": "Karta raqami notoʻgʻri. 16 ta raqamni tekshirib, qayta kiriting.",
-    "currentPin": "6 ta raqam yozing.",
-    "pin": "6 ta raqam yozing, 123456 yoki 111111 kabi oson kod boʻlmasin.",
+    "currentPin": "Kodingizni yozing, u kamida 6 ta belgidan iborat.",
+    "pin": "Kamida 6 ta belgi yozing, 123456 yoki qwerty kabi oson kod boʻlmasin.",
     "pinAgain": "Kodlar bir xil emas.",
     "wrongPin": "Kod notoʻgʻri.",
     "pinLocked": "Kod 5 marta xato yozildi. 15 daqiqadan soʻng urining yoki emailga havola soʻrang.",
@@ -341,7 +340,8 @@
       "transfer": "Oʻtkazma",
       "credit": "Mijoz balansi"
     },
-    "limited": "Faqat {count} tasi koʻrsatildi. Qolganini qidiruv orqali toping."
+    "limited": "Faqat {count} tasi koʻrsatildi. Qolganini qidiruv orqali toping.",
+    "holdToSee": "Koʻrish uchun bosib turing"
   },
   "storeNav": {
     "label": "Doʻkon boʻlimlari",
@@ -974,7 +974,7 @@
   },
   "pin": {
     "title": "Kabinet kodi",
-    "lead": "Kabinetni ochish uchun 6 xonali kodingizni yozing",
+    "lead": "Kabinetni ochish uchun kodingizni yozing",
     "code": "Kod",
     "open": "Kabinetni ochish",
     "forgot": "Kodni unutdingizmi?",
@@ -983,7 +983,7 @@
     "createLead": "Kabinet faqat shu kod bilan ochiladi: brauzer qayta ochilganda va 15 daqiqa ishlatilmaganda soʻraladi",
     "new": "Yangi kod",
     "again": "Kodni takrorlang",
-    "hint": "6 ta raqam. 123456 yoki 111111 kabi oson kod boʻlmaydi. Uni hech kimga aytmang.",
+    "hint": "Kamida 6 ta harf, raqam yoki @ # ! kabi belgi. Katta va kichik harf farq qiladi. 123456 yoki qwerty kabi oson kod boʻlmaydi. Uni hech kimga aytmang.",
     "save": "Kodni saqlash",
     "newTitle": "Yangi kabinet kodi",
     "newLead": "Keyin kabinetni shu yangi kod bilan oching",

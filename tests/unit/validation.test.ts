@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cabinetPath, newPinInput, parseForm, signInInput, signUpInput, slug, storeSettingsInput } from "@/lib/validation";
+import { cabinetPath, newPinInput, openPinInput, parseForm, signInInput, signUpInput, slug, storeSettingsInput } from "@/lib/validation";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -61,9 +61,15 @@ describe("parseForm", () => {
 describe("the code of the cabinet", () => {
   const choose = (pin: string, pinAgain = pin) => newPinInput.safeParse({ pin, pinAgain }).error?.issues[0].path[0] ?? "ok";
   it("refuses the codes a stranger tries first", () => {
-    for (const pin of ["000000", "111111", "121212", "123123", "112233", "123456", "345678", "567890", "654321", "987654", "12345", "1234567", "12345a", "", " 28571"]) expect([pin, choose(pin)]).toEqual([pin, "pin"]);
-    for (const pin of ["285714", "907316", "100200", "112234"]) expect([pin, choose(pin)]).toEqual([pin, "ok"]);
+    for (const pin of ["000000", "111111", "121212", "123123", "112233", "123456", "345678", "567890", "654321", "987654", "12345", "1234567", "", " 28571 ", "aaaAAA", "qwerty", "Parol123", "123пароль!", "abcdef", "abc123", "x".repeat(65)]) expect([pin, choose(pin)]).toEqual([pin, "pin"]);
+    for (const pin of ["285714", "907316", "100200", "112234", "12345a", "Dokon#7", "ўрик-42", "a b c d", "😀₽@№!", "parolim-7x"]) expect([pin, choose(pin)]).toEqual([pin, "ok"]);
     expect(choose("285714", "285715")).toBe("pinAgain");
+    expect(choose("Dokon#7", "dokon#7")).toBe("pinAgain");
+  });
+  it("is the same code from every keyboard", () => {
+    for (const typed of ["Goʻsht-9", "Goʼsht-9", "Go‘sht-9", "Go’sht-9", "Go`sht-9", "Go'sht-9 "]) expect(openPinInput.parse({ currentPin: typed })).toEqual({ currentPin: "Go'sht-9" });
+    expect(openPinInput.parse({ currentPin: "й-кодим" })).toEqual(openPinInput.parse({ currentPin: "й-кодим".normalize("NFD") }));
+    expect(newPinInput.parse({ pin: "Goʻsht-9", pinAgain: "Go'sht-9" }).pin).toBe("Go'sht-9");
   });
   it("leads only to a page of the cabinet", () => {
     for (const path of ["/app", "/app/my-store", "/app/my-store/agreements/0b9c-1", "/app/my-store/reports?from=2027-01-01&tab=debt"]) expect(cabinetPath(path)).toBe(path);

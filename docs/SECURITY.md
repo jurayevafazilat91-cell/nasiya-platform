@@ -9,7 +9,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 | Other tenants' data | Unscoped query, IDOR, forged `tenantId` | Tenant from session only; composite FKs; RLS forced; UUIDs; isolation tests per module |
 | Payment ledger | Edit/delete to hide theft; double posting | Append-only grants; reversals with reason; idempotency keys; audit with hash chain |
 | Seller accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; changing or resetting the password ends the other sessions. One account can do everything in its store, so its password is the store's key (DECISIONS D-029) |
-| Cabinet on a shop's computer or a lost phone | Somebody else uses the open session | The seller's own six-digit code after every sign-in, browser start and 15 idle minutes, asked on the server; 5 misses → 15 min, then a day (D-052) |
+| Cabinet on a shop's computer or a lost phone | Somebody else uses the open session | The seller's own code after every sign-in, browser start and 15 idle minutes, asked on the server; 5 misses → 15 min, then a day (D-052) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
 | Store's Telegram bot | Forged webhook requests, stolen token, a link opened by somebody else | Secret header per store and bot; token encrypted in the database; signed link for 24 hours and one chat, the seller can disconnect it (D-035) |
 | Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports audited |
