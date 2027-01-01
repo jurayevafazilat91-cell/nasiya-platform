@@ -23,7 +23,7 @@ export const generateMetadata = titled("settings.title");
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, pin, s, bot, rules] = await Promise.all([getTranslations("settings"), getTranslations("pin"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
+  const [t, pin, tally, s, bot, rules] = await Promise.all([getTranslations("settings"), getTranslations("pin"), getTranslations("assistant"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
 
   return (
     <>
@@ -105,6 +105,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           <Card>
             <CardHeader title={t("password")} subtitle={t("passwordLead")} />
             <ChangePasswordForm />
+          </Card>
+          {/* Where the assistant's questions go (D-054): its own window stays free of text. */}
+          <Card>
+            <CardHeader title="Tally AI" subtitle={tally("open")} />
+            <div className="space-y-2.5 text-xs leading-relaxed text-dim">
+              <p>{tally("free.privacy")}</p>
+              <p>{tally("voice.privacy")}</p>
+            </div>
           </Card>
         </div>
       </div>

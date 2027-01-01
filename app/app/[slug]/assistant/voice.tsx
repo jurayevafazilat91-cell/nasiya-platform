@@ -17,7 +17,7 @@ type Recognition = {
 };
 const recogniser = () => (globalThis as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition;
 const never = () => () => {};
-// Only Chrome: there the voice goes to Google, as the owner agreed and the text below the button says (D-050).
+// Only Chrome: there the voice goes to Google, as the owner agreed and the settings say (D-050, D-054).
 // Other browsers have the same function but send the voice to somebody else, or have it and it does not work.
 export const useVoice = () => useSyncExternalStore(never, () => !!recogniser() && !!(navigator as { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands.some((b) => b.brand === "Google Chrome"), () => false);
 
@@ -26,7 +26,7 @@ type Lang = keyof typeof LANGS;
 export type VoiceState = "on" | "heard" | "silent" | "denied" | "failed";
 
 // Writes what the seller says into the field and never sends it: a misheard number would be another customer's.
-export function useDictation(field: RefObject<HTMLInputElement | null>, open: boolean) {
+export function useDictation(field: RefObject<HTMLTextAreaElement | null>, open: boolean) {
   const locale = useLocale();
   const [lang, setLang] = useState<Lang>(locale === "ru" ? "ru" : "uz");
   const [state, setState] = useState<VoiceState>();
@@ -84,26 +84,42 @@ export function VoiceButton({ state, press }: Dictation) {
   const on = state === "on";
   const label = t(on ? "stop" : "start");
   return (
-    <button type="button" onClick={press} aria-pressed={on} aria-label={label} title={label} className={`press grid size-9 shrink-0 place-items-center rounded-xl max-lg:size-10 ${on ? "bg-late text-white motion-safe:animate-pulse" : "bg-white/6 text-soft hover:bg-white/10 hover:text-white"}`}>
-      {on ? <Square aria-hidden className="size-3.5 fill-current" /> : <Mic aria-hidden className="size-4.5" />}
+    <button type="button" onClick={press} aria-pressed={on} aria-label={label} title={label} className={`press grid size-9 shrink-0 place-items-center rounded-full max-lg:size-10 ${on ? "bg-white text-canvas" : "text-soft hover:bg-white/8 hover:text-white"}`}>
+      {on ? <Square aria-hidden className="size-3 fill-current" /> : <Mic aria-hidden className="size-4.5" />}
     </button>
   );
 }
 
-export function VoiceNote({ lang, state, choose }: Dictation) {
+export function VoiceLang({ lang, choose }: Dictation) {
   const t = useTranslations("assistant.voice");
   return (
-    <div className="flex items-center gap-2.5">
-      <div role="group" aria-label={t("lang")} className="flex shrink-0 rounded-lg border border-line p-0.5">
-        {(["uz", "ru"] as const).map((l) => (
-          <button key={l} type="button" onClick={() => choose(l)} aria-pressed={l === lang} aria-label={t(l)} title={t(l)} className={`press min-h-7 min-w-9 rounded-md text-xs font-semibold uppercase max-lg:min-h-9 max-lg:min-w-10 ${l === lang ? "bg-brand-500/30 text-white" : "text-dim hover:text-white"}`}>
-            {l}
-          </button>
-        ))}
-      </div>
-      <p role="status" className={`text-[11px] leading-snug ${state === "denied" || state === "failed" || state === "silent" ? "text-today" : state ? "text-soft" : "text-dim"}`}>
-        {t(state ?? "privacy")}
-      </p>
+    <div role="group" aria-label={t("lang")} className="relative flex shrink-0 rounded-full bg-white/5 p-0.5">
+      <span aria-hidden className={`absolute inset-y-0.5 left-0.5 w-10 rounded-full bg-white/12 transition-[translate] duration-200 ease-out ${lang === "ru" ? "translate-x-full" : ""}`} />
+      {(["uz", "ru"] as const).map((l) => (
+        <button key={l} type="button" onClick={() => choose(l)} aria-pressed={l === lang} aria-label={t(l)} title={t(l)} className={`press relative min-h-8 w-10 rounded-full text-[11px] font-semibold uppercase max-lg:min-h-9 ${l === lang ? "text-white" : "text-dim hover:text-white"}`}>
+          {l}
+        </button>
+      ))}
     </div>
+  );
+}
+
+// Moves while Chrome listens; it does not show how loud the voice is.
+export function VoiceWave({ state }: Dictation) {
+  return (
+    <span aria-hidden className="flex h-9 min-w-0 flex-1 items-center justify-center gap-[3px] overflow-hidden max-lg:h-10">
+      {state === "on" && Array.from({ length: 24 }, (_, i) => <i key={i} className="tally-wave" style={{ animationDelay: `${i * -110}ms` }} />)}
+    </span>
+  );
+}
+
+// Seen only when something went wrong; the rest is for a screen reader.
+export function VoiceStatus({ state }: Dictation) {
+  const t = useTranslations("assistant.voice");
+  const wrong = state === "denied" || state === "failed" || state === "silent";
+  return (
+    <p role="status" className={wrong ? "px-2 text-xs leading-snug text-today" : "sr-only"}>
+      {state && t(state)}
+    </p>
   );
 }

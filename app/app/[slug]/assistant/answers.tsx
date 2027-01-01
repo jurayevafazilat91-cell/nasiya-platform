@@ -1,11 +1,10 @@
 "use client";
 
-import { BadgeCheck, ChartNoAxesColumn, SendHorizontal } from "lucide-react";
+import { ChartNoAxesColumn, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Stars } from "@/components/stars";
-import { Badge } from "@/components/ui";
 import type { FactRow, Facts } from "@/lib/assistant";
 import { DUE_AHEAD, initials } from "@/lib/dashboard";
 import { formatDate } from "@/lib/dates";
@@ -13,7 +12,7 @@ import { formatUzs } from "@/lib/money";
 import { ByHand } from "../due-detail";
 import { STATE, useStateLabel } from "../due-state";
 
-// What the assistant says: a card per question.
+// What the assistant says, on the window itself: a ready answer has a heading, a model's is only text.
 
 export const NAME = "Tally AI";
 
@@ -25,10 +24,10 @@ export function Answer({ slug, kind, reply, facts, onAsk, onRetry }: { slug: str
   const t = useTranslations("assistant");
   const common = useTranslations("common");
   const days = { days: DUE_AHEAD };
-  if (kind === "free" && reply) return <Card title={NAME}>{"text" in reply ? <Said slug={slug} {...reply} /> : t(`free.${reply.error}`)}</Card>;
+  if (kind === "free" && reply) return <Card>{"text" in reply ? <Said slug={slug} {...reply} /> : t(`free.${reply.error}`)}</Card>;
   if (!facts || kind === "free")
     return (
-      <Card title={NAME}>
+      <Card>
         <span className="flex items-center gap-3 text-dim">
           <TallyMarks />
           {t(kind === "free" ? "free.thinking" : "counting")}
@@ -37,7 +36,7 @@ export function Answer({ slug, kind, reply, facts, onAsk, onRetry }: { slug: str
     );
   if (facts === "failed")
     return (
-      <Card title={NAME}>
+      <Card>
         <p>{t("failed")}</p>
         <button type="button" onClick={onRetry} className="btn mt-3">
           {common("retry")}
@@ -66,8 +65,9 @@ function Said({ slug, text, agreements }: { slug: string } & Extract<Reply, { te
   const t = useTranslations("assistant");
   return (
     <>
-      <p className="leading-relaxed whitespace-pre-line text-pretty">
-        {text.split(/(№\s?\d+)/).map((part, i) => {
+      <p className="tally-say text-[15px] leading-relaxed whitespace-pre-line text-pretty">
+        {/* A sum stays in one line. */}
+        {text.replace(/(\d) (?=\d{3}|UZS)/g, "$1\u00a0").split(/(№\s?\d+)/).map((part, i) => {
           const row = i % 2 ? agreements.find((r) => r.number === Number(part.replace(/\D/g, ""))) : undefined;
           if (!row) return part;
           return (
@@ -77,7 +77,7 @@ function Said({ slug, text, agreements }: { slug: string } & Extract<Reply, { te
           );
         })}
       </p>
-      <p className="mt-2.5 border-t border-line pt-2 text-xs text-dim">{t("free.check")}</p>
+      <p className="mt-2.5 text-xs text-faint">{t("free.check")}</p>
     </>
   );
 }
@@ -88,34 +88,26 @@ function Today({ slug, facts, onAsk }: { slug: string; facts: Facts; onAsk: (kin
   const { due, overdue, upcoming } = facts;
   const lit = (state: "due" | "overdue") => ({ amount: formatUzs(facts[state].total), sum: (text: ReactNode) => <span className={`${MONO} ${STATE[state].sum}`}>{text}</span> });
   const write = t("ask.sms", { count: due.customers });
-  const parts = (["overdue", "due", "upcoming"] as const).filter((s) => facts[s].total > 0n);
+  const parts = (["overdue", "due", "upcoming"] as const).filter((s) => facts[s].total > 0n); // one alone has no share
   return (
-    <Card
-      title={t("summary")}
-      badge={
-        <Badge tone="green">
-          <BadgeCheck aria-hidden className="size-3.5" />
-          {t("ready")}
-        </Badge>
-      }
-    >
+    <Card title={t("summary")}>
       <p className="leading-relaxed text-pretty">
         {due.rows.length ? t.rich("dueToday", { count: due.customers, ...lit("due") }) : t("dueNone")} {overdue.rows.length ? t.rich("late", { count: overdue.rows.length, ...lit("overdue") }) : t("lateNone")}
       </p>
-      {parts.length > 0 && (
-        <div className="mt-3 rounded-xl border border-line bg-canvas px-3 py-2.5">
+      {parts.length > 1 && (
+        <div className="mt-4">
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-dim">
             {t("share")}
             <span className="text-[13px] text-white">
               <Sum value={due.total + overdue.total + upcoming.total} /> <span className="font-mono text-[11px]">UZS</span>
             </span>
           </p>
-          <span aria-hidden className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
+          <span aria-hidden className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
             {parts.map((s) => (
               <span key={s} className={`min-w-1 ${STATE[s].dot}`} style={{ flex: `${Number(facts[s].total)} 0 0` }} />
             ))}
           </span>
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-dim">
+          <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-dim">
             {parts.map((s) => (
               <li key={s} className="flex items-center gap-1.5">
                 <span aria-hidden className={`size-1.5 rounded-full ${STATE[s].dot}`} />
@@ -127,20 +119,20 @@ function Today({ slug, facts, onAsk }: { slug: string; facts: Facts; onAsk: (kin
       )}
       {facts.first.length > 0 && (
         <>
-          <h4 className="mt-3 text-xs font-medium text-dim">{t("first")}</h4>
+          <h4 className="mt-5 text-xs font-medium text-dim">{t("first")}</h4>
           <People slug={slug} today={facts.today} rows={facts.first} />
         </>
       )}
       {facts.first.length > 0 && (
-        <div className="mt-3 grid gap-2 border-t border-line pt-3">
+        <div className="mt-3 grid gap-2">
           {due.rows.length > 0 && (
-            <button type="button" onClick={() => onAsk("sms", write)} className="btn-violet min-h-10 rounded-[10px] border-brand-500/70 bg-linear-to-r from-brand-500 to-[#2e1e5c] font-semibold">
+            <button type="button" onClick={() => onAsk("sms", write)} className="btn-violet min-h-11 rounded-2xl font-semibold">
               <SendHorizontal aria-hidden className="size-4" />
               {write}
             </button>
           )}
           {overdue.rows.length > 0 && (
-            <Link href={`/app/${slug}/reports?tab=debt`} className="btn min-h-10">
+            <Link href={`/app/${slug}/reports?tab=debt`} className="btn min-h-11 rounded-2xl">
               <ChartNoAxesColumn aria-hidden className="size-4" />
               {t("report")}
             </Link>
@@ -151,16 +143,15 @@ function Today({ slug, facts, onAsk }: { slug: string; facts: Facts; onAsk: (kin
   );
 }
 
-function Card({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
+function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <div className="card p-3.5 text-sm text-soft">
-      <div className="mb-2.5 flex items-center gap-2">
-        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-brand-500/50 bg-brand-500/20 text-brand-200">
-          <Stars className="size-3.5" />
-        </span>
-        <h3 className="flex-1 font-sans text-sm font-semibold tracking-normal text-white">{title}</h3>
-        {badge}
-      </div>
+    <div className="text-sm leading-relaxed text-soft">
+      {title && (
+        <h3 className="mb-2.5 flex items-center gap-2 font-sans text-sm font-semibold tracking-normal text-white">
+          <Stars className="size-4.5 shrink-0 text-brand-300" />
+          {title}
+        </h3>
+      )}
       {children}
     </div>
   );
@@ -169,11 +160,12 @@ function Card({ title, badge, children }: { title: string; badge?: ReactNode; ch
 function People({ slug, today, rows, withText = false }: { slug: string; today: string; rows: FactRow[]; withText?: boolean }) {
   const labelOf = useStateLabel(today);
   const views = useTranslations("agreements.views");
+  if (!rows.length) return null;
   return (
-    <ul className="mt-2 grid gap-1.5">
+    <ul className="mt-2.5 divide-y divide-white/6 overflow-hidden rounded-2xl border border-white/7 bg-white/3">
       {rows.map((r) => (
-        <li key={r.id} className="min-w-0 rounded-xl border border-line bg-canvas">
-          <Link href={`/app/${slug}/agreements/${r.id}`} className="press flex items-center gap-2.5 rounded-xl px-2.5 py-2 [--press:0.985] hover:bg-inset">
+        <li key={r.id} className="min-w-0">
+          <Link href={`/app/${slug}/agreements/${r.id}`} className="press flex items-center gap-3 px-3 py-2.5 -outline-offset-2 [--press:0.985] hover:bg-white/5">
             <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full border text-[11px] font-semibold ${STATE[r.state].badge}`}>
               {initials(r.customerName)}
             </span>
@@ -190,7 +182,7 @@ function People({ slug, today, rows, withText = false }: { slug: string; today: 
             </span>
           </Link>
           {withText && (
-            <div className="space-y-2.5 border-t border-line p-2.5">
+            <div className="space-y-2.5 px-3 pb-3">
               <p className="text-[13px] leading-snug text-pretty whitespace-pre-line">{r.text}</p>
               <ByHand phone={r.phone} text={r.text} />
             </div>
@@ -203,7 +195,7 @@ function People({ slug, today, rows, withText = false }: { slug: string; today: 
 
 const MONO = "font-mono font-medium whitespace-nowrap [word-spacing:-0.25em]";
 
-export function Sum({ value }: { value: bigint }) {
+function Sum({ value }: { value: bigint }) {
   return <span className={MONO}>{formatUzs(value)}</span>;
 }
 

@@ -907,22 +907,18 @@
   },
   "assistant": {
     "open": "Moliyaviy yordamchi",
-    "lead": "Moliyaviy tahlil va eslatmalar",
-    "again": "Yangidan hisoblash",
+    "again": "Yangi suhbat",
     "close": "Oynani yopish",
     "talk": "Suhbat",
-    "customers": "{count} ta mijoz",
-    "agreements": "{count} ta shartnoma",
     "counting": "Qarzlarni sanayapman…",
     "failed": "Maʼlumotni olib boʻlmadi. Internetni tekshirib, qayta urining.",
     "ask": {
-      "today": "Bugun kimlardan pul olish kerak va kimga eslatma yuboray?",
+      "today": "Bugun kimdan pul olish kerak?",
       "sms": "Bugungi {count} mijozga SMS yozish",
       "ahead": "{days} kunlik eslatmalar",
       "biggest": "Eng katta qarzlar"
     },
     "summary": "AI xulosa",
-    "ready": "Tahlil tayyor",
     "dueToday": "Bugun {count} ta mijozdan <sum>{amount} UZS</sum> kutilmoqda.",
     "dueNone": "Bugun toʻlov kuni kelgan mijoz yoʻq.",
     "late": "Kechikkan {count} ta shartnomada jami <sum>{amount} UZS</sum> qarz bor.",
@@ -956,7 +952,8 @@
       "silent": "Ovoz eshitilmadi. Mikrofonni yana bosib, yaqinroqdan gapiring.",
       "denied": "Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering yoki savolni yozing.",
       "failed": "Ovozni matnga aylantirib boʻlmadi. Yana urinib koʻring yoki savolni yozing."
-    }
+    },
+    "hello": "Sizga qanday yordam beray?"
   },
   "receipt": {
     "button": "Chek rasmidan oʻqish",
