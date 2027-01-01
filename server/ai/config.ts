@@ -16,12 +16,17 @@ export const FLASH_LITE: Model = { provider: "gemini", id: "gemini-3.5-flash-lit
 const LLAMA: Model = { provider: "workers", id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", timeoutMs: 8_000, source: "https://developers.cloudflare.com/workers-ai/platform/pricing/" };
 // Reads pictures; about 6 neurons for a receipt, and 16 of 16 synthetic ones right (2026-12-29).
 const GEMMA: Model = { provider: "workers", id: "@cf/google/gemma-4-26b-a4b-it", timeoutMs: 12_000, source: "https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/" };
+// Reads a page of small print, where Gemma loses zeros and words: quantities and prices right in all 53 rows of 6
+// synthetic documents (2027-01-02). About 100 neurons for two rows and 400 for twenty, in 4 to 42 seconds.
+const QWEN_PAGE: Model = { provider: "workers", id: "@cf/qwen/qwen3.8-27b", timeoutMs: 80_000, source: "https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/" };
 
 export const TASKS = {
   // Words of a person: only providers that neither train on them nor keep them (D-045).
   chat: { budgetMs: 14_000, maxTokens: 500, chain: [QWEN, LLAMA] },
   // A receipt shows names and parts of card numbers, so it stays with Cloudflare, where the site itself runs (D-049).
   receipt: { budgetMs: 12_000, maxTokens: 200, chain: [GEMMA] },
+  // A supplier's document has names, tax numbers and bank accounts on it: with Cloudflare only, as a receipt (D-055).
+  goods: { budgetMs: 80_000, maxTokens: 4_000, chain: [QWEN_PAGE] },
 } satisfies Record<string, { budgetMs: number; maxTokens: number; chain: Model[] }>;
 
 export type { Model };

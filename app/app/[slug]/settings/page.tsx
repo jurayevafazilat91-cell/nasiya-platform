@@ -23,7 +23,7 @@ export const generateMetadata = titled("settings.title");
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, pin, tally, s, bot, rules] = await Promise.all([getTranslations("settings"), getTranslations("pin"), getTranslations("assistant"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
+  const [t, pin, tally, goods, s, bot, rules] = await Promise.all([getTranslations("settings"), getTranslations("pin"), getTranslations("assistant"), getTranslations("goods"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
 
   return (
     <>
@@ -112,6 +112,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
             <div className="space-y-2.5 text-xs leading-relaxed text-dim">
               <p>{tally("free.privacy")}</p>
               <p>{tally("voice.privacy")}</p>
+              <p>{goods("privacy")}</p>
             </div>
           </Card>
         </div>

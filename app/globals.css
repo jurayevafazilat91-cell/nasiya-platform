@@ -467,6 +467,9 @@ body {
   li:nth-child(3) {
     transition-delay: 180ms;
   }
+  li:nth-child(4) {
+    transition-delay: 200ms;
+  }
 }
 @container tally (height >= 34rem) {
   .tally-room:not([data-talk]) > .tally-sign {
@@ -526,7 +529,8 @@ body {
   textarea {
     outline: none; /* the edge of the whole field is lit instead */
   }
-  &:focus-within {
+  &:focus-within,
+  .tally-room[data-drop] & {
     --edge: linear-gradient(180deg, #b09bf0, #6d40d2 55%, #472c89);
     box-shadow:
       0 0 0 4px rgb(109 64 210 / 0.16),

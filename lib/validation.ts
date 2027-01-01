@@ -134,6 +134,11 @@ export const saleInput = z.object({
   terms: z.object({ markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate, downMethod: z.enum(["cash", "card", "transfer"]) }).nullable(),
   resold: z.array(z.string().max(100)).max(50).default([]),
 });
+// Goods of a supplier's document, as the seller leaves them in the assistant's window.
+export const goodsInput = z
+  .array(z.object({ product: name, variant: text(60), brand: optionalText(60).nullable(), category: optionalText(60).nullable(), serial: z.boolean(), price: jsonUzs.refine((n) => n > 0n), cost: jsonUzs }))
+  .min(1)
+  .max(100);
 export const quoteInput = z.object({ cashPrice: jsonUzs, markup: jsonUzs, downPayment: jsonUzs, count: z.number().int().min(1).max(60), firstDue: isoDate });
 
 // ?from=…&to=… of report and list pages: valid dates in order, at most a year apart, else today.

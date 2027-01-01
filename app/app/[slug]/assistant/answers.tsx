@@ -28,10 +28,7 @@ export function Answer({ slug, kind, reply, facts, onAsk, onRetry }: { slug: str
   if (!facts || kind === "free")
     return (
       <Card>
-        <span className="flex items-center gap-3 text-dim">
-          <TallyMarks />
-          {t(kind === "free" ? "free.thinking" : "counting")}
-        </span>
+        <Thinking>{t(kind === "free" ? "free.thinking" : "counting")}</Thinking>
       </Card>
     );
   if (facts === "failed")
@@ -143,7 +140,16 @@ function Today({ slug, facts, onAsk }: { slug: string; facts: Facts; onAsk: (kin
   );
 }
 
-function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Thinking({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3 text-dim">
+      <TallyMarks />
+      {children}
+    </span>
+  );
+}
+
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className="text-sm leading-relaxed text-soft">
       {title && (

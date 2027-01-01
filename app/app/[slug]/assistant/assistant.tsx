@@ -1,20 +1,23 @@
 "use client";
 
-import { ArrowUp, ArrowUpRight, CalendarClock, HandCoins, SquarePen, TrendingUp, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarClock, HandCoins, ImagePlus, PackagePlus, SquarePen, TrendingUp, X } from "lucide-react";
 import { Red_Hat_Mono } from "next/font/google";
 import { useTranslations } from "next-intl";
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { STAR, Stars } from "@/components/stars";
 import type { Facts } from "@/lib/assistant";
 import { DUE_AHEAD } from "@/lib/dashboard";
+import { sendPhoto } from "@/lib/photo";
 import { factsAction } from "./actions";
 import { Answer, type Kind, NAME, type Reply } from "./answers";
+import { GoodsAnswer, type GoodsReply } from "./goods";
 import { useDictation, useVoice, VoiceButton, VoiceLang, VoiceStatus, VoiceWave } from "./voice";
 
 // Sums stand in the mono sister of the site's typeface, as in the owner's picture. Loaded when the window opens.
 const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", preload: false });
 
-type Question = { id: number; kind: Kind; text: string; reply?: Reply };
+// A photo of goods is a question too; `settled` when its list is added or there is none.
+type Question = { id: number; kind: Kind | "goods"; text: string; reply?: Reply; photo?: string; goods?: GoodsReply; settled?: boolean };
 
 // The ready questions, in the colours of what they ask about (due-state.ts).
 const READY = [
@@ -28,12 +31,15 @@ const READY = [
 // `stamp` is new whenever something was written and the store drawn again.
 export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const t = useTranslations("assistant");
+  const goods = useTranslations("goods");
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const talk = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const photos = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Question[]>([]);
+  const [dropping, setDropping] = useState(false);
   const [facts, setFacts] = useState<Facts | "failed">(); // undefined: on their way
   const able = useVoice();
   const voice = useDictation(field, open);
@@ -51,15 +57,38 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
     setAsked((now) => [...now, { id: Date.now(), kind, text }]);
     settle(); // what was pressed goes away with the question
   };
+  const change = (id: number, to: Partial<Question>) => setAsked((now) => now.map((q) => (q.id === id ? { ...q, ...to } : q)));
   const askFreely = (text: string) => {
     const id = Date.now(); // not a place in the list: the list may start again before the answer comes
     setAsked((now) => [...now, { id, kind: "free", text }]);
     fetch(`/api/assistant/${slug}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text }) })
       .then((r) => r.json() as Promise<Reply>)
       .catch((): Reply => ({ error: "failed" }))
-      .then((reply) => setAsked((now) => now.map((q) => (q.id === id ? { ...q, reply } : q))));
+      .then((reply) => change(id, { reply }));
+  };
+  // Photos of a supplier's document: picked, dropped on the window or pasted. Another file gets the answer that it
+  // could not be read.
+  const show = (files: FileList) => {
+    voice.drop();
+    const sent = [...files].map((file, i): Question & { file: File } => ({ id: Date.now() + i, kind: "goods", text: file.name, photo: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined, file }));
+    setAsked((now) => [...now, ...sent]);
+    for (const { id, file } of sent) sendPhoto<GoodsReply>(`/api/goods/${slug}`, file).then((read) => change(id, { goods: read, settled: "error" in read || read.kind === "other" }));
+    settle();
+  };
+  const drag = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault(); // or the browser would open the picture instead of the store
+    setDropping(e.type === "dragover");
+    if (e.type === "drop") show(e.dataTransfer.files);
+  };
+  const paste = (e: ClipboardEvent) => {
+    // A table copied from Word or Excel brings a picture of itself along with its text.
+    if (!e.clipboardData.files.length || e.clipboardData.types.includes("text/plain")) return;
+    e.preventDefault();
+    show(e.clipboardData.files);
   };
   const clear = () => {
+    for (const q of asked) if (q.photo) URL.revokeObjectURL(q.photo);
     setAsked([]);
     reload(); // a payment may have come in since the last time
   };
@@ -73,7 +102,9 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const toggle = () => {
     const panel = dialog.current!;
     if (panel.open) return close();
-    clear();
+    // Goods that are read but not added yet must not be lost with a closed window.
+    if (asked.some((q) => q.kind === "goods" && !q.settled)) reload();
+    else clear();
     // Beside the page on a computer, so both can be used; over it on a phone, which has no room for two.
     if (beside()) panel.show();
     else panel.showModal();
@@ -107,7 +138,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   }, [stamp, load]);
 
   const talking = asked.length > 0;
-  const busy = asked.some((q) => (q.kind === "free" ? !q.reply : !facts));
+  const busy = asked.some((q) => (q.kind === "free" ? !q.reply : q.kind === "goods" ? !q.goods : !facts));
   const ready = READY.map((r) => ({ ...r, text: t(`ask.${r.kind}`, { days: DUE_AHEAD }) }));
   return (
     <>
@@ -127,7 +158,7 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
         onClick={(e) => e.currentTarget.matches(":modal") && (e.target === e.currentTarget || (e.target as HTMLElement).closest("a[href^='/']")) && close()}
         className={`sheet side print:hidden ${mono.variable}`}
       >
-        <div data-talk={talking || undefined} data-busy={busy || undefined} className="tally-room flex flex-col">
+        <div data-talk={talking || undefined} data-busy={busy || undefined} data-drop={dropping || undefined} onDragOver={drag} onDrop={drag} onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)} onPaste={paste} className="tally-room flex flex-col">
           <span aria-hidden className="tally-light" />
           <span aria-hidden className="tally-sign">
             <svg viewBox="0 0 24 24">
@@ -157,17 +188,22 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
             <div ref={talk} role="log" aria-label={t("talk")} className="tally-talk calendar-scroll absolute inset-0 space-y-7 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
               {asked.map((q) => (
                 <article key={q.id} className="appear space-y-5 not-first:last:min-h-full">
-                  <p className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md border border-brand-400/30 bg-brand-500/30 px-4 py-2.5 text-sm leading-snug font-medium break-words whitespace-pre-line">{q.text}</p>
-                  <Answer slug={slug} kind={q.kind} reply={q.reply} facts={facts} onAsk={ask} onRetry={reload} />
+                  {q.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a picture from this device
+                    <img src={q.photo} alt={goods("photo")} className="ml-auto max-h-44 max-w-[60%] rounded-[20px] rounded-br-md border border-brand-400/30 object-cover object-top" />
+                  ) : (
+                    <p className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md border border-brand-400/30 bg-brand-500/30 px-4 py-2.5 text-sm leading-snug font-medium break-words whitespace-pre-line">{q.text}</p>
+                  )}
+                  {q.kind === "goods" ? <GoodsAnswer slug={slug} reply={q.goods} onDone={() => change(q.id, { settled: true })} /> : <Answer slug={slug} kind={q.kind} reply={q.reply} facts={facts} onAsk={ask} onRetry={reload} />}
                 </article>
               ))}
             </div>
             <div hidden={talking} className="tally-idle calendar-scroll absolute inset-0 flex flex-col overflow-y-auto px-3 pb-2">
               <h3 className="px-4 text-center text-2xl leading-tight font-medium text-balance">{t("hello")}</h3>
               <ul className="mt-auto grid gap-2 pt-6">
-                {ready.map(({ kind, text, Icon, tone }) => (
+                {[...ready, { kind: "goods", text: goods("button"), Icon: PackagePlus, tone: "bg-up/12 text-up" } as const].map(({ kind, text, Icon, tone }) => (
                   <li key={kind}>
-                    <button type="button" onClick={() => ask(kind, text)} className="press group flex w-full items-center gap-3 rounded-2xl border border-white/7 bg-white/4 p-2.5 text-left text-sm font-medium text-soft [--press:0.985] hover:border-brand-400/40 hover:bg-white/7 hover:text-white">
+                    <button type="button" onClick={() => (kind === "goods" ? photos.current!.click() : ask(kind, text))} className="press group flex w-full items-center gap-3 rounded-2xl border border-white/7 bg-white/4 p-2.5 text-left text-sm font-medium text-soft [--press:0.985] hover:border-brand-400/40 hover:bg-white/7 hover:text-white">
                       <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-[11px] ${tone}`}>
                         <Icon className="size-4.5" />
                       </span>
@@ -209,6 +245,21 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
                 placeholder={voice.state === "on" ? t("voice.on") : t("placeholder", { name: NAME })}
                 className={`field-sizing-content max-h-32 min-w-0 grow resize-none bg-transparent px-2.5 py-2 text-base leading-snug outline-none placeholder:text-faint lg:text-[15px] ${able ? "basis-full" : "basis-0"}`}
               />
+              <input
+                ref={photos}
+                type="file"
+                accept="image/*"
+                multiple
+                aria-label={goods("button")}
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files!.length) show(e.target.files!);
+                  e.target.value = ""; // the same photo may be tried again
+                }}
+              />
+              <button type="button" onClick={() => photos.current!.click()} aria-label={goods("button")} title={goods("button")} className={`shrink-0 ${ICON}`}>
+                <ImagePlus aria-hidden className="size-4.5" />
+              </button>
               {able && (
                 <>
                   <VoiceLang {...voice} />

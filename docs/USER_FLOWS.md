@@ -15,7 +15,7 @@ The start page answers "who has to pay me today?".
 3. The card below shows the payment that is pressed (at first the most urgent one); X closes it until another payment is pressed or the page is opened again. "Qoʻngʻiroq" calls the customer. "Eslatma" shows the text and sends it through the store's bot, once a day per agreement; a customer who is not connected gets it from the seller's own phone (SMS) or copied. "Toʻlov qabul qilish" opens the payment form with the amount filled in → section 7, step 3.
 4. The week of sales and the five latest operations.
 
-"Tally AI", in the bottom right corner of every store page, opens a window with the same figures; on a computer the page gets narrower and stays in use beside it, on a phone the window covers it. It opens empty (D-054) with three ready questions: whom to ask for money today, reminder texts to send from the seller's own phone, and the largest sums. A free question, typed or said aloud, is answered by a model (D-045, D-050).
+"Tally AI", in the bottom right corner of every store page, opens a window with the same figures; on a computer the page gets narrower and stays in use beside it, on a phone the window covers it. It opens empty (D-054) with three ready questions: whom to ask for money today, reminder texts to send from the seller's own phone, and the largest sums. A free question, typed or said aloud, is answered by a model (D-045, D-050). A photo of a supplier's document becomes a list of goods to add (flow 2).
 
 Agreements that wait for confirmation are named above the list, each with a link to its page. A new store sees what to do first: add a product.
 
@@ -30,6 +30,8 @@ Fail: address taken → field error. Email already registered → generic messag
 ## 2. Catalogue (C)
 
 Products → add: name, price, cost, SKU; optional brand, category, barcode, warranty; whether the product has an IMEI or serial number. A product can have several variants. There is no stock keeping: the IMEI is typed at the sale.
+
+From a supplier's document (D-055): "Tally AI" → choose, drop or paste a photo → a list with names, variants, cost and price → look it over, change the markup, a price or a name, untick what is not needed → one button adds everything. A row whose quantity × price is not its sum is marked, and so is a list that does not make the printed total. Goods the store already has keep their price unless it is changed, and get the new cost. The quantity is shown and not stored.
 
 ## 5. Cash sale (E-1…E-4)
 
