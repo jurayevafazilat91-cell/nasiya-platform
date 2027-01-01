@@ -51,6 +51,7 @@ export async function SignOut() {
 }
 
 // Top bar of every page outside a store: logo, the lit centre navigation, sign-in and sign-up.
+// The navigation is the landing page's sections, which a signed-in visitor cannot open: they get the store.
 export async function TopBar() {
   const [t, session] = await Promise.all([getTranslations("nav"), getSession()]);
   const links = [
@@ -82,31 +83,35 @@ export async function TopBar() {
     // runs under the buttons.
     <header className="relative z-20 mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:mt-[19px] lg:grid lg:grid-cols-[1fr_auto_1fr] xl:px-0">
       <Logo />
-      <nav aria-label={t("sections")} className="lit-pill hidden whitespace-nowrap lg:block">
-        <ul className="flex items-center gap-4 px-4 py-[9px] text-sm font-light xl:gap-8 xl:px-6 xl:text-lg">
-          {links.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} className="rounded text-soft transition-colors hover:text-white">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="hidden items-center gap-4 justify-self-end whitespace-nowrap lg:flex">
+      {!session && (
+        <nav aria-label={t("sections")} className="lit-pill hidden whitespace-nowrap lg:block">
+          <ul className="flex items-center gap-4 px-4 py-[9px] text-sm font-light xl:gap-8 xl:px-6 xl:text-lg">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="rounded text-soft transition-colors hover:text-white">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <div className="hidden items-center gap-4 justify-self-end whitespace-nowrap lg:col-start-3 lg:flex">
         <LocalePicker />
         {account}
       </div>
       <Menu label={t("menu")}>
-        <ul className="space-y-1 text-xl font-light">
-          {links.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} className="block py-2.5">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {!session && (
+          <ul className="space-y-1 text-xl font-light">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="block py-2.5">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap items-center gap-4">{account}</div>
         <div>
           <LocalePicker />

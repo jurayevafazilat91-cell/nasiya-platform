@@ -16,6 +16,7 @@ import {
   Watch,
 } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgreementCard, DashboardMock, Disc, DottedMap, Flare, ScheduleCard, TilesCard, UzbekistanMap, WeekChart } from "@/components/landing";
@@ -42,8 +43,8 @@ const MODULES = [
 const sectionLight = "bg-[linear-gradient(#111015,#1a191e_160px,#16151a_60%,#111015)] lg:bg-[radial-gradient(60%_190px_at_50%_190px,#33313f,transparent),linear-gradient(#111015,#1d1c22_190px,#1a191e_45%,#141318_75%,#111015)]";
 
 export default async function Home() {
-  const [t, session] = await Promise.all([getTranslations("home"), getSession()]);
-  const action = { href: session ? "/app" : "/sign-up", label: session ? t("ctaSignedIn") : t("cta") };
+  if (await getSession()) redirect("/app");
+  const t = await getTranslations("home");
   return (
     <>
       <div className="relative overflow-hidden bg-[radial-gradient(80%_230px_at_50%_0,#554f6d,#3a364c_38%,transparent),linear-gradient(#25232e,#17161b_230px,#151419_60%)] lg:bg-[radial-gradient(35%_520px_at_50%_0,#3c394d,#33303f_35%,#211f2c_65%,transparent),linear-gradient(#1c1b22,#16151a_300px,#141318_900px,#030304_1175px)]">
@@ -62,8 +63,8 @@ export default async function Home() {
                 {t("title")}
               </h1>
               <p className="hero-beat mx-auto mt-4 max-w-[720px] [--beat:80ms] [--enter-y:8px] text-[15px] leading-[1.45] font-light text-soft text-pretty lg:mt-[15px] lg:text-lg lg:leading-[27px]">{t("lead")}</p>
-              <Link href={action.href} className="hero-beat btn-violet mt-6 h-11 px-5 text-base lg:mt-[31px] lg:text-lg [--beat:140ms] [--enter-y:6px]">
-                {action.label}
+              <Link href="/sign-up" className="hero-beat btn-violet mt-6 h-11 px-5 text-base lg:mt-[31px] lg:text-lg [--beat:140ms] [--enter-y:6px]">
+                {t("cta")}
                 <ArrowUpRight aria-hidden className="size-4.5" />
               </Link>
             </div>
@@ -183,8 +184,8 @@ export default async function Home() {
           </h2>
           <p data-reveal="" className="mx-auto mt-4 max-w-xl [--reveal-delay:80ms] text-[15px] font-light text-soft text-balance lg:mt-6 lg:text-xl">{t("start.text")}</p>
           <div data-reveal="" className="mt-7 [--reveal-delay:140ms] lg:mt-9">
-            <Link href={action.href} className="btn-violet h-11 px-5 text-base lg:text-lg">
-              {action.label}
+            <Link href="/sign-up" className="btn-violet h-11 px-5 text-base lg:text-lg">
+              {t("cta")}
               <ArrowUpRight aria-hidden className="size-4.5" />
             </Link>
           </div>

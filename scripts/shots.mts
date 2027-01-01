@@ -134,13 +134,15 @@ try {
       socket.send(JSON.stringify({ id, method, params }));
     });
   await Promise.all(["Page", "Runtime", "Log", "Network"].map((d) => send(`${d}.enable`)));
-  for (const cookie of cookies) {
-    const [name, ...value] = cookie.split("=");
-    await send("Network.setCookie", { url: BASE, name, value: value.join("="), httpOnly: true });
-  }
 
   let failed = false;
   for (const page of pages) {
+    // Public pages are seen signed out: with a session they lead to the store.
+    await send("Network.clearBrowserCookies");
+    for (const cookie of page.startsWith("app") ? cookies : []) {
+      const [name, ...value] = cookie.split("=");
+      await send("Network.setCookie", { url: BASE, name, value: value.join("="), httpOnly: true });
+    }
     const path = page === "home" ? "" : page.replace(/^app(?=\/|$)/, `app/${demo?.slug}`).replace(/\{(\w+)\}/g, (_, k: string) => demo?.ids[k] ?? `no-${k}`);
     const shots: Buffer[] = [];
     problems = [];
