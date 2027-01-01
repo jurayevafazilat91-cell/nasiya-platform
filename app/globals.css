@@ -354,6 +354,206 @@ body {
     opacity: 1;
   }
 }
+/* One light in a dark room: the assistant's sign. It stands in the middle while nothing is asked and goes to the
+   corner, beside the name, with the first question. A low window (a phone on its side) has it there from the start. */
+.tally-room {
+  --y: clamp(4.25rem, 32cqh - 7rem, 11rem);
+  container: tally / size;
+  position: relative;
+  height: 100%;
+  overflow: clip;
+}
+.tally-sign {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 4.5rem;
+  border-radius: 1.375rem;
+  background: linear-gradient(140deg, #9468f5, #6d40d2 45%, #472c89);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 1.25rem 3.5rem -0.5rem rgb(109 64 210 / 0.85);
+  padding: 0.875rem;
+  pointer-events: none;
+  transform-origin: 0 0;
+  translate: 1rem 0.875rem;
+  scale: 0.5;
+  @starting-style {
+    opacity: 0;
+  }
+}
+.tally-name {
+  translate: 2.875rem 0;
+}
+.tally-sign,
+.tally-name {
+  transition:
+    translate 560ms cubic-bezier(0.32, 0.72, 0, 1),
+    scale 560ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 400ms var(--ease-out);
+}
+.tally-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition:
+    opacity 700ms ease,
+    translate 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--y) + 2.25rem);
+    left: 50%;
+    width: 42rem;
+    aspect-ratio: 1;
+    margin: -21rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(109 64 210 / 0.42), rgb(86 51 168 / 0.16) 45%, transparent);
+    animation: tally-drift 9s ease-in-out infinite alternate;
+  }
+  &::after {
+    width: 26rem;
+    margin: -13rem;
+    background: radial-gradient(closest-side, rgb(176 155 240 / 0.2), transparent);
+    animation-duration: 6s;
+    animation-direction: alternate-reverse;
+  }
+}
+@keyframes tally-drift {
+  from {
+    transform: translate(-7%, -3%) scale(0.94);
+  }
+  to {
+    transform: translate(7%, 4%) scale(1.06);
+  }
+}
+.tally-room[data-talk] > .tally-light {
+  opacity: 0.5;
+  translate: -9rem calc(0px - var(--y));
+}
+.tally-idle {
+  transition:
+    opacity 160ms ease,
+    display 160ms allow-discrete;
+  &[hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  > h3 {
+    margin-top: auto;
+  }
+  > h3,
+  li {
+    transition:
+      opacity 360ms var(--ease-out),
+      translate 360ms var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  > h3 {
+    transition-delay: 60ms;
+  }
+  li:nth-child(1) {
+    transition-delay: 110ms;
+  }
+  li:nth-child(2) {
+    transition-delay: 150ms;
+  }
+  li:nth-child(3) {
+    transition-delay: 180ms;
+  }
+}
+@container tally (height >= 34rem) {
+  .tally-room:not([data-talk]) > .tally-sign {
+    translate: calc(50cqw - 50%) var(--y);
+    scale: 1;
+  }
+  .tally-room:not([data-talk]) .tally-name {
+    translate: none;
+  }
+  /* Below the sign: the window's top bar is 4rem high. */
+  .tally-idle > h3 {
+    margin-top: calc(var(--y) + 2rem);
+  }
+}
+/* What scrolls fades out at both ends instead of being cut. */
+.tally-talk {
+  mask: linear-gradient(transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+}
+/* While an answer is on its way the star turns by a quarter: it looks the same at every stop. */
+.tally-star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tally-room[data-busy] .tally-star {
+  animation: tally-turn 1.4s var(--ease-in-out) infinite;
+}
+@keyframes tally-turn {
+  to {
+    rotate: 90deg;
+  }
+}
+/* A model's answer comes whole and is uncovered from the top, at the pace of reading the first lines. */
+.tally-say {
+  mask: linear-gradient(#000 66%, transparent) 0 0 / 100% 300% no-repeat;
+  animation: tally-say 900ms ease-out backwards;
+}
+@keyframes tally-say {
+  from {
+    mask-position: 0 100%;
+  }
+}
+/* The field for a question. While Chrome listens, a light goes round its edge. */
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.tally-ask {
+  --edge: linear-gradient(180deg, #4a4756, #2a2930 45%, #232129);
+  border: 1px solid transparent;
+  border-radius: 1.625rem;
+  background:
+    linear-gradient(180deg, #1e1b25, #17151b) padding-box,
+    var(--edge) border-box;
+  box-shadow: 0 1rem 2.5rem -1.25rem rgb(0 0 0 / 0.9);
+  transition: box-shadow 200ms ease;
+  textarea {
+    outline: none; /* the edge of the whole field is lit instead */
+  }
+  &:focus-within {
+    --edge: linear-gradient(180deg, #b09bf0, #6d40d2 55%, #472c89);
+    box-shadow:
+      0 0 0 4px rgb(109 64 210 / 0.16),
+      0 1rem 3rem -1rem rgb(109 64 210 / 0.7);
+  }
+  &[data-listening] {
+    --edge: conic-gradient(from var(--turn), #472c89, #b09bf0, #ffb95f, #6d40d2, #472c89);
+    animation: tally-round 3s linear infinite;
+  }
+}
+@keyframes tally-round {
+  to {
+    --turn: 360deg;
+  }
+}
+.tally-wave {
+  width: 2px;
+  height: 1.125rem;
+  border-radius: 1px;
+  background: var(--color-brand-300);
+  animation: tally-wave 700ms ease-in-out infinite alternate;
+}
+@keyframes tally-wave {
+  from {
+    transform: scaleY(0.18);
+  }
+}
 /* It counts: tally strokes, one after another. */
 .tally path {
   stroke-dasharray: 1;
@@ -605,12 +805,24 @@ body {
   .card-in,
   .bar-tip,
   .tally path,
+  .tally-light::before,
+  .tally-light::after,
+  .tally-star,
+  .tally-say,
+  .tally-ask,
+  .tally-wave,
   .animate-shimmer {
-    animation: none;
+    animation: none !important;
   }
   .auth-card,
-  .day-columns {
+  .day-columns,
+  .tally-sign,
+  .tally-name,
+  .tally-light {
     transition: none;
+  }
+  .tally-idle :is(h3, li) {
+    translate: none !important;
   }
   .appear,
   .sheet,

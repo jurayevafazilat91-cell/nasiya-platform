@@ -1,64 +1,83 @@
 "use client";
 
-import { ArrowUp, CalendarClock, RotateCw, TrendingUp, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CalendarClock, HandCoins, SquarePen, TrendingUp, X } from "lucide-react";
 import { Red_Hat_Mono } from "next/font/google";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { STAR, Stars } from "@/components/stars";
 import type { Facts } from "@/lib/assistant";
 import { DUE_AHEAD } from "@/lib/dashboard";
-import { formatDateTime } from "@/lib/dates";
-import { STATE } from "../due-state";
 import { factsAction } from "./actions";
-import { Answer, type Kind, NAME, type Reply, Sum } from "./answers";
-import { useDictation, useVoice, VoiceButton, VoiceNote } from "./voice";
+import { Answer, type Kind, NAME, type Reply } from "./answers";
+import { useDictation, useVoice, VoiceButton, VoiceLang, VoiceStatus, VoiceWave } from "./voice";
 
 // Sums stand in the mono sister of the site's typeface, as in the owner's picture. Loaded when the window opens.
 const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", preload: false });
 
-type Question = { id: number; kind: Kind; text: string; at: string; reply?: Reply };
+type Question = { id: number; kind: Kind; text: string; reply?: Reply };
 
-// The store's assistant (DECISIONS D-040, D-041): a button in the bottom corner and a window along the right edge.
-// The ready questions are answered from the store's own figures, a free one by a model (D-045).
+// The ready questions, in the colours of what they ask about (due-state.ts).
+const READY = [
+  { kind: "today", Icon: HandCoins, tone: "bg-today/12 text-today" },
+  { kind: "ahead", Icon: CalendarClock, tone: "bg-ahead/25 text-brand-200" },
+  { kind: "biggest", Icon: TrendingUp, tone: "bg-late/25 text-[#ffb3ad]" },
+] as const;
+
+// The store's assistant (DECISIONS D-040, D-041, D-054): a button in the bottom corner and a window along the right
+// edge. It opens empty. The ready questions are answered from the store's own figures, a free one by a model (D-045).
 // `stamp` is new whenever something was written and the store drawn again.
 export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   const t = useTranslations("assistant");
-  const status = useTranslations("agreements.itemStatus");
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const talk = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Question[]>([]);
   const [facts, setFacts] = useState<Facts | "failed">(); // undefined: on their way
   const able = useVoice();
   const voice = useDictation(field, open);
 
-  const question = (id: number, kind: Kind, text: string) => ({ id, kind, text, at: formatDateTime(new Date()).slice(-5) });
-  const ask = (kind: Kind, text: string) => setAsked((now) => [...now, question(now.length, kind, text)]);
+  const beside = () => matchMedia("(width >= 64rem)").matches;
+  // Ready to type on a computer; on a phone the keyboard would jump up over the answer.
+  const settle = () => (beside() ? field : title).current!.focus({ preventScroll: true });
   const load = useCallback(() => factsAction(slug).then(setFacts, () => setFacts("failed")), [slug]);
+  const reload = () => {
+    setFacts(undefined);
+    load();
+  };
+  const ask = (kind: Kind, text: string) => {
+    voice.drop();
+    setAsked((now) => [...now, { id: Date.now(), kind, text }]);
+    settle(); // what was pressed goes away with the question
+  };
   const askFreely = (text: string) => {
     const id = Date.now(); // not a place in the list: the list may start again before the answer comes
-    setAsked((now) => [...now, question(id, "free", text)]);
+    setAsked((now) => [...now, { id, kind: "free", text }]);
     fetch(`/api/assistant/${slug}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text }) })
       .then((r) => r.json() as Promise<Reply>)
       .catch((): Reply => ({ error: "failed" }))
       .then((reply) => setAsked((now) => now.map((q) => (q.id === id ? { ...q, reply } : q))));
   };
-  const start = () => {
-    setFacts(undefined);
-    setAsked([question(0, "today", t("ask.today"))]);
-    load();
+  const clear = () => {
+    setAsked([]);
+    reload(); // a payment may have come in since the last time
+  };
+  const again = () => {
+    voice.drop();
+    field.current!.value = "";
+    clear();
+    settle();
   };
   const close = () => dialog.current!.close();
   const toggle = () => {
     const panel = dialog.current!;
     if (panel.open) return close();
-    start(); // a payment may have come in since the last time
+    clear();
     // Beside the page on a computer, so both can be used; over it on a phone, which has no room for two.
-    if (matchMedia("(width >= 64rem)").matches) panel.show();
+    if (beside()) panel.show();
     else panel.showModal();
-    title.current!.focus();
+    settle();
     setOpen(true);
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -69,6 +88,11 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
     voice.drop(); // or the rest of the speech would fill the empty field again
     askFreely(text);
     input.value = "";
+  };
+  const enter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.currentTarget.form!.requestSubmit();
   };
 
   // A new question goes to the top of the window, with its answer below (`min-h-full` leaves it the room).
@@ -82,7 +106,9 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
     if (dialog.current!.open) load();
   }, [stamp, load]);
 
-  const known = typeof facts === "object" ? facts : undefined;
+  const talking = asked.length > 0;
+  const busy = asked.some((q) => (q.kind === "free" ? !q.reply : !facts));
+  const ready = READY.map((r) => ({ ...r, text: t(`ask.${r.kind}`, { days: DUE_AHEAD }) }));
   return (
     <>
       {/* The open window lies over the button: out of the way of Tab, and focus still comes back to it. */}
@@ -101,78 +127,100 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
         onClick={(e) => e.currentTarget.matches(":modal") && (e.target === e.currentTarget || (e.target as HTMLElement).closest("a[href^='/']")) && close()}
         className={`sheet side print:hidden ${mono.variable}`}
       >
-        <div className="flex h-full flex-col">
-          <header className="flex items-center gap-3 border-b border-line bg-linear-to-b from-[#1e1438] to-panel px-4 py-3.5">
-            <span aria-hidden className="relative grid size-11 shrink-0 place-items-center rounded-[13px] bg-linear-to-br from-[#7a4ce0] to-brand-600 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]">
-              <svg viewBox="0 0 24 24" className="size-6">
+        <div data-talk={talking || undefined} data-busy={busy || undefined} className="tally-room flex flex-col">
+          <span aria-hidden className="tally-light" />
+          <span aria-hidden className="tally-sign">
+            <svg viewBox="0 0 24 24">
+              <g className="tally-star">
                 <path d={STAR} transform="translate(1.5 4) scale(.75)" fill="#fff" />
-                <path d={STAR} transform="translate(16 1) scale(.3)" className="fill-today" />
-              </svg>
-              <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel bg-up" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 ref={title} id="assistant-title" tabIndex={-1} className="flex items-center gap-2 text-[17px] leading-tight font-semibold outline-none">
-                {NAME}{" "}
-                <span className="rounded-full border border-brand-500/60 bg-brand-500/20 px-1.5 py-px font-sans text-[10px] font-bold tracking-wide text-brand-200">PRO</span>
-              </h2>
-              <p className="mt-0.5 truncate text-xs text-dim">{t("lead")}</p>
-            </div>
-            <div className="flex gap-1.5">
-              <button type="button" onClick={start} aria-label={t("again")} title={t("again")} className={ICON}>
-                <RotateCw aria-hidden className="size-4" />
+              </g>
+              <path d={STAR} transform="translate(16 1) scale(.3)" className="fill-today" />
+            </svg>
+          </span>
+
+          <header className="relative flex h-16 shrink-0 items-center gap-1 pr-3 pl-4">
+            <h2 ref={title} id="assistant-title" tabIndex={-1} className="tally-name mr-auto flex items-center gap-2 text-[17px] font-semibold outline-none">
+              {NAME}
+              <span className="rounded-full border border-brand-400/50 bg-brand-500/20 px-1.5 py-px font-sans text-[10px] font-bold tracking-wide text-brand-200">PRO</span>
+            </h2>
+            {talking && (
+              <button type="button" onClick={again} aria-label={t("again")} title={t("again")} className={`appear ${ICON}`}>
+                <SquarePen aria-hidden className="size-4.5" />
               </button>
-              <button type="button" onClick={close} aria-label={t("close")} title={t("close")} className={ICON}>
-                <X aria-hidden className="size-4" />
-              </button>
-            </div>
+            )}
+            <button type="button" onClick={close} aria-label={t("close")} title={t("close")} className={ICON}>
+              <X aria-hidden className="size-5" />
+            </button>
           </header>
 
-          <dl className="grid grid-cols-2 gap-2.5 border-b border-line bg-raised/60 px-4 py-3">
-            {(["due", "overdue"] as const).map((state) => (
-              <div key={state} className="grid min-w-0 gap-0.5 rounded-xl border border-line bg-canvas px-3 py-2">
-                <dt className="flex items-center justify-between text-xs text-dim">
-                  {status(state)}
-                  <span aria-hidden className={`size-2 rounded-full ${STATE[state].dot}`} />
-                </dt>
-                <dd className={`truncate text-[15px] leading-tight ${STATE[state].sum}`}>{known ? <Sum value={known[state].total} /> : facts ? "—" : <span className="skeleton block h-[1.25em] w-24 animate-shimmer rounded" />}</dd>
-                <dd className="text-xs text-dim">{known ? (state === "due" ? t("customers", { count: known.due.customers }) : t("agreements", { count: known.overdue.rows.length })) : "\u00a0"}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div ref={talk} role="log" aria-label={t("talk")} className="calendar-scroll relative flex-1 space-y-5 overflow-y-auto overscroll-contain p-4">
-            {asked.map((q) => (
-              <article key={q.id} className="appear space-y-3 not-first:last:min-h-full">
-                <div className="flex flex-col items-end gap-1">
-                  <p className="max-w-[85%] rounded-2xl rounded-br-sm border border-brand-500/70 bg-linear-150 from-brand-500 to-[#2e1e5c] px-3.5 py-2.5 text-sm leading-snug font-medium break-words">{q.text}</p>
-                  <time className="font-mono text-[11px] text-dim">{q.at}</time>
-                </div>
-                <Answer slug={slug} kind={q.kind} reply={q.reply} facts={facts} onAsk={ask} onRetry={start} />
-              </article>
-            ))}
+          <div className="relative min-h-0 flex-1">
+            <div ref={talk} role="log" aria-label={t("talk")} className="tally-talk calendar-scroll absolute inset-0 space-y-7 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
+              {asked.map((q) => (
+                <article key={q.id} className="appear space-y-5 not-first:last:min-h-full">
+                  <p className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md border border-brand-400/30 bg-brand-500/30 px-4 py-2.5 text-sm leading-snug font-medium break-words whitespace-pre-line">{q.text}</p>
+                  <Answer slug={slug} kind={q.kind} reply={q.reply} facts={facts} onAsk={ask} onRetry={reload} />
+                </article>
+              ))}
+            </div>
+            <div hidden={talking} className="tally-idle calendar-scroll absolute inset-0 flex flex-col overflow-y-auto px-3 pb-2">
+              <h3 className="px-4 text-center text-2xl leading-tight font-medium text-balance">{t("hello")}</h3>
+              <ul className="mt-auto grid gap-2 pt-6">
+                {ready.map(({ kind, text, Icon, tone }) => (
+                  <li key={kind}>
+                    <button type="button" onClick={() => ask(kind, text)} className="press group flex w-full items-center gap-3 rounded-2xl border border-white/7 bg-white/4 p-2.5 text-left text-sm font-medium text-soft [--press:0.985] hover:border-brand-400/40 hover:bg-white/7 hover:text-white">
+                      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-[11px] ${tone}`}>
+                        <Icon className="size-4.5" />
+                      </span>
+                      <span className="min-w-0 flex-1">{text}</span>
+                      <ArrowUpRight aria-hidden className="mr-1 size-4 shrink-0 text-faint transition-colors group-hover:text-white" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
-          <footer className="space-y-2.5 border-t border-line px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => ask("ahead", t("ask.ahead", { days: DUE_AHEAD }))} className={CHIP}>
-                <CalendarClock aria-hidden className="size-3.5 text-brand-300" />
-                {t("ask.ahead", { days: DUE_AHEAD })}
-              </button>
-              <button type="button" onClick={() => ask("biggest", t("ask.biggest"))} className={CHIP}>
-                <TrendingUp aria-hidden className="size-3.5 text-today" />
-                {t("ask.biggest")}
-              </button>
-            </div>
-            <form onSubmit={submit} className="flex items-center gap-1.5 rounded-2xl border border-line bg-canvas p-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-brand-400 focus-within:shadow-[0_0_0_3px_rgb(109_64_210/0.3)]">
+          <footer className="relative shrink-0 space-y-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {talking && (
+              <div className="appear -mx-3 flex gap-1.5 overflow-x-auto mask-r-from-[calc(100%-2rem)] py-1 pr-8 pl-3 [scrollbar-width:none]">
+                {ready.map(
+                  ({ kind, text, Icon }) =>
+                    kind !== asked.at(-1)!.kind && (
+                      <button key={kind} type="button" onClick={() => ask(kind, text)} className="press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/7 bg-white/4 px-3 text-xs font-medium text-soft hover:border-brand-400/40 hover:bg-white/7 hover:text-white max-lg:min-h-10">
+                        <Icon aria-hidden className="size-3.5 text-brand-300" />
+                        {text}
+                      </button>
+                    ),
+                )}
+              </div>
+            )}
+            <VoiceStatus {...voice} />
+            <form onSubmit={submit} data-listening={voice.state === "on" || undefined} className="tally-ask group/ask flex flex-wrap items-end gap-1.5 p-2">
               {/* 16 px on a phone: Safari zooms into a smaller field. */}
-              <input ref={field} name="question" autoComplete="off" maxLength={300} aria-label={t("placeholder", { name: NAME })} placeholder={t("placeholder", { name: NAME })} className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-base outline-none placeholder:text-faint lg:text-sm" />
-              {able && <VoiceButton {...voice} />}
-              <button aria-label={t("send")} title={t("send")} className="btn-violet size-9 rounded-xl p-0 shadow-[0_0_18px_-4px_rgb(109_64_210/0.8)] max-lg:size-10">
-                <ArrowUp aria-hidden className="size-4.5" />
+              <textarea
+                ref={field}
+                name="question"
+                rows={1}
+                autoComplete="off"
+                enterKeyHint="send"
+                maxLength={300}
+                onKeyDown={enter}
+                aria-label={t("placeholder", { name: NAME })}
+                placeholder={voice.state === "on" ? t("voice.on") : t("placeholder", { name: NAME })}
+                className={`field-sizing-content max-h-32 min-w-0 grow resize-none bg-transparent px-2.5 py-2 text-base leading-snug outline-none placeholder:text-faint lg:text-[15px] ${able ? "basis-full" : "basis-0"}`}
+              />
+              {able && (
+                <>
+                  <VoiceLang {...voice} />
+                  <VoiceWave {...voice} />
+                  <VoiceButton {...voice} />
+                </>
+              )}
+              {/* Grey until there is something to send. */}
+              <button aria-label={t("send")} title={t("send")} className="press grid size-9 shrink-0 place-items-center rounded-full bg-brand-500 text-white hover:brightness-120 group-has-[:placeholder-shown]/ask:bg-white/7 group-has-[:placeholder-shown]/ask:text-faint max-lg:size-10">
+                <ArrowUp aria-hidden className="size-4.5" strokeWidth={2.25} />
               </button>
             </form>
-            {able && <VoiceNote {...voice} />}
-            <p className="text-[11px] leading-snug text-dim">{t("free.privacy")}</p>
           </footer>
         </div>
       </dialog>
@@ -180,5 +228,4 @@ export function Assistant({ slug, stamp }: { slug: string; stamp: string }) {
   );
 }
 
-const ICON = "press grid size-9 place-items-center rounded-[10px] bg-white/6 text-dim hover:bg-white/10 hover:text-white max-lg:size-10";
-const CHIP = "press inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-xs font-medium text-soft hover:text-white max-lg:min-h-10";
+const ICON = "press grid size-9 place-items-center rounded-full text-dim hover:bg-white/8 hover:text-white max-lg:size-10";

@@ -459,3 +459,14 @@ Since the landing page sends a signed-in seller straight to the store, whoever o
 - **The sixth character no longer sends the form:** the length is not known any more, and a code sent half typed would count as a miss.
 - **The eye shows what was typed only while it is held down** (mouse, finger, Space or Enter). Letting go anywhere hides it, and so does another window coming to the front. Every password field has the same eye; the one of the sign-in pages used to stay open after a click.
 - **The keyboard is asked not to suggest, correct or learn the code,** and the browser not to check its spelling, which can send the text away.
+
+## D-054 — Tally AI opens empty (2027-01-01, requested by the owner)
+
+Replaces the two sums at the top and the question asked by itself in D-040, and the places of the privacy texts in D-045 and D-050.
+
+- **Nothing is asked until the seller asks.** The window opens with its sign, one line and the three ready questions; the sums of today and of what is late are in the answer to the first one. "New conversation" in the top bar brings this view back. The conversation is still not stored.
+- **The sign is the window's only light.** It stands in the middle and goes to the corner, beside the name, with the first question; its star turns while an answer is on its way. With reduced motion nothing moves.
+- **Answers stand on the window itself,** without a card around them, a "ready" badge or the time of the question. The bar of shares is shown only when there is more than one share.
+- **The field grows with the text** and holds the language switch, the microphone and the send button. Enter sends, Shift+Enter begins a new line. On a computer it is ready for typing as soon as the window opens; on a phone the keyboard would cover the questions.
+- **The privacy texts are in the settings,** under "Tally AI": that a free question leaves for an outside service and a voice for Google. The owner asked for a window without them. A seller who never opens the settings is not told, so this belongs to question R4 for counsel before real customers.
+- **Of the voice's messages** only the faults are seen (no permission, nothing heard). "Listening" is the field's placeholder with a moving line, and "check the text" is read out by a screen reader: the text still waits in the field and is never sent by itself.
