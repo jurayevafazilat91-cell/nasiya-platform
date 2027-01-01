@@ -89,7 +89,7 @@ Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link →
 
 | Route | Audience | Purpose |
 |---|---|---|
-| `/` | Public | Landing page |
+| `/` | Public | Landing page; a signed-in seller goes straight to `/app` |
 | `/sign-up`, `/sign-in`, `/reset-password` | Public | Auth |
 | `/p/{slug}/{token}` | Customer | Own agreements, schedule, payments |
 | `/app`, `/app/new` | Seller | Opens the store; another store |
