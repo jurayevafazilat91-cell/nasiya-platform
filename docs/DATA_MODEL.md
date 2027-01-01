@@ -17,6 +17,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029);
 | `regulatory_parameters` | key, effective_from, value, document, source_url | Set by law, the same for every store, so no `tenant_id`; read-only for the app role, a new decree is a new row in a migration (D-044) |
 | `tenant_slugs` | slug, tenant_id | PK(slug), `unique(tenant_id)`; slug `^[a-z0-9-]{3,40}$`; public read, insert only for the current tenant (DECISIONS D-014) |
 | Better Auth tables | `user`, `session`, `account`, `verification`, `rate_limit` (tables `auth_*`) | Managed by the library; not tenant-scoped. |
+| The cabinet's code | `auth_pin` (one per user), `auth_unlock` (open sessions) | Ours (D-052); identity of a user, so not tenant-scoped and without RLS. |
 | `memberships` | tenant_id, id, user_id, status (`active`,`suspended`,`removed`) | `unique(tenant_id, user_id)`; `memberships_one_active_key`: one active member per tenant |
 | `counters` | tenant_id, kind (`sale`,`agreement`,`payment`,`return`,`refund`), next_value bigint | PK(tenant_id, kind); not created yet: added with the first numbered document, rows upserted on first use |
 

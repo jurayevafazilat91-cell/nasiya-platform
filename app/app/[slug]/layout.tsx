@@ -3,10 +3,10 @@ import { ChartNoAxesColumn, LayoutGrid, Search, Settings, ShoppingCart, Smartpho
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { LockButton } from "@/components/idle-lock";
 import { Menu } from "@/components/menu";
 import { StoreNav } from "@/components/store-nav";
 import { LocalePicker, SignOut, Star } from "@/components/top-bar";
-import { Avatar } from "@/components/ui";
 import { requireMember } from "@/server/auth/session";
 import { Assistant } from "./assistant/assistant";
 
@@ -43,8 +43,8 @@ export default async function StoreLayout({ children, params }: { children: Reac
   );
   const user = (
     <div className="card-inner flex items-center gap-2.5 p-2.5">
-      <Avatar name={member.user.name} size="sm" />
-      <span className="min-w-0 flex-1 truncate text-sm">{member.user.name}</span>
+      <span className="min-w-0 flex-1 truncate pl-1 text-sm">{member.user.name}</span>
+      <LockButton label={t("lock")} />
       <SignOut />
     </div>
   );

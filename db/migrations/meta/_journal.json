@@ -85,6 +85,13 @@
       "when": 1798545996655,
       "tag": "0011_central_bhm",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798821670472,
+      "tag": "0012_cabinet_pin",
+      "breakpoints": true
     }
   ]
 }

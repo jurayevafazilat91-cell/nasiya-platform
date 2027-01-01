@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
-import { Field, Form, Select, Submit, Toggle } from "@/components/form";
+import { changePinAction } from "@/app/(auth)/lock/actions";
+import { Field, Form, PinField, Select, Submit, Toggle } from "@/components/form";
 import { PageHero } from "@/components/page-hero";
 import { PortalLink } from "@/components/portal-link";
 import { Card, CardHeader } from "@/components/ui";
@@ -18,11 +19,11 @@ import { ChangePasswordForm } from "./change-password-form";
 export const generateMetadata = titled("settings.title");
 
 // Everything a store can set (PRD K-1): contacts on receipts and contracts, instalment rules,
-// reminders, the Telegram bot, and the seller's own password.
+// reminders, the Telegram bot, and the seller's own code and password.
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const member = await requireMember(slug);
-  const [t, s, bot, rules] = await Promise.all([getTranslations("settings"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
+  const [t, pin, s, bot, rules] = await Promise.all([getTranslations("settings"), getTranslations("pin"), getStoreSettings(member), botStatus(member), inTenant(member, (tx) => pq294Rules(tx, businessDate()))]);
 
   return (
     <>
@@ -91,6 +92,15 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
                 <Submit>{t("botConnect")}</Submit>
               </Form>
             )}
+          </Card>
+          <Card>
+            <CardHeader title={pin("cabinet")} subtitle={pin("cabinetLead")} />
+            <Form action={changePinAction}>
+              <PinField name="currentPin" label={pin("current")} />
+              <PinField name="pin" label={pin("new")} hint={pin("hint")} />
+              <PinField name="pinAgain" label={pin("again")} />
+              <Submit>{pin("change")}</Submit>
+            </Form>
           </Card>
           <Card>
             <CardHeader title={t("password")} subtitle={t("passwordLead")} />

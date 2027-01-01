@@ -78,3 +78,27 @@ export const rateLimit = pgTable("auth_rate_limit", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+// The seller's own code that opens the cabinet (DECISIONS D-052). Ours, not Better Auth's: a column on its tables
+// could reach the browser with /api/auth/get-session.
+export const pin = pgTable("auth_pin", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  // The emailed link for a forgotten code: the SHA-256 of its token.
+  resetHash: text("reset_hash").unique(),
+  resetSentAt: timestamp("reset_sent_at", { withTimezone: true }),
+  updatedAt: updatedAt(),
+});
+
+// A session whose cabinet is open, until nothing was asked of the server for 15 minutes. Signing out deletes it.
+export const unlock = pgTable("auth_unlock", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => session.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+});

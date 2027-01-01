@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseForm, signInInput, signUpInput, slug, storeSettingsInput } from "@/lib/validation";
+import { cabinetPath, newPinInput, parseForm, signInInput, signUpInput, slug, storeSettingsInput } from "@/lib/validation";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -55,5 +55,18 @@ describe("parseForm", () => {
     expect(result.state.fieldErrors).toEqual({ email: "email", password: "password", slug: "slug" });
     expect(result.state.values).not.toHaveProperty("password");
     expect(result.state.values.email).toBe("not-an-email");
+  });
+});
+
+describe("the code of the cabinet", () => {
+  const choose = (pin: string, pinAgain = pin) => newPinInput.safeParse({ pin, pinAgain }).error?.issues[0].path[0] ?? "ok";
+  it("refuses the codes a stranger tries first", () => {
+    for (const pin of ["000000", "111111", "121212", "123123", "112233", "123456", "345678", "567890", "654321", "987654", "12345", "1234567", "12345a", "", " 28571"]) expect([pin, choose(pin)]).toEqual([pin, "pin"]);
+    for (const pin of ["285714", "907316", "100200", "112234"]) expect([pin, choose(pin)]).toEqual([pin, "ok"]);
+    expect(choose("285714", "285715")).toBe("pinAgain");
+  });
+  it("leads only to a page of the cabinet", () => {
+    for (const path of ["/app", "/app/my-store", "/app/my-store/agreements/0b9c-1", "/app/my-store/reports?from=2027-01-01&tab=debt"]) expect(cabinetPath(path)).toBe(path);
+    for (const path of [undefined, ["/app"], "", "//evil.example", "https://evil.example/app", "/app//evil.example", "/application", "/app/../api", "/app\\evil", "/app/x#y", "/app\n"]) expect(cabinetPath(path)).toBe("/app");
   });
 });

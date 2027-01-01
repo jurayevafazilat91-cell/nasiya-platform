@@ -311,7 +311,14 @@
     "serialSold": "Bu qurilma avval sotilgan. IMEI yoki seriya raqamini tekshiring.",
     "noAnswer": "Javob kelmadi. Internetni tekshirib, qayta urining.",
     "bhmMissing": "Bugungi kun uchun BHM qiymati kiritilmagan, shuning uchun nasiya shartnomasi tuzilmaydi. Sayt yordamiga murojaat qiling.",
-    "card": "Karta raqami notoʻgʻri. 16 ta raqamni tekshirib, qayta kiriting."
+    "card": "Karta raqami notoʻgʻri. 16 ta raqamni tekshirib, qayta kiriting.",
+    "currentPin": "6 ta raqam yozing.",
+    "pin": "6 ta raqam yozing, 123456 yoki 111111 kabi oson kod boʻlmasin.",
+    "pinAgain": "Kodlar bir xil emas.",
+    "wrongPin": "Kod notoʻgʻri.",
+    "pinLocked": "Kod 5 marta xato yozildi. 15 daqiqadan soʻng urining yoki emailga havola soʻrang.",
+    "pinLockedDay": "Kod koʻp marta xato yozildi. 24 soatdan soʻng urining yoki emailga havola soʻrang.",
+    "pinLetterSent": "Havola yaqinda yuborilgan. Emailingizni, spam papkasini ham tekshiring yoki 10 daqiqadan soʻng qayta soʻrang."
   },
   "common": {
     "loading": "Yuklanmoqda…",
@@ -345,7 +352,8 @@
     "reports": "Hisobot",
     "settings": "Sozlamalar",
     "menu": "Menyu",
-    "search": "Mijoz: ism yoki telefon"
+    "search": "Mijoz: ism yoki telefon",
+    "lock": "Kabinetni qulflash"
   },
   "changePassword": {
     "current": "Joriy parol",
@@ -963,5 +971,31 @@
     "off": "Chek oʻqish bu yerda ulanmagan. Summani qoʻlda yozing.",
     "limit": "Bugungi chek oʻqish limiti tugadi. Summani qoʻlda yozing.",
     "privacy": "Rasm Cloudflare AI xizmatida oʻqiladi va saqlanmaydi."
+  },
+  "pin": {
+    "title": "Kabinet kodi",
+    "lead": "Kabinetni ochish uchun 6 xonali kodingizni yozing",
+    "code": "Kod",
+    "open": "Kabinetni ochish",
+    "forgot": "Kodni unutdingizmi?",
+    "byEmail": "Emailga havola",
+    "createTitle": "Kabinetga kod qoʻying",
+    "createLead": "Kabinet faqat shu kod bilan ochiladi: brauzer qayta ochilganda va 15 daqiqa ishlatilmaganda soʻraladi",
+    "new": "Yangi kod",
+    "again": "Kodni takrorlang",
+    "hint": "6 ta raqam. 123456 yoki 111111 kabi oson kod boʻlmaydi. Uni hech kimga aytmang.",
+    "save": "Kodni saqlash",
+    "newTitle": "Yangi kabinet kodi",
+    "newLead": "Keyin kabinetni shu yangi kod bilan oching",
+    "back": "Kodni yozish",
+    "forgotTitle": "Kodni unutdingizmi?",
+    "forgotLead": "Hisobingiz emailiga havola yuboramiz, u orqali yangi kod qoʻyasiz",
+    "send": "Havola yuborish",
+    "sent": "Havola emailingizga yuborildi. U 1 soat va bir marta ishlaydi.",
+    "cabinet": "Kabinet kodi",
+    "cabinetLead": "Almashtirilgach, boshqa qurilmalarda yangi kod soʻraladi",
+    "current": "Joriy kod",
+    "change": "Kodni almashtirish",
+    "changed": "Kod almashtirildi."
   }
 }

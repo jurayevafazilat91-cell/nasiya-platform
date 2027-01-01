@@ -74,11 +74,20 @@ async function createDemo(): Promise<Demo> {
   return demo;
 }
 
+// Past the seller's code (D-052), as if it had been typed.
+async function openCabinet(cookies: string[]) {
+  const { auth: server } = await import("@/server/auth/auth");
+  const { createPin, PIN_COOKIE, unlockSession } = await import("@/server/auth/pin");
+  const session = await server.api.getSession({ headers: new Headers({ cookie: cookies.join("; ") }) });
+  if (!session) throw new Error("the demo seller is not signed in");
+  return `${PIN_COOKIE}=${(await createPin(session, "285714")) ?? (await unlockSession(session.session.id))}`;
+}
+
 async function signIn(): Promise<{ demo: Demo; cookies: string[] }> {
   if (existsSync(DEMO)) {
     const demo = JSON.parse(readFileSync(DEMO, "utf8")) as Demo;
     const r = await auth("sign-in/email", { email: demo.email, password: demo.password });
-    if (r.ok) return { demo, cookies: cookiesOf(r) };
+    if (r.ok) return { demo, cookies: [...cookiesOf(r), await openCabinet(cookiesOf(r))] };
     rmSync(DEMO); // the development database was reset
   }
   await createDemo();

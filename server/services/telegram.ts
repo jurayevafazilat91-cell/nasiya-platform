@@ -221,7 +221,7 @@ async function passReceipt(tx: Tx, chatId: number, messageId: number, note: stri
   for (const { id, name } of people) {
     const open = await openAgreements(tx, id);
     const page = open.length === 1 ? `agreements/${open[0].id}` : `customers/${id}`;
-    about.push([`Chek: ${name}`, ...(open.length === 1 ? [await leftOf(tx, open[0])] : []), `${env.BETTER_AUTH_URL}/app/${slug}/${page}`].join("\n"));
+    about.push([`Chek: ${name}`, ...(open.length === 1 ? [await leftOf(tx, open[0])] : []), `${env.BETTER_AUTH_URL}/lock?next=/app/${slug}/${page}`].join("\n"));
   }
   const said = note.replace(/\s+/g, " ").trim().slice(0, 200);
   // Telegram takes 1024 characters.
