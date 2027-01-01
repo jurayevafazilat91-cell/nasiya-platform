@@ -8,7 +8,20 @@ import { useEffect } from "react";
 
 const IDLE = 15 * 60_000;
 const TELL = 2 * 60_000;
-const KEY = "nasiya:active"; // when the seller last did something, in any tab
+const KEY = "nasiya:active";
+
+// When the seller last did something, in any tab; in this one only when the browser's storage is full or forbidden.
+let last = 0;
+let shared = true;
+const seen = () => (shared ? Number(localStorage.getItem(KEY)) : last);
+function note(at: number) {
+  last = at;
+  try {
+    localStorage.setItem(KEY, String(at));
+  } catch {
+    shared = false;
+  }
+}
 
 // Both are gone after a full page load.
 let inside = false;
@@ -18,7 +31,7 @@ function lock() {
   if (leaving) return;
   leaving = true;
   document.body.style.visibility = "hidden";
-  localStorage.setItem(KEY, "0"); // the other tabs follow
+  note(0); // the other tabs follow
   const next = encodeURIComponent(location.pathname + location.search);
   // A full page load: nothing of the cabinet stays in memory for the Back button.
   fetch("/api/pin", { method: "DELETE" })
@@ -31,9 +44,9 @@ export function IdleLock() {
     inside = true;
     let noted = Date.now();
     let told = noted;
-    localStorage.setItem(KEY, String(noted)); // the server has just let this page through
+    note(noted); // the server has just let this page through
     const check = () => {
-      if (Date.now() - Number(localStorage.getItem(KEY)) >= IDLE) lock();
+      if (Date.now() - seen() >= IDLE) lock();
     };
     const active = () => {
       const now = Date.now();
@@ -41,7 +54,7 @@ export function IdleLock() {
       check();
       if (leaving) return;
       noted = now;
-      localStorage.setItem(KEY, String(now));
+      note(now);
       // Typing a long sale asks the server for nothing, so it is told that the seller is here.
       if (now - told < TELL) return;
       told = now;

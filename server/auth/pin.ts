@@ -71,7 +71,8 @@ async function checkPin(userId: string, code: string): Promise<PinError | null> 
     .where(and(eq(pin.userId, userId), or(isNull(pin.lockedUntil), lte(pin.lockedUntil, sql`now()`))))
     .returning({ hash: pin.hash, attempts: pin.failedAttempts, lockedUntil: pin.lockedUntil });
   if (row && (await verifyPassword({ hash: row.hash, password: secret(userId, code) }))) {
-    await db.update(pin).set({ failedAttempts: 0, lockedUntil: null }).where(eq(pin.userId, userId));
+    // Misses counted since then stay counted.
+    await db.update(pin).set({ failedAttempts: 0, lockedUntil: null }).where(and(eq(pin.userId, userId), eq(pin.failedAttempts, row.attempts)));
     return null;
   }
   if (row && !row.lockedUntil) return "wrongPin";
