@@ -113,6 +113,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               <p>{tally("free.privacy")}</p>
               <p>{tally("voice.privacy")}</p>
               <p>{goods("privacy")}</p>
+              <p>{tally("botPrivacy")}</p>
             </div>
           </Card>
         </div>

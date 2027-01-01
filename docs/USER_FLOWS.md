@@ -31,7 +31,7 @@ Fail: address taken → field error. Email already registered → generic messag
 
 Products → add: name, price, cost, SKU; optional brand, category, barcode, warranty; whether the product has an IMEI or serial number. A product can have several variants. There is no stock keeping: the IMEI is typed at the sale.
 
-From a supplier's document (D-055): "Tally AI" → choose, drop or paste a photo → a list with names, variants, cost and price → look it over, change the markup, a price or a name, untick what is not needed → one button adds everything. A row whose quantity × price is not its sum is marked, and so is a list that does not make the printed total. Goods the store already has keep their price unless it is changed, and get the new cost. The quantity is shown and not stored.
+From a supplier's document (D-055): "Tally AI" → choose, drop or paste a photo → a list with names, variants, cost and price → look it over, change the markup, a price or a name, untick what is not needed → one button adds everything. A row whose quantity × price is not its sum is marked, and so is a list that does not make the printed total. Goods the store already has keep their price unless it is changed, and get the new cost. The quantity is shown and not stored. The same in Telegram (D-056): the seller sends the photo to the store's bot, chooses the markup under the list and presses the button; names and prices are changed on the site afterwards.
 
 ## 5. Cash sale (E-1…E-4)
 
@@ -59,6 +59,8 @@ Fail: customer leaves before signing → the agreement stays `pending` until the
 4. The receipt opens with the remaining balance. A customer connected to the bot gets the sum and what is left in Telegram.
 
 A customer who paid to the store's card sends the receipt to the bot; it comes to the seller's Telegram with a link to the agreement (D-035).
+
+A question in the bot (D-056): a customer asks about their own debt, the days of payment and the cash prices; the seller asks what the window on the site answers. What the model cannot answer a customer (more time, a discount, "I have paid") gets the store's phone number and the debt, and nothing is passed on.
 
 Fail: double click or retry → the same payment is returned (idempotency). Amount ≤ 0 → field error, the chosen method stays.
 

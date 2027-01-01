@@ -231,7 +231,7 @@ describe("messages to the bot", () => {
     }
     expect((await say(store, mine, "Toʻladim")).text).toContain("rasm yoki PDF qilib yuborsangiz");
     expect((await say(store, ++chat, receipt)).text).toContain("sotuvchidan oling");
-    expect(calls.map((c) => c.method)).toEqual(["copyMessage"]);
+    expect(calls.map((c) => c.method).filter((m) => m !== "sendChatAction")).toEqual(["copyMessage"]);
   });
 
   it("says so when a receipt did not reach the seller, and after ten in a day", async () => {
@@ -542,7 +542,7 @@ describe("the daily job", () => {
     const store = await openStore();
     secrets[store.token] = secretOf(store.token);
     await debtor(store, "Payer Today");
-    expect((await start(store, ++chat)).text).toContain("roʻyxati keladi");
+    expect((await start(store, ++chat)).text).toContain("har kuni ertalab");
     await runDailyJob(firstDue);
     await runDailyJob(firstDue);
     expect(sent(store.token)).toHaveLength(1);

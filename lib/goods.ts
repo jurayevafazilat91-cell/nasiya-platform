@@ -5,13 +5,15 @@ import { wholeSum } from "@/lib/receipt";
 // checks the list and adds it.
 const words = z.string().nullable().transform((v) => v?.trim() || null);
 const printed = z.union([z.string(), z.number()]).nullable().transform((v) => (v === null ? null : String(v)));
+// A model sometimes forgets the bracket between two rows: sixteen values are two rows of eight.
+const apart = (rows: unknown) => (Array.isArray(rows) ? rows.flatMap((r) => (Array.isArray(r) && r.length > 8 && r.length % 8 === 0 ? Array.from({ length: r.length / 8 }, (_, i) => r.slice(i * 8, i * 8 + 8)) : [r])) : rows);
 const answer = z.strictObject({
   kind: z.enum(["goods", "other"]),
   currency: z.string().nullable(),
   sum: printed,
   // Product, variant, brand, category, sold by IMEI or serial number, quantity, price of one, sum. A list and not an
   // object: a third fewer words to wait for.
-  rows: z.array(z.tuple([words, words, words, words, z.boolean(), printed, printed, printed])).max(100),
+  rows: z.preprocess(apart, z.array(z.tuple([words, words, words, words, z.boolean(), printed, printed, printed])).max(100)),
 });
 
 export type Good = {
@@ -42,6 +44,9 @@ const countOf = (text: string | null) => {
 const fromMaker = (name: string, maker: string | null) => name.slice(Math.max(0, ` ${name} `.toLowerCase().indexOf(` ${maker?.toLowerCase()} `)));
 // The tiyin of a printed price are cut off, so the sums may differ by about a soʻm for each piece.
 const near = (a: bigint, b: bigint, pieces: number) => (a > b ? a - b : b - a) <= BigInt(2 * pieces);
+
+// A list for the seller to look over; `now`: the price of goods the store already has.
+export type GoodsDocument = Omit<Extract<Goods, { kind: "goods" }>, "rows"> & { rows: (Good & { now: string | null })[] };
 
 // null when the text is not what was asked for: then it is no answer.
 export function readGoods(text: string): Goods | null {

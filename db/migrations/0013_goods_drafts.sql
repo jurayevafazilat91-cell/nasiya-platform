@@ -1,0 +1,1 @@
+ALTER TABLE "telegram_bots" ADD COLUMN "goods_drafts" jsonb DEFAULT '[]'::jsonb NOT NULL;

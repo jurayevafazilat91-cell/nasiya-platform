@@ -42,6 +42,10 @@ describe("what a model says about a supplier's document", () => {
     expect(said([row({ product: "x".repeat(300) })]).rows[0].product).toHaveLength(100);
     expect(said([["A1", null, null, null, false, 2, 1000, 2000]]).rows[0]).toEqual({ product: "A1", variant: "", brand: null, category: null, serial: false, qty: 2, cost: "1000", sure: true });
   });
+  it("takes two rows apart that the model ran together", () => {
+    expect(said([row(), [...row({ variant: "Blue" }), ...row({ variant: "Red" })]]).rows.map((r) => r.variant)).toEqual(["256GB Black", "Blue", "Red"]);
+    expect(readGoods(JSON.stringify({ kind: "goods", currency: "UZS", sum: null, rows: [row().slice(1)] }))).toBeNull();
+  });
   it("leaves the kind of goods out of a phone's name, not of a case's", () => {
     const named = (product: string, brand: string | null, serial: boolean) => said([[product, "", brand, null, serial, "1", "10", "10"]]).rows[0].product;
     expect(named("Smartfon Apple iPhone 16 Pro", "Apple", true)).toBe("Apple iPhone 16 Pro");

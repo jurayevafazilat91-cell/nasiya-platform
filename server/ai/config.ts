@@ -20,9 +20,14 @@ const GEMMA: Model = { provider: "workers", id: "@cf/google/gemma-4-26b-a4b-it",
 // synthetic documents (2027-01-02). About 100 neurons for two rows and 400 for twenty, in 4 to 42 seconds.
 const QWEN_PAGE: Model = { provider: "workers", id: "@cf/qwen/qwen3.8-27b", timeoutMs: 80_000, source: "https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/" };
 
+// The same model for words: 0.5 to 3 seconds and some 30 neurons an answer.
+const QWEN_WORKERS: Model = { ...QWEN_PAGE, timeoutMs: 8_000 };
+
 export const TASKS = {
   // Words of a person: only providers that neither train on them nor keep them (D-045).
   chat: { budgetMs: 14_000, maxTokens: 500, chain: [QWEN, LLAMA] },
+  // A customer reads the answer without the seller beside them: Llama's Uzbek is too poor for that (D-056).
+  customer: { budgetMs: 14_000, maxTokens: 300, chain: [QWEN, QWEN_WORKERS] },
   // A receipt shows names and parts of card numbers, so it stays with Cloudflare, where the site itself runs (D-049).
   receipt: { budgetMs: 12_000, maxTokens: 200, chain: [GEMMA] },
   // A supplier's document has names, tax numbers and bank accounts on it: with Cloudflare only, as a receipt (D-055).

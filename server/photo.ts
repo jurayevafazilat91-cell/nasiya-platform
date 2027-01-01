@@ -1,6 +1,6 @@
 import { ServiceError } from "@/server/services/context";
 
-const MAX_BYTES = 2_000_000; // the page sends about 300 KB
+export const MAX_BYTES = 2_000_000; // the page sends about 300 KB
 
 // What `read` sees on the photo in a request, for routes that have already asked who is there. They are not server
 // actions, for the reason of the assistant's route.

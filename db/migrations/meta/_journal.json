@@ -92,6 +92,13 @@
       "when": 1798821670472,
       "tag": "0012_cabinet_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798838022197,
+      "tag": "0013_goods_drafts",
+      "breakpoints": true
     }
   ]
 }
