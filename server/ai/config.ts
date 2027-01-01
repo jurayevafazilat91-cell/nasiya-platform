@@ -12,14 +12,13 @@ const QWEN: Model = { provider: "groq", id: "qwen/qwen3.8-27b", timeoutMs: 5_000
 // The free tier trains on what it gets, people may read it, and it forbids personal data. So it never gets what a
 // person typed, only figures without names.
 export const FLASH_LITE: Model = { provider: "gemini", id: "gemini-3.5-flash-lite", timeoutMs: 5_000, source: "https://ai.google.dev/gemini-api/docs/pricing" };
-// 10 000 neurons a day, some 400 short answers (about 20 each, tried on 2026-12-29). Needs no key.
-const LLAMA: Model = { provider: "workers", id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", timeoutMs: 8_000, source: "https://developers.cloudflare.com/workers-ai/platform/pricing/" };
-// Reads pictures; about 6 neurons for a receipt, and 16 of 16 synthetic ones right (2026-12-29).
+// 10 000 neurons a day for all stores together. Needs no key, reads pictures: about 5 neurons for a receipt, and 16 of
+// 16 synthetic ones right (2026-12-29).
 const GEMMA: Model = { provider: "workers", id: "@cf/google/gemma-4-26b-a4b-it", timeoutMs: 12_000, source: "https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/" };
 
 export const TASKS = {
   // Words of a person: only providers that neither train on them nor keep them (D-045).
-  chat: { budgetMs: 14_000, maxTokens: 500, chain: [QWEN, LLAMA] },
+  chat: { budgetMs: 14_000, maxTokens: 500, chain: [QWEN, GEMMA] },
   // A receipt shows names and parts of card numbers, so it stays with Cloudflare, where the site itself runs (D-049).
   receipt: { budgetMs: 12_000, maxTokens: 200, chain: [GEMMA] },
 } satisfies Record<string, { budgetMs: number; maxTokens: number; chain: Model[] }>;
