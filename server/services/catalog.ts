@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { productVariants, products } from "@/db/schema";
+import type { Tx } from "@/server/db";
 import { audit, inTenant, LIST_LIMIT, mapPgError, outer, requireId, ServiceError } from "@/server/services/context";
 import type { Membership } from "@/server/services/tenancy";
 
 // Catalog (PRD C-1, C-2): products, their variants and prices. There is no stock count (D-027).
 
-const fail = (e: unknown) => mapPgError(e, { product_variants_tenant_id_sku_key: "skuTaken" });
+export const fail = (e: unknown) => mapPgError(e, { product_variants_tenant_id_sku_key: "skuTaken" });
 
 // ILIKE pattern for user text, with its wildcards escaped.
 export const contains = (q: string) => `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -41,12 +42,14 @@ export async function getProduct(actor: Membership, id: string) {
 }
 
 export async function createProduct(actor: Membership, product: ProductInput, variant: VariantInput) {
-  return inTenant(actor, async (tx) => {
-    const [p] = await tx.insert(products).values({ tenantId: actor.tenant.id, ...product }).returning({ id: products.id });
-    await tx.insert(productVariants).values({ tenantId: actor.tenant.id, productId: p.id, ...variant });
-    await audit(tx, actor, { action: "product.create", objectType: "product", objectId: p.id, diff: { name: product.name, sku: variant.sku, price: variant.price.toString() } });
-    return p;
-  }).catch(fail);
+  return inTenant(actor, (tx) => putProduct(tx, actor, product, variant)).catch(fail);
+}
+
+export async function putProduct(tx: Tx, actor: Membership, product: ProductInput, variant: VariantInput) {
+  const [p] = await tx.insert(products).values({ tenantId: actor.tenant.id, ...product }).returning({ id: products.id });
+  const [v] = await tx.insert(productVariants).values({ tenantId: actor.tenant.id, productId: p.id, ...variant }).returning({ id: productVariants.id });
+  await audit(tx, actor, { action: "product.create", objectType: "product", objectId: p.id, diff: { name: product.name, sku: variant.sku, price: variant.price.toString() } });
+  return { id: p.id, variantId: v.id };
 }
 
 export async function updateProduct(actor: Membership, id: string, input: ProductInput & { isActive: boolean }) {
@@ -64,10 +67,14 @@ export async function addVariant(actor: Membership, productId: string, variant: 
   return inTenant(actor, async (tx) => {
     const [p] = await tx.select({ id: products.id }).from(products).where(eq(products.id, productId));
     if (!p) throw new ServiceError("notFound");
-    const [v] = await tx.insert(productVariants).values({ tenantId: actor.tenant.id, productId, ...variant }).returning({ id: productVariants.id });
-    await audit(tx, actor, { action: "variant.create", objectType: "variant", objectId: v.id, diff: { sku: variant.sku, price: variant.price.toString() } });
-    return v;
+    return putVariant(tx, actor, productId, variant);
   }).catch(fail);
+}
+
+export async function putVariant(tx: Tx, actor: Membership, productId: string, variant: VariantInput) {
+  const [v] = await tx.insert(productVariants).values({ tenantId: actor.tenant.id, productId, ...variant }).returning({ id: productVariants.id });
+  await audit(tx, actor, { action: "variant.create", objectType: "variant", objectId: v.id, diff: { sku: variant.sku, price: variant.price.toString() } });
+  return v;
 }
 
 // Price changes apply to future sales only; past sale lines keep their own price.

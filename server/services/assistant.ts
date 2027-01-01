@@ -29,7 +29,7 @@ const numbersIn = (text: string) => new Set([...text.matchAll(/№\s?(\d+)/g)].m
 
 // One more request to a model today, or assistantLimit. On its own and first: requests at the same moment wait here,
 // and one over the limit costs nothing else.
-export async function countAsk(actor: Membership, action: "assistant.ask" | "assistant.receipt", limit: number) {
+export async function countAsk(actor: Membership, action: "assistant.ask" | "assistant.receipt" | "assistant.goods", limit: number) {
   const day = businessDate();
   await inTenant(actor, async (tx) => {
     await lockKey(tx, action, actor.tenant.id);

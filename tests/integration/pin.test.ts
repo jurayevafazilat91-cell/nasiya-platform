@@ -184,7 +184,7 @@ it("is asked for by every page, action and download of the cabinet", () => {
   expect(pages.length).toBeGreaterThan(10);
   expect(actions.length).toBeGreaterThan(5);
   const unguarded = [
-    ...[...pages, join("app/api/assistant/[slug]/route.ts"), join("app/api/receipt/[slug]/route.ts")].filter((f) => !guard.test(readFileSync(f, "utf8"))),
+    ...[...pages, join("app/api/assistant/[slug]/route.ts"), join("app/api/receipt/[slug]/route.ts"), join("app/api/goods/[slug]/route.ts")].filter((f) => !guard.test(readFileSync(f, "utf8"))),
     ...actions.flatMap((f) => readFileSync(f, "utf8").split(/^export async function /m).slice(1).filter((body) => !guard.test(body)).map((body) => `${f} ${body.split("(")[0]}`)),
   ];
   expect(unguarded).toEqual([]);

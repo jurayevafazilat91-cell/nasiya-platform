@@ -5,25 +5,10 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { businessDate, formatDate } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
+import { sendPhoto } from "@/lib/photo";
 import type { Receipt } from "@/lib/receipt";
 
 type Answer = Receipt | { error: "off" | "failed" | "limit" };
-const MAX_SIDE = 1600;
-
-// Drawn again: smaller, always a JPEG, and without the place and time a phone writes into its photos.
-async function asJpeg(file: File) {
-  const picture = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
-  const paper = canvas.getContext("2d")!;
-  paper.fillStyle = "#fff"; // a transparent screenshot would turn black
-  paper.fillRect(0, 0, canvas.width, canvas.height);
-  paper.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no picture"))), "image/jpeg", 0.85));
-}
 
 // Fills the sum of the payment form around it from a photo of the receipt. The seller still checks and submits.
 export function ReceiptPhoto({ slug }: { slug: string }) {
@@ -38,12 +23,7 @@ export function ReceiptPhoto({ slug }: { slug: string }) {
     // Emptied first: the sum of another receipt, or the suggested one, must not be sent as if this receipt said it.
     const amount = file.current?.form?.elements.namedItem("amount");
     if (amount instanceof HTMLInputElement) amount.value = "";
-    const body = await asJpeg(picked).catch(() => null);
-    const said: Answer = body
-      ? await fetch(`/api/receipt/${slug}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body })
-          .then((r) => r.json() as Promise<Answer>)
-          .catch(() => ({ error: "failed" }))
-      : { error: "failed" };
+    const said = await sendPhoto<Answer>(`/api/receipt/${slug}`, picked);
     // What the seller typed meanwhile stays.
     if ("amount" in said && said.amount && amount instanceof HTMLInputElement && !amount.value) amount.value = formatUzs(BigInt(said.amount));
     setAnswer(said);

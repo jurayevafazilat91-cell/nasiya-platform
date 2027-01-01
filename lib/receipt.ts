@@ -7,7 +7,7 @@ const answer = z.strictObject({ kind: z.enum(["paid", "failed", "other"]), amoun
 export type Receipt = { kind: "paid" | "failed" | "other"; amount: string | null; date: string | null };
 
 // "2,340,000.00", "1.875.000,00", "−500 000": whole soʻm as digits, or null when it is not one plain sum.
-function wholeSum(printed: string) {
+export function wholeSum(printed: string) {
   const sum = printed.trim().replace(/^[-+−–]\s*/, "").replace(/\s*(?:UZS|soʻm|so['‘’`]?m|сум)\.?$/i, "").replace(/[.,]\d{2}$/, "");
   return /^\d{1,3}(?:([\s.,'])\d{3})(?:\1\d{3})*$|^\d+$/.test(sum) ? sum.replace(/\D/g, "").replace(/^0+/, "").slice(0, 16) || null : null;
 }
