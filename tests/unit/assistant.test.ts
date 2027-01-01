@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assistantFacts } from "@/lib/assistant";
+import { assistantFacts, customerLines, promises } from "@/lib/assistant";
 
 const today = "2026-12-26";
 const agreement = (id: string, dueDate: string, amount: bigint, { customerId = id, paidOn = null as string | null, disputed = false } = {}) => ({
@@ -45,5 +45,32 @@ describe("assistantFacts", () => {
   it("writes the reminder the store already sends", () => {
     const [row] = assistantFacts([agreement("now", today, 600_000n)], today, "Demo Texnika").due.rows;
     expect(row.text).toBe("Eslatma: bugun 600\u00a0000 soʻm toʻlov muddati. Shartnoma №7. Demo Texnika");
+  });
+});
+
+describe("what a customer's question is answered from", () => {
+  const item = (dueDate: string, amount: bigint, paid = 0n) => ({ dueDate, amount, paid });
+  const lines = (...agreements: Parameters<typeof customerLines>[0]) => customerLines(agreements, "2027-01-10").join("\n").replaceAll("\u00a0", " ");
+
+  it("counts what is late, what is next and what is left", () => {
+    const text = lines({ number: 6, total: 900_000n, paid: 350_000n, items: [item("2026-12-05", 300_000n, 300_000n), item("2027-01-05", 300_000n, 50_000n), item("2027-02-05", 300_000n)] });
+    expect(text).toContain("№6: whole debt left 550 000 UZS of 900 000 UZS");
+    expect(text).toContain("№6: late now 250 000 UZS, the oldest since 2027-01-05, 5 days");
+    expect(text).toContain("№6: next payment 300 000 UZS on 2027-02-05, in 26 days");
+    expect(text).toContain("№6: 2 payments left to make: 250 000 UZS on 2027-01-05; 300 000 UZS on 2027-02-05");
+    expect(text).toContain("№6: to pay until the end of this month (2027-01-31), what is late included, 250 000 UZS");
+    expect(text).not.toContain("All agreements");
+  });
+
+  it("adds up several agreements, and says so when nothing is owed", () => {
+    const text = lines({ number: 1, total: 100_000n, paid: 0n, items: [item("2027-01-10", 100_000n)] }, { number: 2, total: 50_000n, paid: 0n, items: [item("2027-01-01", 50_000n)] });
+    expect(text).toContain("All agreements together: whole debt left 150 000 UZS, late now 50 000 UZS");
+    expect(text).toContain("№1: next payment 100 000 UZS on 2027-01-10, today");
+    expect(lines()).toContain("owes nothing");
+  });
+
+  it("knows a promise of the store when it sees one", () => {
+    for (const said of ["Sizga chegirma bor.", "Qarzingiz kechirildi.", "3 kun kechiktirishingiz mumkin.", "Вам разрешена отсрочка.", "Скидка 10%"]) expect(promises(said)).toBe(true);
+    for (const said of ["Toʻlovingiz 5 kun kechikkan.", "Kechirasiz, bunday mahsulot yoʻq.", "Просрочено 250 000 UZS."]) expect(promises(said)).toBe(false);
   });
 });

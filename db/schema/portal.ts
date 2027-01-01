@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, date, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, tenantRef, userRef } from "./catalog";
+import type { GoodsDocument } from "@/lib/goods";
 import { customers } from "./sales";
 
 // DECISIONS D-005: a 128-bit token in a QR/link; only its SHA-256 is stored. Five wrong phone
@@ -38,6 +39,8 @@ export const telegramBots = pgTable(
     // Where the seller gets the daily list, and the last day it was sent.
     sellerChatId: bigint("seller_chat_id", { mode: "number" }),
     listSentOn: date("list_sent_on"),
+    // Goods read off photos in the seller's chat, each under a message of the bot with a button that adds them (D-056).
+    goodsDrafts: jsonb("goods_drafts").$type<{ message: number; goods: GoodsDocument }[]>().notNull().default([]),
   },
   // A bot has one webhook, so it serves one store.
   (t) => [uniqueIndex("telegram_bots_bot_id_key").on(t.botId).where(sql`${t.token} is not null`)],

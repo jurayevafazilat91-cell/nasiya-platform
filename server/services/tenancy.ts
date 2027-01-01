@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { auditLogs, memberships, tenantSlugs, tenants } from "@/db/schema";
-import { db, pgError, withContext } from "@/server/db";
+import { db, pgError, type Tx, withContext } from "@/server/db";
 
 export class SlugTakenError extends Error {
   constructor() {
@@ -49,6 +49,17 @@ export function listMyTenants(userId: string) {
       .innerJoin(tenantSlugs, eq(tenantSlugs.tenantId, tenants.id))
       .orderBy(tenants.createdAt),
   );
+}
+
+// The store's only seller (D-029), for what comes from the store's own Telegram chat and not from a session.
+export async function sellerOf(tx: Tx): Promise<Membership | null> {
+  const [row] = await tx
+    .select({ userId: memberships.userId, tenant: { id: tenants.id, name: tenants.name, slug: tenantSlugs.slug } })
+    .from(memberships)
+    .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+    .innerJoin(tenantSlugs, eq(tenantSlugs.tenantId, tenants.id))
+    .where(eq(memberships.status, "active"));
+  return row ?? null;
 }
 
 export type Membership = NonNullable<Awaited<ReturnType<typeof getMembership>>>;

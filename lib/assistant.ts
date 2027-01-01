@@ -272,6 +272,36 @@ export function periodLines(periods: Period[], totals: { count: number; total: b
   ];
 }
 
+// What a customer of the store's bot may ask about: their own open agreements. Everything is counted here (D-056).
+type Owed = { number: number; total: bigint; paid: bigint; items: { dueDate: string; amount: bigint; paid: bigint }[] };
+const MAX_PAYMENTS = 12;
+
+export function customerLines(agreements: Owed[], today: string) {
+  const monthEnd = addDays(addMonthsClamped(`${today.slice(0, 8)}01`, 1), -1);
+  const uzs = (n: bigint) => `${formatUzs(n)} UZS`;
+  const all = agreements.map(({ number, total, paid, items }) => {
+    const open = items.filter((i) => i.paid < i.amount).map((i) => ({ dueDate: i.dueDate, left: i.amount - i.paid }));
+    return { number, total, paid, open, late: open.filter((i) => i.dueDate < today), next: open.find((i) => i.dueDate >= today) };
+  });
+  const lateOf = (a: (typeof all)[number]) => sum(a.late.map((i) => i.left));
+  return [
+    `Today: ${today}`,
+    ...(all.length ? [] : ["This customer owes nothing."]),
+    ...(all.length > 1 ? [`All agreements together: whole debt left ${uzs(sum(all.map((a) => a.total - a.paid)))}, late now ${uzs(sum(all.map(lateOf)))}`] : []),
+    ...all.flatMap((a) => [
+      `№${a.number}: whole debt left ${uzs(a.total - a.paid)} of ${uzs(a.total)}`,
+      `№${a.number}: ${a.late.length ? `late now ${uzs(lateOf(a))}, the oldest since ${a.late[0].dueDate}, ${daysBetween(a.late[0].dueDate, today)} days` : "nothing is late"}`,
+      ...(a.next ? [`№${a.number}: next payment ${uzs(a.next.left)} on ${a.next.dueDate}, ${a.next.dueDate === today ? "today" : `in ${daysBetween(today, a.next.dueDate)} days`}`] : []),
+      `№${a.number}: to pay until the end of this month (${monthEnd}), what is late included, ${uzs(sum(a.open.filter((i) => i.dueDate <= monthEnd).map((i) => i.left)))}`,
+      `№${a.number}: ${a.open.length} payments left to make${a.open.length > MAX_PAYMENTS ? `, the first ${MAX_PAYMENTS}` : ""}: ${a.open.slice(0, MAX_PAYMENTS).map((i) => `${uzs(i.left)} on ${i.dueDate}`).join("; ")}`,
+    ]),
+  ];
+}
+
+// The store alone gives time, discounts and pardons: an answer that speaks of them is not shown to a customer.
+const PROMISE = /chegirma|kechir(?:il|di|am)|kechiktir(?:ish|sa)|ruxsat|скидк|прост(?:ил|им|ят)|разреш|отсроч/iu;
+export const promises = (answer: string) => PROMISE.test(answer);
+
 const ALIAS: Record<string, string> = { ayfon: "iphone", ayfun: "iphone", syaomi: "xiaomi", shaomi: "xiaomi", shiaomi: "xiaomi" };
 const goodsWords = (text: string) =>
   (plain(text).toLowerCase().match(/[\p{L}\d]+/gu) ?? [])

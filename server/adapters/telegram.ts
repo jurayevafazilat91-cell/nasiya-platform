@@ -25,3 +25,11 @@ export async function callTelegram<T = unknown>(token: string, method: string, p
   if (!body.ok) throw new TelegramError(response.status, body.description ?? "");
   return body.result;
 }
+
+// A file somebody has sent to the bot; null when it is larger than `maxBytes` or not there any more.
+export async function telegramFile(token: string, fileId: string, maxBytes: number) {
+  const file = await callTelegram<{ file_path?: string; file_size?: number }>(token, "getFile", { file_id: fileId });
+  if (!file.file_path || (file.file_size ?? 0) > maxBytes) return null;
+  const response = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`, { signal: AbortSignal.timeout(10_000) });
+  return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+}

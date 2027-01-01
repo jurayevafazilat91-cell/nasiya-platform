@@ -4,14 +4,13 @@ import { Check, PackagePlus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
-import { type Good, type Goods, withMarkup } from "@/lib/goods";
+import { type GoodsDocument as Document, withMarkup } from "@/lib/goods";
 import { formatUzs, parseUzs } from "@/lib/money";
 import { addGoodsAction } from "./actions";
 import { Card, Thinking } from "./answers";
 
 // Goods read off a supplier's document (DECISIONS D-055): a list to look over, and one button that adds it.
 
-type Document = Omit<Extract<Goods, { kind: "goods" }>, "rows"> & { rows: (Good & { now: string | null })[] };
 export type GoodsReply = Document | { kind: "other" } | { error: "off" | "failed" | "limit" };
 
 export function GoodsAnswer({ slug, reply, onDone }: { slug: string; reply?: GoodsReply; onDone: () => void }) {

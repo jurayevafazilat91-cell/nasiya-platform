@@ -11,7 +11,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 | Seller accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; changing or resetting the password ends the other sessions. One account can do everything in its store, so its password is the store's key (DECISIONS D-029) |
 | Cabinet on a shop's computer or a lost phone | Somebody else uses the open session | The seller's own code after every sign-in, browser start and 15 idle minutes, asked on the server; 5 misses → 15 min, then a day (D-052) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
-| Store's Telegram bot | Forged webhook requests, stolen token, a link opened by somebody else | Secret header per store and bot; token encrypted in the database; signed link for 24 hours and one chat, the seller can disconnect it (D-035) |
+| Store's Telegram bot | Forged webhook requests, stolen token, a link opened by somebody else | Secret header per store and bot; token encrypted in the database; signed link for 24 hours and one chat, the seller can disconnect it (D-035). A model answers a customer from their own figures only; only the seller's chat gets the store's figures or adds goods, and the cabinet's code does not stand before it (D-056) |
 | Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports audited |
 | Files | Public exposure, malicious upload | Private bucket; signed URLs (≤ 5 min); MIME/size allow-list; image re-encode |
 | Secrets | Leaked keys | Environment variables only; `.env*` git-ignored; `.env.example` placeholders |
@@ -43,7 +43,7 @@ Logged actions (actor, tenant, action, object, timestamp, safe diff, request ID;
 
 - Sign-in success/failure, password reset, session revocation; the cabinet's code set, changed, reset, closed after misses.
 - Store creation. Rows about staff, branches and cash shifts written before D-029 stay.
-- Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink, receipt passed on to the seller.
+- Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink, receipt passed on to the seller, a customer's question to the model (never its text).
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.
 - Payment create, allocation, reversal, refund, reconciliation.
 - Returns; discounts.

@@ -65,7 +65,8 @@ export function connect(model: Model): ((prompt: Prompt, signal: AbortSignal) =>
   if (!ai) return null;
   return async ({ system, user, maxTokens, image }, signal) => {
     const content = image ? [{ type: "image_url", image_url: { url: image } }, { type: "text", text: user }] : user;
-    const options = image ? { temperature: 0, chat_template_kwargs: { enable_thinking: false } } : { temperature: 0.2 };
+    // Gemma and Qwen would think first, and Llama does not know the word.
+    const options = { temperature: image ? 0 : 0.2, ...(!model.id.includes("llama") && { chat_template_kwargs: { enable_thinking: false } }) };
     const run = ai.run(model.id, { messages: [{ role: "system", content: system }, { role: "user", content }], max_tokens: maxTokens, ...options }).catch((e: Error) => {
       // 4006: the day's free neurons are used up; they come back at 00:00 UTC.
       throw /4006|neurons/i.test(e.message) ? new ProviderError(429, 3_600_000) : new ProviderError(500);

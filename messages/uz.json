@@ -887,7 +887,7 @@
     "password": "Parol",
     "passwordLead": "Almashtirilgach, boshqa qurilmalarda hisobdan chiqiladi",
     "bot": "Telegram bot",
-    "botLead": "Mijozga eslatma va toʻlov tasdigʻi, sizga roʻyxat va cheklar",
+    "botLead": "Mijozga eslatma va AI javoblari, sizga roʻyxat, cheklar va Tally AI",
     "botStep1": "Telegramda @BotFather ni oching va /newbot deb yozing.",
     "botStep2": "Botga doʻkoningiz nomini bering. Manzili «bot» soʻzi bilan tugashi kerak.",
     "botStep3": "BotFather bergan kalitni shu yerga qoʻying. Uni boshqa hech kimga bermang.",
@@ -898,8 +898,8 @@
     "botDisconnected": "Bot uzildi.",
     "botRemindersOff": "Mijozlarga eslatma oʻchiq. Uni shu sahifadagi «Eslatmalar» boʻlimida yoqing.",
     "botList": "Ertalabki roʻyxat va cheklar",
-    "botListLead": "Har kuni 09:00 da bugungi va kechikkan toʻlovlar, mijozlar ismi bilan. Mijoz botga yuborgan chek ham sizga keladi. Oʻz Telegramingizni ulang.",
-    "botListOn": "Roʻyxat har kuni 09:00 da, mijoz cheki esa yuborilishi bilan Telegramingizga keladi. Chek soxta boʻlishi mumkin: pul tushganini bank ilovasida tekshiring.",
+    "botListLead": "Har kuni 09:00 da bugungi va kechikkan toʻlovlar, mijozlar ismi bilan. Mijoz botga yuborgan chek ham sizga keladi. Botda Tally AI ga savol yozasiz va yuk xati rasmidan mahsulot qoʻshasiz. Oʻz Telegramingizni ulang.",
+    "botListOn": "Roʻyxat har kuni 09:00 da, mijoz cheki esa yuborilishi bilan Telegramingizga keladi. Chek soxta boʻlishi mumkin: pul tushganini bank ilovasida tekshiring. Botga savol yozing yoki yuk xati rasmini yuboring, Tally AI javob beradi. Telefoningiz qulflangan boʻlsin: savdo raqamlari shu chatda koʻrinadi.",
     "botListStop": "Roʻyxat va cheklarni toʻxtatish",
     "botListStopped": "Roʻyxat va cheklar endi kelmaydi.",
     "card": "Toʻlov uchun karta raqami",
@@ -953,7 +953,8 @@
       "denied": "Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering yoki savolni yozing.",
       "failed": "Ovozni matnga aylantirib boʻlmadi. Yana urinib koʻring yoki savolni yozing."
     },
-    "hello": "Sizga qanday yordam beray?"
+    "hello": "Sizga qanday yordam beray?",
+    "botPrivacy": "Telegram botda mijozlar yozgan savollar ham AI xizmatiga yuboriladi, faqat oʻz qarzi va mahsulot narxlari bilan. Kelishuv va chegirmani AI vaʼda qilmaydi."
   },
   "receipt": {
     "button": "Chek rasmidan oʻqish",

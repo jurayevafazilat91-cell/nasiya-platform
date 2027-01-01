@@ -77,7 +77,7 @@ Schedule items are inserted only at confirmation and never updated. Paid/overdue
 | Table | Key columns | Constraints |
 |---|---|---|
 | `portal_tokens` | tenant_id, id, customer_id, token_hash, created_by, revoked_at, failed_attempts, locked_until, last_used_at | `unique(token_hash)` |
-| `telegram_bots` | tenant_id (primary key), bot_id, username, token (encrypted; null = disconnected), seller_chat_id, list_sent_on | `unique(bot_id)` while connected |
+| `telegram_bots` | tenant_id (primary key), bot_id, username, token (encrypted; null = disconnected), seller_chat_id, list_sent_on, goods_drafts (the last five lists read off photos in the seller's chat that wait for the button; D-056) | `unique(bot_id)` while connected |
 | `notification_rules` | tenant_id, id, channel, offset_days, template_key, is_active | |
 | `notification_outbox` | tenant_id, id, channel, recipient_ref, template_key, payload jsonb (minimal), dedupe_key, status (`pending`,`sent`,`failed`,`cancelled`), attempts, next_attempt_at | `unique(tenant_id, dedupe_key)` |
 | `notification_attempts` | outbox_id, attempted_at, outcome, error_code | |
