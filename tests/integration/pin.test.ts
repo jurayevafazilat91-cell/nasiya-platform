@@ -22,7 +22,7 @@ vi.mock("@/server/adapters/email", () => ({
 }));
 
 const PIN = "285714";
-const OTHER = "907316";
+const OTHER = "Do'kon#7-Ы";
 const password = "correct-horse-battery";
 
 // A browser that is signed in: its session and cookie.

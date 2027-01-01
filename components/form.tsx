@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Eye, EyeOff, LoaderCircle, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Eye, LoaderCircle, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -61,6 +61,7 @@ export function Form({ action, children, className = "space-y-4" }: { action: Ac
 }
 
 const inputClass = "field text-base";
+const atEnd = "absolute inset-y-0 right-1 my-auto"; // of a field with pr-12
 
 // Label, control and its error or hint, for the controls below.
 function useField(name: string, defaultValue?: string) {
@@ -118,12 +119,40 @@ export function TextArea({ name, label, defaultValue, hint, rows = 3 }: { name: 
   );
 }
 
+// The eye at the end of a secret field: what was typed shows only while the eye is held down (D-053).
+function HoldToSee({ shown, show, className = "" }: { shown: boolean; show: (shown: boolean) => void; className?: string }) {
+  const t = useTranslations("common");
+  // Letting go counts wherever it happens, and so does another window coming to the front.
+  useEffect(() => {
+    if (!shown) return;
+    const hide = () => show(false);
+    const ends = ["pointerup", "pointercancel", "keyup", "blur"] as const;
+    for (const name of ends) addEventListener(name, hide);
+    return () => {
+      for (const name of ends) removeEventListener(name, hide);
+    };
+  }, [shown, show]);
+  return (
+    <button
+      type="button"
+      aria-label={t("holdToSee")}
+      title={t("holdToSee")}
+      onPointerDown={(e) => e.button === 0 && show(true)}
+      onKeyDown={(e) => (e.key === " " || e.key === "Enter") && show(true)}
+      onMouseDown={(e) => e.preventDefault()} // the field keeps the cursor, a phone its keyboard
+      onContextMenu={(e) => e.preventDefault()} // what a long press opens on a phone
+      className={`grid size-10 shrink-0 touch-none place-items-center rounded-full select-none hover:text-white [-webkit-touch-callout:none] ${shown ? "text-white" : "text-dim"} ${className}`}
+    >
+      <Eye aria-hidden className="size-[18px]" />
+    </button>
+  );
+}
+
 // The field of the sign-in pages: a pill with its name inside and an icon that still tells what it is
 // once it is filled. Children (RoundSubmit) sit at its end.
 export function PillField({ name, label, icon: Icon, type = "text", autoComplete, hint, children }: { name: string; label: string; icon: LucideIcon; type?: string; autoComplete?: string; hint?: string; children?: ReactNode }) {
   const { error, value, id } = useField(name);
-  const t = useTranslations("signIn");
-  const [shown, setShown] = useState(false);
+  const [shown, show] = useState(false);
   return (
     <Shell id={id} label={label} error={error} hint={hint} pill>
       <div className="flex h-12.5 items-center gap-3 rounded-full border border-white/7 bg-[#16141c] pr-1 pl-4.5 transition-[border-color,box-shadow] duration-150 hover:border-white/15 has-[[aria-invalid]]:border-down has-[input:focus]:border-brand-400 has-[input:focus]:shadow-[0_0_0_3px_rgb(109_64_210/0.3)]">
@@ -141,40 +170,36 @@ export function PillField({ name, label, icon: Icon, type = "text", autoComplete
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint autofill:bg-clip-text autofill:[-webkit-text-fill-color:#fff]"
         />
-        {type === "password" && (
-          <button type="button" aria-label={t("showPassword")} aria-pressed={shown} onClick={() => setShown(!shown)} className="press grid size-10 shrink-0 place-items-center rounded-full text-dim hover:text-white">
-            {shown ? <EyeOff aria-hidden className="size-[18px]" /> : <Eye aria-hidden className="size-[18px]" />}
-          </button>
-        )}
+        {type === "password" && <HoldToSee shown={shown} show={show} />}
         {children}
       </div>
     </Shell>
   );
 }
 
-// The six digits of the cabinet's code (D-052). Not type="password": the browser would offer to remember it and then
-// fill it in for whoever sits down at the computer. `autoSubmit`: the only field of its page,
-// ready to type in, and the sixth digit sends the form.
-export function PinField({ name, label, hint, autoSubmit = false }: { name: string; label: string; hint?: string; autoSubmit?: boolean }) {
+// The code of the cabinet (D-052). Not type="password": the browser would offer to remember it and then fill it in for
+// whoever sits down at the computer. So it is told not to correct, suggest or learn what is typed either.
+export function PinField({ name, label, hint, autoFocus }: { name: string; label: string; hint?: string; autoFocus?: boolean }) {
   const { error, id } = useField(name);
+  const [shown, show] = useState(false);
   return (
     <Shell id={id} label={label} error={error} hint={hint}>
-      <input
-        id={id}
-        name={name}
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={6}
-        autoFocus={autoSubmit}
-        onInput={(e) => {
-          const input = e.currentTarget;
-          input.value = input.value.replace(/\D/g, "");
-          if (autoSubmit && input.value.length === 6) input.form!.requestSubmit();
-        }}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`${inputClass} text-center tracking-[0.5em] [-webkit-text-security:disc]`}
-      />
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={64}
+          autoFocus={autoFocus}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          className={`${inputClass} pr-12 ${shown ? "" : "[-webkit-text-security:disc]"}`}
+        />
+        <HoldToSee shown={shown} show={show} className={atEnd} />
+      </div>
     </Shell>
   );
 }
@@ -248,6 +273,8 @@ export function Field({
 }) {
   const { state } = use(FormContext);
   const t = useTranslations("errors");
+  const [shown, show] = useState(false);
+  const secret = type === "password";
   const error = state.fieldErrors?.[name];
   const value = (state.values?.[name] as string | undefined) ?? defaultValue;
   const id = `${useId()}-${name}`; // unique when a page has several forms with the same fields
@@ -257,18 +284,22 @@ export function Field({
       <label htmlFor={id} className="block text-sm font-medium text-soft">
         {label}
       </label>
-      <input
-        key={value}
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        defaultValue={value}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={inputClass}
-      />
+      <div className="relative">
+        <input
+          key={value}
+          id={id}
+          name={name}
+          type={shown ? "text" : type}
+          autoComplete={autoComplete}
+          autoCapitalize={secret ? "none" : undefined}
+          inputMode={inputMode}
+          defaultValue={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={`${inputClass} ${secret ? "pr-12" : ""}`}
+        />
+        {secret && <HoldToSee shown={shown} show={show} className={atEnd} />}
+      </div>
       {error ? (
         <p id={`${id}-error`} className="text-sm font-medium text-down">
           {t(error)}

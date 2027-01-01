@@ -23,7 +23,7 @@ Agreements that wait for confirmation are named above the list, each with a link
 
 1. Landing → "Roʻyxatdan oʻtish" → name, email, password, store name, store address.
 2. Server, one transaction: tenant, slug, membership, audit event.
-3. Verification email (where email is configured); then the seller chooses the six-digit code of the cabinet (D-052); then the start page.
+3. Verification email (where email is configured); then the seller chooses the code of the cabinet (D-052, D-053); then the start page.
 
 Fail: address taken → field error. Email already registered → generic message, to avoid enumeration.
 

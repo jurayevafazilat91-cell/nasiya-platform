@@ -38,10 +38,18 @@ export const resetRequestInput = z.object({ email });
 export const resetPasswordInput = z.object({ token: z.string().min(1), password });
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(128), password });
 
-// The code of the cabinet (D-052). The first guesses of a stranger are refused: 111111, 121212, 123123, 112233, 123456, 654321.
-const easyPin = (d: string) => /^(\d{1,3})\1+$/.test(d) || /^(\d)\1(\d)\2(\d)\3$/.test(d) || "01234567890".includes(d) || "09876543210".includes(d);
-const currentPin = z.string().regex(/^\d{6}$/);
-const newPin = { pin: currentPin.refine((d) => !easyPin(d)), pinAgain: z.string() };
+// The code of the cabinet (D-052, D-053): any characters. Keyboards write the apostrophe of oʻ differently and add a
+// space after a word, which must not make another code of it.
+const pinText = z.string().transform((v) => v.replace(/[ʻʼ‘’`´]/g, "'").normalize("NFKC").trim());
+const currentPin = pinText.pipe(z.string().min(6).max(64));
+// The first guesses of a stranger are refused: 111111, 123123, 112233, 123456, 654321, qwerty, parol123.
+const RUNS = ["01234567890", "abcdefghijklmnopqrstuvwxyz", "qwertyuiop", "asdfghjkl", "йцукенгшщзхъ", "abc123", "1q2w3e4r5t6y"].flatMap((run) => [run, [...run].reverse().join("")]);
+const WORDS = /^\P{L}*(parol|password|qwerty|nasiya|kabinet|admin|пароль|насия|кабинет|админ)\P{L}*$/u;
+function easyPin(code: string) {
+  const c = code.toLowerCase();
+  return /^(.+)\1+$/.test(c) || /^((.)\2)+$/.test(c) || WORDS.test(c) || RUNS.some((run) => run.includes(c));
+}
+const newPin = { pin: currentPin.refine((c) => !easyPin(c)), pinAgain: pinText };
 const samePin = (v: { pin: string; pinAgain: string }) => v.pin === v.pinAgain;
 export const openPinInput = z.object({ currentPin });
 export const newPinInput = z.object(newPin).refine(samePin, { path: ["pinAgain"] });

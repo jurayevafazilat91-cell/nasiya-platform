@@ -58,7 +58,7 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
     <AuthPage title={t("title")} lead={t("lead")} more={leave} question={t("forgot")} href="/lock?forgot=1" link={t("byEmail")}>
       <FreshPage />
       <Form action={openAction.bind(null, path)}>
-        <PinField name="currentPin" label={t("code")} autoSubmit />
+        <PinField name="currentPin" label={t("code")} autoFocus />
         <Submit>{t("open")}</Submit>
       </Form>
     </AuthPage>
