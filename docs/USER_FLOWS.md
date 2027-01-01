@@ -23,7 +23,7 @@ Agreements that wait for confirmation are named above the list, each with a link
 
 1. Landing → "Roʻyxatdan oʻtish" → name, email, password, store name, store address.
 2. Server, one transaction: tenant, slug, membership, audit event.
-3. Verification email (where email is configured); then the start page.
+3. Verification email (where email is configured); then the seller chooses the six-digit code of the cabinet (D-052); then the start page.
 
 Fail: address taken → field error. Email already registered → generic message, to avoid enumeration.
 
@@ -91,6 +91,7 @@ Fail: 5 wrong digits → locked for 15 minutes; 20 → revoked. Revoked link →
 |---|---|---|
 | `/` | Public | Landing page; a signed-in seller goes straight to `/app` |
 | `/sign-up`, `/sign-in`, `/reset-password` | Public | Auth |
+| `/lock` | Signed-in seller | The code of the cabinet: choose, type, replace by a link from the email (D-052) |
 | `/p/{slug}/{token}` | Customer | Own agreements, schedule, payments |
 | `/app`, `/app/new` | Seller | Opens the store; another store |
 | `/app/{slug}` | Seller | Today's work |

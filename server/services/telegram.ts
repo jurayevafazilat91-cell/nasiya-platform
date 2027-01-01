@@ -221,10 +221,11 @@ async function passReceipt(tx: Tx, chatId: number, messageId: number, note: stri
   for (const { id, name } of people) {
     const open = await openAgreements(tx, id);
     const page = open.length === 1 ? `agreements/${open[0].id}` : `customers/${id}`;
-    about.push([`Chek: ${name}`, ...(open.length === 1 ? [await leftOf(tx, open[0])] : []), `${env.BETTER_AUTH_URL}/app/${slug}/${page}`].join("\n"));
+    about.push([`Chek: ${name}`, ...(open.length === 1 ? [await leftOf(tx, open[0])] : []), `${env.BETTER_AUTH_URL}/lock?next=/app/${slug}/${page}`].join("\n"));
   }
   const said = note.replace(/\s+/g, " ").trim().slice(0, 200);
-  // Telegram takes 1024 characters.
+  // Telegram takes 1024 characters: a customer less rather than half a link.
+  while (about.length > 1 && about.join("\n\n").length > 700) about.pop();
   const caption = [about.join("\n\n").slice(0, 700), ...(said ? [`Mijoz yozgan: ${said}`] : []), "Pul tushganini bank ilovasida koʻrib, toʻlovni saytga yozing."].join("\n\n");
   try {
     if (!(await toChat(tx, bot, bot.sellerChatId, "copyMessage", { from_chat_id: chatId, message_id: messageId, caption }))) return false;

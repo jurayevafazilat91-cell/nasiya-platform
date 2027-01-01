@@ -9,6 +9,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 | Other tenants' data | Unscoped query, IDOR, forged `tenantId` | Tenant from session only; composite FKs; RLS forced; UUIDs; isolation tests per module |
 | Payment ledger | Edit/delete to hide theft; double posting | Append-only grants; reversals with reason; idempotency keys; audit with hash chain |
 | Seller accounts | Credential stuffing, weak passwords, stale sessions | Library-managed hashing; rate limits; min length 10; changing or resetting the password ends the other sessions. One account can do everything in its store, so its password is the store's key (DECISIONS D-029) |
+| Cabinet on a shop's computer or a lost phone | Somebody else uses the open session | The seller's own six-digit code after every sign-in, browser start and 15 idle minutes, asked on the server; 5 misses → 15 min, then a day (D-052) |
 | Customer portal | Token guessing, sharing, brute force on phone digits | 128-bit tokens, hash stored, revocable, 5 attempts → 15 min lock, read-only scope, 30-day session |
 | Store's Telegram bot | Forged webhook requests, stolen token, a link opened by somebody else | Secret header per store and bot; token encrypted in the database; signed link for 24 hours and one chat, the seller can disconnect it (D-035) |
 | Personal data | Leakage via logs, analytics, error traces, exports | No personal data in logs/analytics; exports audited |
@@ -19,11 +20,12 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 
 - Better Auth for passwords, sessions, email verification, reset. Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` in production.
 - Rate limits stored in PostgreSQL (in-memory limits do not survive serverless instances). Generic responses for sign-in and reset (no account enumeration).
+- A session alone opens nothing in the cabinet: `requireUser` also wants the seller's code (D-052). `auth_pin` holds its scrypt hash over an HMAC with the server's secret, `auth_unlock` the sessions that are open.
 - Session revocation: on password change and reset. Membership is read from the database on every request, so a removed member loses access at once.
 
 ## Authorization
 
-- One rule for every store page, action and download: the signed-in user is an active member of the store in the URL (`requireMember`), checked on the server, never only in the UI.
+- One rule for every store page, action and download: the signed-in user, with the cabinet opened by code, is an active member of the store in the URL (`requireMember`), checked on the server, never only in the UI.
 - At most one active member per store, enforced by a unique index (`memberships_one_active_key`).
 - RLS as defence in depth: `app.tenant_id` set with `set_config(…, true)` inside each transaction; app role is not table owner and has no `BYPASSRLS`; migrations run as a separate role.
 - Server actions: built-in origin check; all inputs parsed with zod; outputs serialized without internal fields.
@@ -39,7 +41,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 
 Logged actions (actor, tenant, action, object, timestamp, safe diff, request ID; `branch_id` only on rows from before D-029, because it is part of the hash chain):
 
-- Sign-in success/failure, password reset, session revocation.
+- Sign-in success/failure, password reset, session revocation; the cabinet's code set, changed, reset, closed after misses.
 - Store creation. Rows about staff, branches and cash shifts written before D-029 stay.
 - Customer create/edit/merge; portal token issue/revoke; Telegram bot connect/disconnect, chat link/unlink, receipt passed on to the seller.
 - Agreement create, warning acknowledgement, confirmation, cancellation; template approval.

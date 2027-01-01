@@ -152,6 +152,33 @@ export function PillField({ name, label, icon: Icon, type = "text", autoComplete
   );
 }
 
+// The six digits of the cabinet's code (D-052). Not type="password": the browser would offer to remember it and then
+// fill it in for whoever sits down at the computer. `autoSubmit`: the only field of its page,
+// ready to type in, and the sixth digit sends the form.
+export function PinField({ name, label, hint, autoSubmit = false }: { name: string; label: string; hint?: string; autoSubmit?: boolean }) {
+  const { error, id } = useField(name);
+  return (
+    <Shell id={id} label={label} error={error} hint={hint}>
+      <input
+        id={id}
+        name={name}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={6}
+        autoFocus={autoSubmit}
+        onInput={(e) => {
+          const input = e.currentTarget;
+          input.value = input.value.replace(/\D/g, "");
+          if (autoSubmit && input.value.length === 6) input.form!.requestSubmit();
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={`${inputClass} text-center tracking-[0.5em] [-webkit-text-security:disc]`}
+      />
+    </Shell>
+  );
+}
+
 // The round arrow at the end of a PillField; its name is for screen readers and the tooltip.
 export function RoundSubmit({ label }: { label: string }) {
   const { pending } = use(FormContext);

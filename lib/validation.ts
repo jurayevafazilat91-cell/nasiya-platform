@@ -38,6 +38,18 @@ export const resetRequestInput = z.object({ email });
 export const resetPasswordInput = z.object({ token: z.string().min(1), password });
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(128), password });
 
+// The code of the cabinet (D-052). The first guesses of a stranger are refused: 111111, 121212, 123123, 112233, 123456, 654321.
+const easyPin = (d: string) => /^(\d{1,3})\1+$/.test(d) || /^(\d)\1(\d)\2(\d)\3$/.test(d) || "01234567890".includes(d) || "09876543210".includes(d);
+const currentPin = z.string().regex(/^\d{6}$/);
+const newPin = { pin: currentPin.refine((d) => !easyPin(d)), pinAgain: z.string() };
+const samePin = (v: { pin: string; pinAgain: string }) => v.pin === v.pinAgain;
+export const openPinInput = z.object({ currentPin });
+export const newPinInput = z.object(newPin).refine(samePin, { path: ["pinAgain"] });
+export const changePinInput = z.object({ currentPin, ...newPin }).refine(samePin, { path: ["pinAgain"] });
+
+// Where to go once the cabinet is open: a page of the cabinet, never another address.
+export const cabinetPath = (v: unknown) => (typeof v === "string" && /^\/app(\/[\w-]+)*(\?[\w=&%.+-]*)?$/.test(v) ? v : "/app");
+
 // Operations (phases 3–11). Sums are whole UZS typed with or without spaces.
 const uzs = z.string().transform((v, ctx) => {
   const n = parseUzs(v);

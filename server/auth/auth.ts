@@ -15,7 +15,7 @@ function sendInBackground(email: Email) {
 }
 
 // Sign-in and account security events belong to no tenant (tenant_id null).
-async function auditAuthEvent(action: string, userId: string | null) {
+export async function auditAuthEvent(action: string, userId: string | null) {
   await db.insert(auditLogs).values({ tenantId: null, actorUserId: userId, action, objectType: "user", objectId: userId });
 }
 

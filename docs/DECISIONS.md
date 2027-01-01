@@ -436,3 +436,16 @@ Measured on a scratch database of 22 synthetic stores, 52 000 agreements and 303
 - **The fault.** The calendar read at most 2 000 instalments, the oldest first and without a word about the rest. In a store of 2 000 agreements it named none of the three who paid that day, and Tally, which reads the same rows, repeated it.
 - **Fifteen days at a time, without a limit.** The page brings the days around today; others come from the server when they are opened (`calendarAction`). Until then the days on screen stay, so an empty calendar always means that nobody has to pay.
 - **One pass over the allocations** (`paidItems`, `balances` in agreements.ts) instead of a lookup per instalment, for the start page, the debt report, the daily list and Tally. In the store of 2 000 agreements the figures of the start page take 36 ms instead of 492, its calendar 75 instead of 705; with 10 000 agreements 299 instead of 2 716 and 356 instead of 2 800. A single agreement or customer still uses the subqueries: there they are faster. A test keeps the two ways equal.
+
+## D-052 — The seller's own code in front of the cabinet (2027-01-01, chosen by the owner)
+
+Since the landing page sends a signed-in seller straight to the store, whoever opened the shop's computer was in the cabinet. Now a signed-in session also has to be opened with a code of six digits that the seller chooses. Every seller has one.
+
+- **One place asks for it:** `requireUser` in `server/auth/session.ts`, which every page, action and download of the cabinet passes. Without the code a session is sent to `/lock`. A test fails when a new page or action forgets to ask.
+- **When it is asked:** in a new browser window, after every sign-in and after 15 minutes without use. Opening is a random token in a cookie without an end date, and its SHA-256 next to the session in `auth_unlock`. A browser set to restore its windows may keep the cookie; the 15 minutes hold all the same.
+- **The screen closes too.** `components/idle-lock.tsx` hides the page after 15 minutes without a touch, in all tabs, and loads the lock as a new page, so Back shows nothing. A seller who types a long sale is not idle: the page tells the server every two minutes that it is used. The padlock next to sign-out closes the cabinet at once.
+- **Guessing.** An attempt is counted before it is compared. The fifth miss closes the lock for 15 minutes, every fifth after it for a day, which leaves about five guesses a day for a million codes, or four between two openings by the seller, which start the count again. 123456, 111111, 123123 and the like are refused.
+- **Storage.** scrypt over an HMAC with `BETTER_AUTH_SECRET`: a stolen database alone does not give the codes away. A new secret makes every code invalid; the letter helps then.
+- **A forgotten code** is replaced by a link to the account's address: one hour, once, a new letter after 10 minutes at the earliest. Signing in again does not replace it, because the shop's computer may have the seller's Google account open. The link opens nothing: it only sets the code.
+- **The field is not a password field,** so the browser does not offer to remember the code and fill it in for a stranger.
+- **What it does not stop:** somebody at a computer where the cabinet was used less than 15 minutes ago, and somebody who can read the seller's mail.
