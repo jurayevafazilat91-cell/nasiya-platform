@@ -33,9 +33,10 @@ The seller's app for iPhone and Android, in `mobile/` (Expo SDK 58, Expo Router,
 | Taking a payment, receipt, reversal | yes |
 | Payments of the last 30 days | yes; other periods and reconciliation are not |
 | Language, lock, sign-out, choice of store | yes |
-| Sale (POS) and returns | next |
-| Products, prices, photos of goods | after it |
-| Reports, settings, Tally AI | after them |
+| Sale: search, cart, discount, cash or instalments with a live schedule, a new customer on the way | yes, as pages of their own (`app/sell`, the cart in `components/cart.tsx`); reading an IMEI with the camera is not |
+| Receipt of a sale, return, cancellation, sales of the last 30 days | yes; printing and other periods are not |
+| Products, prices, photos of goods | next |
+| Reports, settings, Tally AI | after it |
 
 ## Before the stores
 

@@ -6,11 +6,16 @@ import { color } from "~/lib/theme";
 export default function Tabs() {
   const t = useTranslations("storeNav");
   const p = useTranslations("payments");
+  const s = useTranslations("sales");
   return (
     <NativeTabs tintColor={color.brandPale} backgroundColor={process.env.EXPO_OS === "ios" ? undefined : color.card} indicatorColor="#6d40d266" minimizeBehavior="onScrollDown" labelVisibilityMode="labeled">
       <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
         <NativeTabs.Trigger.Label>{t("home")}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="sales">
+        <NativeTabs.Trigger.Icon sf={{ default: "cart", selected: "cart.fill" }} md="shopping_cart" />
+        <NativeTabs.Trigger.Label>{s("title")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="customers">
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />

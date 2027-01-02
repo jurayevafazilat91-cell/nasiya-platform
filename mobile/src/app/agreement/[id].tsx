@@ -147,6 +147,7 @@ function Agreement({ d }: { d: Data }) {
             <Row key="markup" title={<Txt v="sub" c={color.dim}>{t("markup")}</Txt>} value={<Sum value={a.markup} />} />,
             <Row key="down" title={<Txt v="sub" c={color.dim}>{t("downPayment")}</Txt>} value={<Sum value={a.downPayment} />} />,
             <Row key="first" title={<Txt v="sub" c={color.dim}>{t("firstDue")}</Txt>} value={<Txt v="strong">{formatDate(a.firstDueDate)}</Txt>} />,
+            <Row key="sale" title={t("sale")} last={<Icon name="chevron" size={14} c={color.faint} />} onPress={() => router.push({ pathname: "/sale/[id]", params: { id: a.saleId } })} />,
           ]}
         </Rows>
       </Section>

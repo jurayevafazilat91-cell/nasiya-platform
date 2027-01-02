@@ -135,3 +135,53 @@ it("takes a payment from the list of debts to the receipt, once", async () => {
   expect((await ask("payment", { id: first.body.id }, me)).body).toMatchObject({ reversed: true, remaining: 3_000_000n });
   expect((await ask("payment", { id: randomUUID() }, me)).body).toEqual({ error: "notFound" });
 });
+
+it("sells from the search to the receipt, once, and takes goods back", async () => {
+  type Result<K extends keyof typeof storeOps> = Awaited<ReturnType<(typeof storeOps)[K]["run"]>>;
+  const own = await seller();
+  const owner = await actor(own.userId, own.slug);
+  const get = async <K extends keyof typeof storeOps>(op: K, input: object) => (await ask(op, input, own)).body as unknown as Result<K>;
+  const product = { brand: null, category: null, warrantyMonths: 12 };
+  await createProduct(owner, { ...product, name: "Synthetic Phone", isSerialized: true }, { name: "256GB", sku: "SELL-P", barcode: null, price: 3_000_000n, cost: 2_400_000n });
+  await createProduct(owner, { ...product, name: "Synthetic Case", isSerialized: false }, { name: "", sku: "SELL-C", barcode: null, price: 50_000n, cost: 20_000n });
+  const [phone] = await get("goods", { q: "SELL-P" });
+  const [cover] = await get("goods", { q: "SELL-C" });
+  expect(phone).toMatchObject({ isSerialized: true, price: "3000000" });
+
+  const key = () => randomUUID().replaceAll("-", "");
+  const device = { variantId: phone.variantId, serial: withCheckDigit("35000000000077"), qty: 1, discount: "0" };
+  const cash = { customerId: null, type: "cash", method: "card", terms: null, idempotencyKey: key(), lines: [device, { variantId: cover.variantId, serial: null, qty: 2, discount: "0" }] };
+  expect((await ask("sell", { ...cash, lines: [{ ...device, serial: "" }] }, own)).body).toEqual({ error: "serialRequired" });
+  const { id } = await get("sell", cash);
+  expect(await get("sell", cash)).toMatchObject({ id, replay: true });
+  const sale = await get("sale", { id });
+  expect(sale.sale).toMatchObject({ total: 3_100_000n, method: "card", status: "completed" });
+  const day = businessDate();
+  expect(await get("sales", { from: day, to: day })).toMatchObject([{ id, total: 3_100_000n }]);
+
+  // The same device again: refused with the earlier sale, until the seller says that it came back.
+  const again = { ...cash, idempotencyKey: key(), lines: [device] };
+  expect((await ask("sell", again, own)).body).toMatchObject({ error: "serialSold", data: [{ serial: device.serial, saleId: id }] });
+  expect((await ask("sell", { ...again, resold: [device.serial] }, own)).status).toBe(200);
+
+  const back = sale.lines.find((l) => l.serial)!;
+  expect((await ask("returnSale", { id, itemIds: [], reason: "Synthetic reason" }, own)).body).toEqual({ fieldErrors: { itemIds: "itemIds" } });
+  expect(await get("returnSale", { id, itemIds: [back.id], reason: "Synthetic reason" })).toMatchObject({ amount: 3_000_000n });
+  expect((await get("sale", { id })).sale.status).toBe("partially_returned");
+
+  // In instalments: what was quoted is what is agreed, and it is cancelled only while nothing is paid.
+  const { id: customerId } = await get("createCustomer", { fullName: "Synthetic Buyer", phone: "90 000 00 02", phone2: "", address: "", notes: "" });
+  const terms = { markup: "20000", downPayment: "0", count: 2, firstDue: addMonthsClamped(day, 1) };
+  const quote = await get("quote", { cashPrice: "100000", ...terms });
+  expect(quote).toMatchObject({ blocked: false, calc: { total: 120_000n } });
+  const lines = [{ variantId: cover.variantId, serial: null, qty: 2, discount: "0" }];
+  const sold = await get("sell", { customerId, type: "installment", method: "cash", lines, idempotencyKey: key(), terms: { ...terms, downMethod: "cash" } });
+  const agreement = await get("agreement", { id: sold.agreementId! });
+  expect(agreement.schedule.map((i) => i.amount)).toEqual(quote.calc.items.map((i) => i.amount));
+  expect((await ask("returnSale", { id: sold.id, itemIds: [randomUUID()], reason: "Synthetic reason" }, own)).body).toEqual({ error: "returnInstallment" });
+  expect((await ask("cancelSale", { id: sold.id, reason: "Synthetic reason" }, own)).status).toBe(200);
+  expect((await get("sale", { id: sold.id })).sale.status).toBe("cancelled");
+
+  const paid = await get("sell", { customerId, type: "installment", method: "cash", lines, idempotencyKey: key(), terms: { ...terms, downPayment: "20000", downMethod: "cash" } });
+  expect((await ask("cancelSale", { id: paid.id, reason: "Synthetic reason" }, own)).body).toEqual({ error: "paymentsExist" });
+});

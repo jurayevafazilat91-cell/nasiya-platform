@@ -1030,7 +1030,7 @@
     "share": "Ulashish",
     "sms": "SMS",
     "days30": "Soʻnggi 30 kun",
-    "elsewhere": "Savdo, mahsulotlar, hisobot va Tally AI",
+    "elsewhere": "Mahsulotlar, hisobot va Tally AI",
     "elsewhereLead": "Hozircha saytda. Ilovaga navbat bilan qoʻshiladi.",
     "openSite": "Saytni ochish",
     "version": "Versiya {version}",
@@ -1038,6 +1038,11 @@
     "cancel": "Bekor qilish",
     "app": "Ilova",
     "pay": "Toʻlov",
-    "notFiscal": "Bu fiskal chek emas."
+    "notFiscal": "Bu fiskal chek emas.",
+    "monthly": "Oyiga",
+    "leaveCart": "Savatdagi tovarlar oʻchib ketadi. Yopasizmi?",
+    "refund": "Mijozga qaytariladi",
+    "less": "Kamaytirish",
+    "more": "Koʻpaytirish"
   }
 }
