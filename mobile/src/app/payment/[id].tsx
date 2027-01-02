@@ -47,8 +47,8 @@ function Receipt({ d }: { d: Answer<"payment"> }) {
           <Txt v="sub" c={color.dim}>
             {formatDateTime(p.receivedAt)}
           </Txt>
-          {d.reversed && <Badge tone="gray">{t("reversed")}</Badge>}
-          {!d.reversed && d.reconciled && <Badge tone="green">{t("reconciled")}</Badge>}
+          {d.reversed && <View><Badge tone="gray">{t("reversed")}</Badge></View>}
+          {!d.reversed && d.reconciled && <View><Badge tone="green">{t("reconciled")}</Badge></View>}
         </View>
         <View style={styles.cut} />
         <View style={{ gap: 13, paddingTop: 20 }}>

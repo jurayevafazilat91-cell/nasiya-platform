@@ -1,16 +1,18 @@
 import "server-only";
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { confirmInput, customerInput, fieldErrorsOf, isoDate, newPinInput, openPinInput, paymentInput, reasonInput, signInInput } from "@/lib/validation";
+import { confirmInput, customerInput, fieldErrorsOf, isoDate, newPinInput, openPinInput, paymentInput, quoteInput, reasonInput, returnInput, saleInput, signInInput } from "@/lib/validation";
 import { pack } from "@/lib/wire";
 import { auth } from "@/server/auth/auth";
 import { createPin, lockSession, openWithPin, pinState, sendPinReset } from "@/server/auth/pin";
 import { confirmAgreement, getAgreement, setDisputed } from "@/server/services/agreements";
+import { searchForSale } from "@/server/services/catalog";
 import { ServiceError } from "@/server/services/context";
 import { createCustomer, type CustomerInput, getCustomer, listCustomers, updateCustomer } from "@/server/services/customers";
 import { getPayment, listPayments, recordPayment, reversePayment } from "@/server/services/payments";
 import { remind } from "@/server/services/reminders";
 import { dashboard, dueCalendar } from "@/server/services/reports";
+import { cancelInstallmentSale, completeSale, getSale, listSales, quoteInstallment, returnSaleLines } from "@/server/services/sales";
 import { getStoreSettings } from "@/server/services/settings";
 import { getMembership, listMyTenants, type Membership } from "@/server/services/tenancy";
 
@@ -61,6 +63,15 @@ export const storeOps = {
   payment: inStore(one, (actor, { id }) => getPayment(actor, id)),
   recordPayment: inStore(paymentInput.extend({ agreementId: z.uuid() }), recordPayment),
   reversePayment: inStore(reasonInput.extend(one.shape), (actor, input) => reversePayment(actor, input.id, input.reason)),
+
+  goods: inStore(z.object({ q: z.string().max(100) }), (actor, { q }) => searchForSale(actor, q)),
+  quote: inStore(quoteInput, quoteInstallment),
+  // A device that was sold before is refused with the earlier sales, and sold once they come back in `resold`.
+  sell: inStore(saleInput, (actor, { terms, ...sale }) => completeSale(actor, { ...sale, terms: terms ?? undefined })),
+  sales: inStore(z.object({ from: isoDate, to: isoDate }), listSales),
+  sale: inStore(one, (actor, { id }) => getSale(actor, id)),
+  returnSale: inStore(returnInput.extend(one.shape), (actor, input) => returnSaleLines(actor, input.id, input.itemIds, input.reason)),
+  cancelSale: inStore(reasonInput.extend(one.shape), (actor, input) => cancelInstallmentSale(actor, input.id, input.reason)),
 };
 
 const tokenOr = (r: { token: string } | { error: string }) => {

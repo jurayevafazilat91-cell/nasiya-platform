@@ -74,6 +74,8 @@ function Screens() {
         <Stack.Screen name="customer/[id]" />
         <Stack.Screen name="agreement/[id]" />
         <Stack.Screen name="payment/[id]" />
+        <Stack.Screen name="sale/[id]" />
+        <Stack.Screen name="sell" options={{ presentation: "fullScreenModal", headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="customer-form" options={{ presentation: "modal" }} />
         <Stack.Screen name="pay/[id]" options={{ presentation: "modal" }} />
       </Stack.Protected>

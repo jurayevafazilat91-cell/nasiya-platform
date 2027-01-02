@@ -36,7 +36,7 @@ function Customer({ c }: { c: Answer<"customer"> }) {
         <Txt selectable c={color.dim} style={{ fontVariant: ["tabular-nums"] }}>
           {formatPhone(c.phone)}
         </Txt>
-        {c.removedAt && <Badge tone="gray">{t("removed")}</Badge>}
+        {c.removedAt && <View><Badge tone="gray">{t("removed")}</Badge></View>}
       </View>
       <View style={{ flexDirection: "row", paddingHorizontal: 12 }}>
         <Action main icon="phone" label={o("call")} onPress={() => call(c.phone)} />
@@ -94,7 +94,7 @@ function Customer({ c }: { c: Answer<"customer"> }) {
         <Section title={t("sales")}>
           <Rows>
             {c.sales.map((x) => (
-              <Row key={x.id} title={`№${x.number}`} lead={formatDate(businessDate(x.createdAt))} value={<Sum value={x.total} />} note={x.status !== "completed" && <Badge tone={SALE_TONE[x.status]}>{s(`statuses.${x.status}`)}</Badge>} />
+              <Row key={x.id} onPress={() => router.push({ pathname: "/sale/[id]", params: { id: x.id } })} title={`№${x.number}`} lead={formatDate(businessDate(x.createdAt))} value={<Sum value={x.total} />} note={x.status !== "completed" && <Badge tone={SALE_TONE[x.status]}>{s(`statuses.${x.status}`)}</Badge>} />
             ))}
           </Rows>
         </Section>

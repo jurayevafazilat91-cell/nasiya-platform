@@ -1,8 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
+import { useEffect, useState } from "react";
 import { type Ask, ask, Refused, type StoreOp } from "~/lib/api";
 
 export const useStore = <K extends StoreOp>(op: K, input: Ask<K>) => useQuery({ queryKey: [op, input], queryFn: () => ask(op, input) });
+
+// What is being typed, once it has stopped changing: the site is not asked at every letter.
+export function useSettled(typed: string) {
+  const [settled, setSettled] = useState(typed);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(typed), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  return settled;
+}
 
 // A change touches sums on several screens, so all of them are asked again.
 export function useAct<K extends StoreOp>(op: K) {

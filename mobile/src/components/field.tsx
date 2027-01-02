@@ -1,13 +1,14 @@
 import { type Ref, useState } from "react";
-import { Pressable, StyleSheet, TextInput, type TextInputInstance, type TextInputProps, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, type TextInputInstance, type TextInputProps, View, type ViewProps } from "react-native";
 import { useTranslations } from "use-intl";
 import { Icon } from "~/components/icon";
 import { Txt } from "~/components/txt";
+import { formatUzs, parseUzs } from "@/lib/money";
 import { color } from "~/lib/theme";
 
-type Props = TextInputProps & { label: string; hint?: string; error?: string | null; ref?: Ref<TextInputInstance> };
+type Props = TextInputProps & { label: string; hint?: string; error?: string | null; unit?: string; ref?: Ref<TextInputInstance> };
 
-export function Field({ label, hint, error, style, secureTextEntry, ref, ...props }: Props) {
+export function Field({ label, hint, error, unit, style, secureTextEntry, ref, ...props }: Props) {
   const t = useTranslations("common");
   const [focused, setFocused] = useState(false);
   const [seen, setSeen] = useState(false);
@@ -35,6 +36,11 @@ export function Field({ label, hint, error, style, secureTextEntry, ref, ...prop
           }}
           style={[styles.input, props.multiline && { minHeight: 84, paddingTop: 14, textAlignVertical: "top" }, style]}
         />
+        {unit && (
+          <Txt v="small" aria-hidden c={color.faint} style={{ paddingRight: 15 }}>
+            {unit}
+          </Txt>
+        )}
         {secureTextEntry && (
           // Seen only while it is held down, as on the site (D-053).
           <Pressable accessibilityRole="button" accessibilityLabel={t("holdToSee")} hitSlop={10} onPressIn={() => setSeen(true)} onPressOut={() => setSeen(false)} style={{ paddingRight: 16 }}>
@@ -50,6 +56,13 @@ export function Field({ label, hint, error, style, secureTextEntry, ref, ...prop
     </View>
   );
 }
+
+// A sum: digits outside, grouped by thousands in the field.
+export const SumField = ({ label, value, onChange, error, autoFocus, style }: { label: string; value: string; onChange: (digits: string) => void; error?: string | null; autoFocus?: boolean; style?: ViewProps["style"] }) => (
+  <View style={style}>
+    <Field label={label} unit="UZS" value={value && formatUzs(value)} onChangeText={(text) => onChange(parseUzs(text.replace(/\D/g, "").slice(0, 15))?.toString() ?? "")} error={error} autoFocus={autoFocus} placeholder="0" inputMode="numeric" keyboardType="number-pad" style={{ fontVariant: ["tabular-nums"] }} />
+  </View>
+);
 
 const styles = StyleSheet.create({
   box: { flexDirection: "row", alignItems: "center", backgroundColor: color.card, borderRadius: 16, borderCurve: "continuous", borderWidth: 1, borderColor: color.line },

@@ -7,15 +7,15 @@ import { useTranslations } from "use-intl";
 import { formatUzs, parseUzs } from "@/lib/money";
 import { CloseButton } from "~/components/close-button";
 import { Field } from "~/components/field";
-import { Icon, type IconName } from "~/components/icon";
+import { Icon } from "~/components/icon";
+import { AT_TILL, type Method, Methods } from "~/components/methods";
 import { Txt } from "~/components/txt";
 import { Button, buzz, Notice, Page, Press, Scroller, tap } from "~/components/ui";
 import type { Answer } from "~/lib/api";
 import { color, gap } from "~/lib/theme";
 import { useAct, useErrorText, useStore } from "~/lib/use-store";
 
-const METHODS = { cash: "cash", card: "card", transfer: "transfer", credit: "wallet" } as const satisfies Record<string, IconName>;
-type Method = keyof typeof METHODS;
+const METHODS = [...AT_TILL, "credit"] as const;
 
 // Taking a payment (USER_FLOWS 7): the sum, how it was paid, one button.
 export default function Pay() {
@@ -32,7 +32,6 @@ export default function Pay() {
 
 function Form({ d }: { d: Answer<"agreement"> }) {
   const t = useTranslations("agreements");
-  const c = useTranslations("common");
   const o = useTranslations("overview");
   const { formError, fieldError } = useErrorText();
   const act = useAct("recordPayment");
@@ -134,33 +133,7 @@ function Form({ d }: { d: Answer<"agreement"> }) {
           })}
         </View>
 
-        <View style={{ gap: 10 }}>
-          <Txt v="small" c={color.dim} style={{ paddingHorizontal: 4 }}>
-            {t("method")}
-          </Txt>
-          <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {(Object.keys(METHODS) as Method[]).map((key) => {
-              const on = key === method;
-              return (
-                <Press
-                  key={key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    tap();
-                    setMethod(key);
-                  }}
-                  style={[styles.method, on && styles.on]}
-                >
-                  <Icon name={METHODS[key]} size={20} c={on ? color.brandPale : color.faint} />
-                  <Txt v="sub" c={on ? color.text : color.soft} numberOfLines={1} style={{ flex: 1, fontWeight: "600" }}>
-                    {c(`methods.${key}`)}
-                  </Txt>
-                </Press>
-              );
-            })}
-          </View>
-        </View>
+        <Methods label={t("method")} items={METHODS} chosen={method} onChoose={setMethod} />
 
         {(method === "card" || method === "transfer") && <Field label={t("reference")} value={reference} onChangeText={setReference} error={fieldError(act.error, "reference")} />}
         <Field label={o("payNote")} value={note} onChangeText={setNote} error={fieldError(act.error, "note")} />
@@ -183,7 +156,6 @@ function Form({ d }: { d: Answer<"agreement"> }) {
 const styles = StyleSheet.create({
   amount: { fontSize: 46, fontWeight: "700", letterSpacing: -1.5, color: color.text, fontVariant: ["tabular-nums"], alignSelf: "stretch", textAlign: "center", padding: 0, outlineWidth: 0 },
   quick: { flex: 1, gap: 2, borderRadius: 16, borderCurve: "continuous", backgroundColor: color.card, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1.5, borderColor: "transparent" },
-  method: { width: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderRadius: 16, borderCurve: "continuous", backgroundColor: color.card, paddingHorizontal: 15, borderWidth: 1.5, borderColor: "transparent" },
   on: { borderColor: color.brandSoft, backgroundColor: "#6d40d22e" },
   done: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },
   tick: { width: 104, height: 104, borderRadius: 52, backgroundColor: "#35b88b26", alignItems: "center", justifyContent: "center", marginBottom: 18 },

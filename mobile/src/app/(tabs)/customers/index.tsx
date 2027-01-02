@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useTranslations } from "use-intl";
 import { formatPhone } from "@/lib/phone";
@@ -9,16 +9,12 @@ import { Txt } from "~/components/txt";
 import { Badge, Empty, Mark, pullToAsk, Row, Waiting } from "~/components/ui";
 import { ask } from "~/lib/api";
 import { color, gap } from "~/lib/theme";
+import { useSettled } from "~/lib/use-store";
 
 export default function Customers() {
   const t = useTranslations("customers");
   const [typed, setTyped] = useState("");
-  const [q, setQ] = useState("");
-  // The site is asked once the seller has stopped typing.
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(typed.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const q = useSettled(typed.trim());
   const asked = useQuery({ queryKey: ["customers", { q }], queryFn: () => ask("customers", { q }), placeholderData: keepPreviousData });
 
   return (
