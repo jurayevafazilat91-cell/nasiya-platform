@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "generated/**",
+    // The Expo app has its own checks (mobile/package.json).
+    "mobile/**",
   ]),
 ]);
 

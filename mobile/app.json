@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Nasiya",
+    "slug": "nasiya",
+    "version": "0.1.0",
+    "scheme": "nasiya",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A090D",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "uz.nasiya.seller",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "uz.nasiya.seller",
+      "adaptiveIcon": {
+        "backgroundColor": "#5633A8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": { "favicon": "./assets/icon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-font",
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 120, "backgroundColor": "#0A090D" }]
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}

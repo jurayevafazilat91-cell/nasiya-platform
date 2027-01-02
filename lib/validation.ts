@@ -29,7 +29,7 @@ export const phone = z
   .transform((d) => (d.length === 9 ? `998${d}` : d))
   .pipe(z.string().regex(/^998\d{9}$/));
 
-export const formatPhone = (d: string) => `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}`;
+export { formatPhone } from "@/lib/phone";
 
 export const storeInput = z.object({ storeName: name, slug });
 export const signUpInput = storeInput.extend({ name, email, password });
@@ -156,16 +156,14 @@ export type FormState = {
   values?: Record<string, string | string[]>;
 };
 
+// One error per field: its name is the message key.
+export const fieldErrorsOf = (error: z.ZodError): Record<string, string> => Object.fromEntries(error.issues.map(({ path }) => [String(path[0]), String(path[0])]));
+
 // Validates text form fields. On failure returns the state to show: one error per field and the
 // submitted values to refill the form (secrets are never echoed back).
 export function parseForm<T extends z.ZodType>(schema: T, formData: FormData) {
   const { raw, values } = readForm(formData);
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true as const, data: parsed.data as z.output<T>, values };
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of parsed.error.issues) {
-    const field = String(issue.path[0]);
-    fieldErrors[field] ??= field;
-  }
-  return { ok: false as const, state: { fieldErrors, values } satisfies FormState };
+  return { ok: false as const, state: { fieldErrors: fieldErrorsOf(parsed.error), values } satisfies FormState };
 }
