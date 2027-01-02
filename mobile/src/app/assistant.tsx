@@ -1,4 +1,5 @@
 import { router, Stack, type Href } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,6 +33,7 @@ export default function Assistant() {
   const m = useTranslations("mobile");
   const { locale, store } = useSession();
   const insets = useSafeAreaInsets();
+  const header = useHeaderHeight();
   const page = useRef<ScrollViewInstance>(null);
   const today = useStore("today", {});
   const [asked, setAsked] = useState<Asked[]>([]);
@@ -56,7 +58,8 @@ export default function Assistant() {
   const ready = READY.map((kind) => <Ready key={kind} label={t(`ask.${kind}`, { days: DUE_AHEAD })} onPress={(label) => say(label, kind)} />);
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top + 56} style={{ flex: 1, backgroundColor: color.bg }}>
+    // The field's own space for the phone's bottom edge goes behind the keyboard.
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={(process.env.EXPO_OS === "ios" ? insets.top + 56 : header) - insets.bottom} style={{ flex: 1, backgroundColor: color.bg }}>
       <Stack.Screen options={{ title: "Tally AI", headerLeft: () => <CloseButton /> }} />
       <ScrollView
         ref={page}

@@ -24,7 +24,7 @@ const COUNTS = ["3", "6", "9", "12"] as const;
 export default function Checkout() {
   const t = useTranslations("pos");
   const e = useTranslations("errors");
-  const { error } = useErrorText();
+  const { error } = useErrorText(true);
   const cart = useCart();
   const act = useAct("sell");
   const inParts = cart.type === "installment";

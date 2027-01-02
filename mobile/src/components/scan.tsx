@@ -34,7 +34,7 @@ export function Scan({ onCode }: { onCode: (code: string) => void }) {
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         {open && (
           <Reader
-            granted={permission?.granted ?? null}
+            granted={!permission || permission.status === "undetermined" ? null : permission.granted} // still being asked
             onClose={() => setOpen(false)}
             onCode={(code) => {
               setOpen(false);
