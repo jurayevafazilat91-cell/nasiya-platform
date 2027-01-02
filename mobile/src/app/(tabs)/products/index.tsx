@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { formatUzs } from "@/lib/money";
 import { Icon } from "~/components/icon";
 import { Sum, Txt } from "~/components/txt";
-import { Badge, Button, Empty, IconMark, Limited, pullToAsk, Row, Waiting } from "~/components/ui";
+import { Badge, Button, Empty, IconMark, Limited, Old, Row, usePull, Waiting } from "~/components/ui";
 import { type Answer, ask } from "~/lib/api";
 import { color, gap } from "~/lib/theme";
 import { useSettled } from "~/lib/use-store";
@@ -48,11 +48,12 @@ export default function Products() {
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1, backgroundColor: color.bg }}
         contentContainerStyle={{ paddingBottom: 32 }}
-        refreshControl={pullToAsk(asked, asked.isRefetching && !asked.isPlaceholderData)}
+        refreshControl={usePull(asked)}
         ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: color.card, marginLeft: gap.card + 54 }} />}
         ListHeaderComponent={
           q ? undefined : (
-            <View style={{ padding: gap.screen, paddingTop: 6 }}>
+            <View style={{ padding: gap.screen, paddingTop: 6, gap: 12 }}>
+              <Old asked={asked} />
               <Button kind="quiet" icon="camera" label={g("button")} onPress={() => router.push("/goods")} />
             </View>
           )

@@ -24,10 +24,11 @@ export function useAct<K extends StoreOp>(op: K) {
 // A question that is asked by a button and changes nothing that other screens show.
 export const useAsk = <K extends StoreOp>(op: K) => useMutation({ mutationFn: (input: Ask<K>) => ask(op, input) });
 
-// What to tell the seller. A field's own fault is shown under the field (fieldError).
-export function useErrorText() {
+// What to tell the seller. A field's own fault is shown under the field (fieldError). `keyed`: the request carries an
+// idempotency key, and only then may the "offline" text promise that nothing is written twice.
+export function useErrorText(keyed = false) {
   const t = useTranslations("errors");
-  const text = (code: string) => t((t.has(code as never) ? code : "noAnswer") as "noAnswer");
+  const text = (code: string) => t((t.has(code as never) && (keyed || code !== "offline") ? code : "noAnswer") as "noAnswer");
   return {
     error: (e: unknown) => (e ? text(e instanceof Refused ? e.code : "noAnswer") : null),
     formError: (e: unknown) => (e && !(e instanceof Refused && e.code === "fields") ? text(e instanceof Refused ? e.code : "noAnswer") : null),

@@ -34,7 +34,7 @@ export default function Pay() {
 function Form({ d }: { d: Answer<"agreement"> }) {
   const t = useTranslations("agreements");
   const o = useTranslations("overview");
-  const { formError, fieldError } = useErrorText();
+  const { formError, fieldError } = useErrorText(true);
   const act = useAct("recordPayment");
   // One key for one opening of this page: pressed again after a lost answer, nothing is written twice.
   const [idempotencyKey] = useState(randomUUID);

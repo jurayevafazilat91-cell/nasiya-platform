@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useState } from "react";
 import { KeyboardAvoidingView, SectionList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +10,7 @@ import { Chips } from "~/components/chips";
 import { Field } from "~/components/field";
 import { Period, usePeriod } from "~/components/period";
 import { Sum, Txt } from "~/components/txt";
-import { Badge, Button, buzz, Empty, IconMark, Limited, Notice, pullToAsk, Row, tap, Waiting } from "~/components/ui";
+import { Badge, Button, buzz, Empty, IconMark, Limited, Notice, Old, Row, tap, usePull, Waiting } from "~/components/ui";
 import type { Answer } from "~/lib/api";
 import { useSession } from "~/lib/session";
 import { color, gap } from "~/lib/theme";
@@ -26,6 +27,8 @@ export default function Payments() {
   const c = useTranslations("common");
   const o = useTranslations("overview");
   const { locale } = useSession();
+  const header = useHeaderHeight();
+  const insets = useSafeAreaInsets();
   const today = businessDate();
   const params = useLocalSearchParams<{ show?: Show }>();
   const period = usePeriod();
@@ -48,7 +51,7 @@ export default function Payments() {
   const received = (payments: Payment[]) => sum(payments.filter((p) => !p.reversed && p.method !== "credit").map((p) => p.amount));
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90} style={{ flex: 1, backgroundColor: color.bg }}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={header - insets.bottom} style={{ flex: 1, backgroundColor: color.bg }}>
     <Stack.Screen options={{ title: t("title") }} />
     <SectionList
       sections={days}
@@ -58,9 +61,10 @@ export default function Payments() {
       stickySectionHeadersEnabled={false}
       style={{ flex: 1, backgroundColor: color.bg }}
       contentContainerStyle={{ paddingBottom: 32 }}
-      refreshControl={pullToAsk(asked)}
+      refreshControl={usePull(asked)}
       ListHeaderComponent={
         <View style={{ paddingHorizontal: gap.screen, paddingTop: 6, gap: 12 }}>
+          <Old asked={asked} />
           <Period period={period} />
           <Chips items={SHOW.map((key) => ({ key, label: key === "all" ? c("all") : key === "unreconciled" ? t(key) : c(`methods.${key}`) }))} chosen={show} onChoose={setShow} />
           {asked.data && <Sum v="title" value={received(list)} style={{ paddingHorizontal: 2, marginTop: 6 }} />}

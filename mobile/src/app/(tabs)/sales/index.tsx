@@ -6,7 +6,7 @@ import { businessDate, formatDateTime, formatNamed } from "@/lib/dates";
 import { Chips } from "~/components/chips";
 import { Period, usePeriod } from "~/components/period";
 import { Sum, Txt } from "~/components/txt";
-import { Badge, Button, Empty, IconMark, Limited, pullToAsk, Row, Waiting } from "~/components/ui";
+import { Badge, Button, Empty, IconMark, Limited, Old, Row, usePull, Waiting } from "~/components/ui";
 import type { Answer } from "~/lib/api";
 import { useSession } from "~/lib/session";
 import { color, gap } from "~/lib/theme";
@@ -43,9 +43,10 @@ export default function Sales() {
       stickySectionHeadersEnabled={false}
       style={{ flex: 1, backgroundColor: color.bg }}
       contentContainerStyle={{ paddingBottom: 32 }}
-      refreshControl={pullToAsk(asked)}
+      refreshControl={usePull(asked)}
       ListHeaderComponent={
         <View style={{ paddingHorizontal: gap.screen, paddingTop: 6, gap: 20 }}>
+          <Old asked={asked} />
           <Button icon="add" label={o("newSale")} onPress={() => router.push("/sell")} />
           <View style={{ gap: 12 }}>
             <Period period={period} />

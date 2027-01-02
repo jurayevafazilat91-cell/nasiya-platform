@@ -15,7 +15,7 @@ import { Progress } from "~/components/progress";
 import { Sum, Txt } from "~/components/txt";
 import { Badge, Button, Card, Empty, Mark, Notice, Page, Row, Rows, Section } from "~/components/ui";
 import { WeekBars } from "~/components/week-bars";
-import { type Answer, type Ask, ask } from "~/lib/api";
+import { type Answer, type Ask, ask, Refused } from "~/lib/api";
 import { shareCsv } from "~/lib/paper";
 import { useSession } from "~/lib/session";
 import { color } from "~/lib/theme";
@@ -289,6 +289,7 @@ const KINDS = ["sales", "payments", "agreements"] as const;
 
 function Export({ period: { from, to } }: { period: Span }) {
   const t = useTranslations("reports");
+  const m = useTranslations("mobile");
   const { error } = useErrorText();
   const act = useMutation({
     mutationFn: async (kind: (typeof KINDS)[number]) => {
@@ -304,7 +305,7 @@ function Export({ period: { from, to } }: { period: Span }) {
       {KINDS.map((kind) => (
         <Button key={kind} kind="quiet" icon="download" label={t(`exports.${kind}`)} busy={act.isPending && act.variables === kind} disabled={act.isPending} onPress={() => act.mutate(kind)} />
       ))}
-      {act.isError && <Notice>{error(act.error)!}</Notice>}
+      {act.isError && <Notice>{act.error instanceof Refused ? error(act.error)! : m("notPrinted")}</Notice>}
     </Section>
   );
 }

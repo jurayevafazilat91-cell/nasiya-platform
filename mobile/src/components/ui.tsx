@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, type PressableProps, RefreshControl, ScrollView, type ScrollViewInstance, type ScrollViewProps, StyleSheet, Switch, View, type ViewProps } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
@@ -224,7 +224,7 @@ export function Notice({ children, kind = "error" }: { children: string; kind?: 
   );
 }
 
-type Asked<T> = { data: T | undefined; error: unknown; refetch: () => unknown; isRefetching: boolean };
+type Asked<T> = { data: T | undefined; error: unknown; refetch: () => unknown };
 
 // What a screen shows until its answer is here: an earlier answer stays on the screen when a new one does not come.
 export function Waiting({ asked }: { asked: Asked<unknown> }) {
@@ -240,15 +240,28 @@ export function Waiting({ asked }: { asked: Asked<unknown> }) {
   );
 }
 
+// Above an answer that stands from before, when the last try brought none.
+export function Old({ asked }: { asked: Asked<unknown> }) {
+  const { error } = useErrorText();
+  return asked.data !== undefined && !!asked.error && <Notice kind="warn">{error(asked.error)!}</Notice>;
+}
+
 // Android and the web would paint the thumb in a colour of their own.
 export const Toggle = ({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) => (
   <Switch accessibilityLabel={label} value={on} onValueChange={onChange} trackColor={{ true: color.brand, false: "#3a3745" }} thumbColor="#fff" {...(process.env.EXPO_OS === "web" && { activeThumbColor: "#fff" })} />
 );
 
-// Pulled down, a page asks again. The element itself and not a component: Android puts the list inside it.
-export const pullToAsk = (asked: Asked<unknown>, busy = asked.isRefetching) => (
-  <RefreshControl refreshing={busy} onRefresh={() => void asked.refetch()} tintColor={color.brandSoft} colors={[color.brand]} progressBackgroundColor={color.raised} />
-);
+// Pulled down, a page asks again. The ring turns for a pull only: what the app asks by itself must not move the page.
+// Gives the element itself and not a component: Android puts the list inside it.
+export function usePull(asked: Asked<unknown>) {
+  const [pulled, setPulled] = useState(false);
+  const pull = async () => {
+    setPulled(true);
+    await asked.refetch();
+    setPulled(false);
+  };
+  return <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={color.brandSoft} colors={[color.brand]} progressBackgroundColor={color.raised} />;
+}
 
 // A page that scrolls; the field being typed in stays above the keyboard. iOS moves the content by itself.
 export function Scroller(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
@@ -263,7 +276,8 @@ export function Scroller(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance
 // A scrolling page of one answer; `head` stays above it while another answer is on its way.
 export function Page<T>({ asked, head, children, ...props }: Omit<ScrollViewProps, "children"> & { asked: Asked<T>; head?: ReactNode; children: (data: T) => ReactNode }) {
   return (
-    <Scroller {...props} contentContainerStyle={[styles.page, props.contentContainerStyle]} refreshControl={pullToAsk(asked)}>
+    <Scroller {...props} contentContainerStyle={[styles.page, props.contentContainerStyle]} refreshControl={usePull(asked)}>
+      <Old asked={asked} />
       {head}
       {asked.data === undefined ? <Waiting asked={asked} /> : children(asked.data)}
     </Scroller>
