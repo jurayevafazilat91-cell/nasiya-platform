@@ -19,6 +19,7 @@ The seller's app for iPhone and Android, in `mobile/` (Expo SDK 58, Expo Router,
 | `npm run web` | a preview in the browser against the site on this computer (`npm run dev` in the root). Tabs and headers look different there |
 | `npm run typecheck`, `npx expo-doctor` | checks |
 | `npx expo export --platform android` | does it bundle (also `ios`) |
+| `node scripts/app-icon.mjs` (in the root) | draws the icon again into `mobile/assets`: iPhone, Android's layers, the opening screen |
 
 `EXPO_PUBLIC_SITE` points the app at another site. Install packages with `npx expo install`. The root's lint, typecheck and tests leave `mobile/` alone; what the app shares with the site is tested in `tests/unit/mobile.test.ts` and `tests/integration/app-api.test.ts`.
 
