@@ -17,7 +17,7 @@ const password = "correct-horse-battery";
 const PIN = "285714";
 type Keys = { token?: string; pin?: string; slug?: string; cookie?: string; ip?: string };
 let phones = 0;
-const address = () => `203.0.113.${++phones}`; // sign-ins are counted by address
+const address = () => `198.51.100.${++phones}`; // sign-ins are counted by address; auth.test.ts has 203.0.113
 
 async function ask(op: string, input: object = {}, { token, pin, slug, cookie, ip = "198.51.100.1" }: Keys = {}) {
   const headers = new Headers({ "content-type": "application/json", "x-forwarded-for": ip });

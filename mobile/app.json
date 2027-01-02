@@ -16,8 +16,9 @@
       "package": "uz.nasiya.seller",
       "adaptiveIcon": {
         "backgroundColor": "#5633A8",
+        "backgroundImage": "./assets/android-icon-background.png",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "monochromeImage": "./assets/android-icon-foreground.png"
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
     "web": { "favicon": "./assets/icon.png" },
