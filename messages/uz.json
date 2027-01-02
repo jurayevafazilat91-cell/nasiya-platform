@@ -1029,10 +1029,6 @@
   "mobile": {
     "share": "Ulashish",
     "sms": "SMS",
-    "days30": "Soʻnggi 30 kun",
-    "elsewhere": "Mahsulotlar, hisobot va Tally AI",
-    "elsewhereLead": "Hozircha saytda. Ilovaga navbat bilan qoʻshiladi.",
-    "openSite": "Saytni ochish",
     "version": "Versiya {version}",
     "signOutAsk": "Hisobdan chiqasizmi?",
     "cancel": "Bekor qilish",
@@ -1043,6 +1039,23 @@
     "leaveCart": "Savatdagi tovarlar oʻchib ketadi. Yopasizmi?",
     "refund": "Mijozga qaytariladi",
     "less": "Kamaytirish",
-    "more": "Koʻpaytirish"
+    "more": "Koʻpaytirish",
+    "ownPeriod": "Boshqa davr",
+    "camera": "Kamera",
+    "gallery": "Galereya",
+    "cameraOff": "Kameraga ruxsat yoʻq. Telefon sozlamalarida ruxsat bering.",
+    "openSettings": "Sozlamalarni ochish",
+    "pdf": "PDF fayl",
+    "account": "Hisob",
+    "sections": "Boʻlimlar",
+    "signUpLead": "Avval hisob oching, doʻkonni keyin yaratasiz.",
+    "notPrinted": "Hujjatni tayyorlab boʻlmadi. Yana urinib koʻring.",
+    "shareLink": "Havolani yuborish",
+    "contractFile": "Shartnoma",
+    "receiptFile": "Chek",
+    "remindersOff": "Mijozlarga eslatma oʻchiq. Uni doʻkon sozlamalarida yoqing.",
+    "ask": "Savol yozing…",
+    "noDuplicates": "Takror profil yoʻq",
+    "pinLead": "Kabinet faqat shu kod bilan ochiladi: ilova qayta ochilganda va 15 daqiqa ishlatilmaganda soʻraladi"
   }
 }

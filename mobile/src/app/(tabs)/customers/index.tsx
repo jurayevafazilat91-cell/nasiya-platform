@@ -6,16 +6,18 @@ import { useTranslations } from "use-intl";
 import { formatPhone } from "@/lib/phone";
 import { Icon } from "~/components/icon";
 import { Txt } from "~/components/txt";
-import { Badge, Empty, Mark, pullToAsk, Row, Waiting } from "~/components/ui";
+import { Badge, chevron, Empty, IconMark, Mark, pullToAsk, Row, Rows, Waiting } from "~/components/ui";
 import { ask } from "~/lib/api";
 import { color, gap } from "~/lib/theme";
-import { useSettled } from "~/lib/use-store";
+import { useSettled, useStore } from "~/lib/use-store";
 
 export default function Customers() {
   const t = useTranslations("customers");
   const [typed, setTyped] = useState("");
   const q = useSettled(typed.trim());
   const asked = useQuery({ queryKey: ["customers", { q }], queryFn: () => ask("customers", { q }), placeholderData: keepPreviousData });
+
+  const twins = useStore("duplicates", {});
 
   return (
     <>
@@ -39,6 +41,15 @@ export default function Customers() {
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={pullToAsk(asked, asked.isRefetching && !asked.isPlaceholderData)}
         ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: color.card, marginLeft: gap.card + 54 }} />}
+        ListHeaderComponent={
+          !q && twins.data?.length ? (
+            <View style={{ padding: gap.screen, paddingTop: 6 }}>
+              <Rows>
+                <Row mark={<IconMark icon="merge" tone="amber" />} title={t("duplicates")} lead={<Txt v="sub" c={color.dim}>{t("duplicatesLead", { count: twins.data.length })}</Txt>} last={chevron} onPress={() => router.push("/duplicates")} />
+              </Rows>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={asked.data ? <Empty icon="people" title={t("empty")} /> : <Waiting asked={asked} />}
         renderItem={({ item: c }) => (
           <Row

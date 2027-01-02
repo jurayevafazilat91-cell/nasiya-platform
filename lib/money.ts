@@ -30,3 +30,6 @@ export function share(part: bigint, whole: bigint): string {
 
 export const sum = (values: Iterable<bigint>) => [...values].reduce((a, b) => a + b, 0n);
 export const min = (a: bigint, b: bigint) => (a < b ? a : b);
+
+// What a piece is sold for: the cost and the markup, up to a whole thousand.
+export const withMarkup = (cost: bigint, percent: number) => ((cost * BigInt(100 + percent) + 99_999n) / 100_000n) * 1000n;

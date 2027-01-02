@@ -26,7 +26,10 @@
       "expo-secure-store",
       "expo-localization",
       "expo-font",
-      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 120, "backgroundColor": "#0A090D" }]
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 120, "backgroundColor": "#0A090D" }],
+      "expo-sharing",
+      ["expo-camera", { "cameraPermission": "Qutidagi IMEI kodini oʻqish uchun kamera kerak.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-image-picker", { "cameraPermission": "Qutidagi IMEI kodini, chek va yuk xatini suratga olish uchun kamera kerak.", "photosPermission": "Chek yoki yuk xati rasmini tanlash uchun kerak.", "microphonePermission": false }]
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }

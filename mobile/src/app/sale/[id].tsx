@@ -7,9 +7,11 @@ import { serialLabel } from "@/lib/imei";
 import { formatUzs, sum } from "@/lib/money";
 import { Field } from "~/components/field";
 import { Icon } from "~/components/icon";
+import { PaperButtons } from "~/components/paper-buttons";
 import { Sum, Txt } from "~/components/txt";
 import { Badge, Button, buzz, Card, IconMark, Notice, Page, Row, Rows, Section, Toggle } from "~/components/ui";
 import type { Answer } from "~/lib/api";
+import { receiptPaper } from "~/lib/paper";
 import { useSession } from "~/lib/session";
 import { color } from "~/lib/theme";
 import { SALE_TONE } from "~/lib/tones";
@@ -102,7 +104,12 @@ function Sale({ d }: { d: Data }) {
           {m("notFiscal")}
         </Txt>
       </Card>
-      {!off && <Button kind="quiet" icon="share" label={m("share")} onPress={share} />}
+      {!off && (
+        <View style={{ gap: 10 }}>
+          <Button kind="quiet" icon="share" label={m("share")} onPress={share} />
+          <PaperButtons name={`${m("receiptFile")}-${s.number}`} html={() => receiptPaper(store?.name ?? "", t("number", { number: s.number }), s.createdAt, s.total, d.lines, facts, t, m)} />
+        </View>
+      )}
 
       {(agreement || s.customerId) && (
         <Rows>

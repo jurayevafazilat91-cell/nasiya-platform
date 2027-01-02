@@ -2,10 +2,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { SectionList, View } from "react-native";
 import { useTranslations } from "use-intl";
-import { addDays, businessDate, formatDateTime, formatNamed } from "@/lib/dates";
+import { businessDate, formatDateTime, formatNamed } from "@/lib/dates";
 import { Chips } from "~/components/chips";
+import { Period, usePeriod } from "~/components/period";
 import { Sum, Txt } from "~/components/txt";
-import { Badge, Button, Empty, IconMark, pullToAsk, Row, Waiting } from "~/components/ui";
+import { Badge, Button, Empty, IconMark, Limited, pullToAsk, Row, Waiting } from "~/components/ui";
 import type { Answer } from "~/lib/api";
 import { useSession } from "~/lib/session";
 import { color, gap } from "~/lib/theme";
@@ -14,16 +15,15 @@ import { useStore } from "~/lib/use-store";
 
 type Sale = Answer<"sales">[number];
 const TYPES = ["all", "cash", "installment"] as const;
-const DAYS = 30;
 
 export default function Sales() {
   const t = useTranslations("sales");
   const c = useTranslations("common");
-  const m = useTranslations("mobile");
   const o = useTranslations("overview");
   const { locale } = useSession();
   const today = businessDate();
-  const asked = useStore("sales", { from: addDays(today, 1 - DAYS), to: today });
+  const period = usePeriod();
+  const asked = useStore("sales", { from: period.from, to: period.to });
   const [type, setType] = useState<(typeof TYPES)[number]>("all");
 
   // The newest come first, so a day is never met twice.
@@ -47,16 +47,13 @@ export default function Sales() {
       ListHeaderComponent={
         <View style={{ paddingHorizontal: gap.screen, paddingTop: 6, gap: 20 }}>
           <Button icon="add" label={o("newSale")} onPress={() => router.push("/sell")} />
-          {asked.data && (
-            <View style={{ gap: 12 }}>
-              <Txt v="sub" c={color.dim} style={{ paddingHorizontal: 2 }}>
-                {m("days30")}
-              </Txt>
-              <Chips items={TYPES.map((key) => ({ key, label: key === "all" ? c("all") : t(`types.${key}`) }))} chosen={type} onChoose={setType} />
-            </View>
-          )}
+          <View style={{ gap: 12 }}>
+            <Period period={period} />
+            <Chips items={TYPES.map((key) => ({ key, label: key === "all" ? c("all") : t(`types.${key}`) }))} chosen={type} onChoose={setType} />
+          </View>
         </View>
       }
+      ListFooterComponent={<Limited rows={asked.data?.length ?? 0} />}
       ListEmptyComponent={asked.data ? <Empty icon="cart" title={t("empty")} /> : <Waiting asked={asked} />}
       renderSectionHeader={({ section }) => (
         <Txt v="sub" c={color.soft} style={{ fontWeight: "600", paddingHorizontal: gap.card, paddingTop: 26, paddingBottom: 6 }}>

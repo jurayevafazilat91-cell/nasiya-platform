@@ -21,6 +21,9 @@ export function useAct<K extends StoreOp>(op: K) {
   return useMutation({ mutationFn: (input: Ask<K>) => ask(op, input), onSuccess: () => client.invalidateQueries() });
 }
 
+// A question that is asked by a button and changes nothing that other screens show.
+export const useAsk = <K extends StoreOp>(op: K) => useMutation({ mutationFn: (input: Ask<K>) => ask(op, input) });
+
 // What to tell the seller. A field's own fault is shown under the field (fieldError).
 export function useErrorText() {
   const t = useTranslations("errors");

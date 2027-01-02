@@ -2,5 +2,5 @@ import { useTranslations } from "use-intl";
 import { TabStack } from "~/components/tab-stack";
 
 export default function Layout() {
-  return <TabStack title={useTranslations("payments")("title")} />;
+  return <TabStack title={useTranslations("products")("title")} />;
 }

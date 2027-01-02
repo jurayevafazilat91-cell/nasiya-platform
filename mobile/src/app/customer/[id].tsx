@@ -3,14 +3,15 @@ import { View } from "react-native";
 import { useTranslations } from "use-intl";
 import { businessDate, formatDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
+import { Portal, Telegram } from "~/components/customer-links";
 import { Progress } from "~/components/progress";
 import { Sum, Txt } from "~/components/txt";
-import { Action, Badge, Card, Mark, Page, Press, Row, Rows, Section } from "~/components/ui";
+import { Action, Badge, buzz, Button, Card, chevron, IconMark, Mark, Notice, Page, Press, Row, Rows, Section } from "~/components/ui";
 import type { Answer } from "~/lib/api";
-import { call, sms } from "~/lib/contact";
+import { call, sms, sure } from "~/lib/contact";
 import { color } from "~/lib/theme";
 import { AGREEMENT_TONE, SALE_TONE } from "~/lib/tones";
-import { useStore } from "~/lib/use-store";
+import { useAct, useErrorText, useStore } from "~/lib/use-store";
 
 export default function CustomerPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -82,7 +83,7 @@ function Customer({ c }: { c: Answer<"customer"> }) {
       </Section>
 
       <Rows>
-        {c.credit > 0n && <Row title={t("credit")} value={<Sum value={c.credit} c={color.up} />} />}
+        {c.credit > 0n && <Row title={t("credit")} lead={t("refund")} value={<Sum value={c.credit} c={color.up} />} last={chevron} onPress={() => router.push({ pathname: "/refund/[id]", params: { id: c.id } })} />}
         {c.phone2 && <Row title={t("phone2")} value={<Txt v="sub" c={color.brandPale}>{formatPhone(c.phone2)}</Txt>} onPress={() => call(c.phone2!)} />}
         {c.address && <Row title={t("address")} lead={<Txt v="sub" c={color.dim}>{c.address}</Txt>} />}
         {c.notes && <Row title={t("notes")} lead={<Txt v="sub" c={color.dim}>{c.notes}</Txt>} />}
@@ -99,6 +100,43 @@ function Customer({ c }: { c: Answer<"customer"> }) {
           </Rows>
         </Section>
       )}
+
+      {!c.removedAt && (
+        <>
+          <Portal customer={c} />
+          {c.bot && <Telegram customer={c} />}
+          <Rows>
+            <Row mark={<IconMark icon="merge" />} title={t("merge")} last={chevron} onPress={() => router.push({ pathname: "/merge/[id]", params: { id: c.id } })} />
+          </Rows>
+          <Delete c={c} />
+        </>
+      )}
     </>
+  );
+}
+
+// Refused while there is a debt or a balance; the receipts and agreements stay in the reports.
+function Delete({ c }: { c: Answer<"customer"> }) {
+  const t = useTranslations("customers");
+  const m = useTranslations("mobile");
+  const { error } = useErrorText();
+  const act = useAct("deleteCustomer");
+  const problem = error(act.error);
+  const run = () =>
+    act.mutate(
+      { id: c.id },
+      {
+        onSuccess: () => {
+          buzz("Success");
+          router.back();
+        },
+        onError: () => buzz("Error"),
+      },
+    );
+  return (
+    <View style={{ gap: 10 }}>
+      {problem && <Notice>{problem}</Notice>}
+      <Button kind="danger" icon="trash" label={t("delete")} busy={act.isPending} onPress={() => sure(`${c.fullName}. ${t(c.sales.length > 0 ? "deleteLeadSales" : "deleteLead")}`, t("deleteSubmit"), m("cancel"), run)} />
+    </View>
   );
 }

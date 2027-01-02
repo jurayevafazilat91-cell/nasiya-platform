@@ -24,22 +24,35 @@ The seller's app for iPhone and Android, in `mobile/` (Expo SDK 58, Expo Router,
 
 ## Screens
 
+Every part of the seller's site is in the app. Routes are in `mobile/src/app`.
+
 | Part of the site | In the app |
 |---|---|
-| Sign-in, the cabinet's code, idle lock | yes; sign-up, a new password and Google open on the site or are not there |
-| Start page: figures, who has to pay, sales of the week | yes |
-| Customers: list, search, page, new, edit | yes; merging, removing and the portal link are not |
-| Agreement: schedule, payments, confirmation, dispute, reminder | yes; the contract for printing is not |
-| Taking a payment, receipt, reversal | yes |
-| Payments of the last 30 days | yes; other periods and reconciliation are not |
-| Language, lock, sign-out, choice of store | yes |
-| Sale: search, cart, discount, cash or instalments with a live schedule, a new customer on the way | yes, as pages of their own (`app/sell`, the cart in `components/cart.tsx`); reading an IMEI with the camera is not |
-| Receipt of a sale, return, cancellation, sales of the last 30 days | yes; printing and other periods are not |
-| Products, prices, photos of goods | next |
-| Reports, settings, Tally AI | after it |
+| Sign-in, sign-up, a new password, a new store, the cabinet's code, idle lock | `sign-in`, `sign-up`, `reset-password`, `new-store`, `lock`, `change-pin`, `change-password`. The link in a password letter opens the site |
+| Start page, calendar | `(home)`, `calendar` |
+| Customers: list, page, new, edit, duplicates, merging, removing, refund of a balance, portal link, Telegram link | `customers`, `customer`, `duplicates`, `merge`, `refund` |
+| Agreement: schedule, contract, confirmation, dispute, reminder | `agreement` |
+| Payments: taking one, a receipt photo, receipt, reversal, periods, reconciliation | `pay`, `payment`, `payments` |
+| Sale: cart, instalments with a live schedule, IMEI with the camera, return, cancellation, periods | `sell`, `sale`, `sales` |
+| Products, variants, goods from a photo of the supplier's document | `products`, `product`, `product-form`, `variant-form`, `goods` |
+| Reports and CSV | `reports` |
+| Tally AI | `assistant` |
+| Settings, Telegram bot, language, choice of store, sign-out | `store-settings`, `bot`, `menu` |
+
+Only on the site: signing in with Google (it needs a native build and its own keys) and speaking to Tally AI (the phone's keyboard has a microphone). The customer's portal is for the customer's browser.
+
+## The phone's own parts
+
+| Package | Use |
+|---|---|
+| `expo-camera` | reads an IMEI or a barcode (`components/scan`) |
+| `expo-image-picker`, `expo-image-manipulator` | a photo for Tally AI, drawn again smaller and without its place and time (`lib/photo.ts`) |
+| `expo-print`, `expo-sharing`, `expo-file-system` | prints receipts and contracts, sends them as PDF, and sends CSV files |
+
+Camera and photo permissions and their wording are in `mobile/app.json`.
 
 ## Before the stores
 
-- A try on real phones: the tab bar, sheets, keyboard, swipes, SMS and calls. Nothing of this shows in the browser.
+- A try on real phones: the tab bar, sheets, keyboard, swipes, SMS and calls, the camera, printing, PDF and CSV files. Nothing of this shows in the browser.
 - Apple Developer Program (99 USD a year) and a Google Play account; a new personal Play account also needs 12 testers for 14 days. The owner decides about the cost.
 - A privacy policy page and gate G1 (counsel on personal data).

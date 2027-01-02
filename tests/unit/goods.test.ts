@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { goodKey, type Goods, readGoods, withMarkup } from "@/lib/goods";
+import { goodKey, type Goods, readGoods } from "@/lib/goods";
+import { withMarkup } from "@/lib/money";
 
 const row = (o: Partial<Record<"product" | "variant" | "qty" | "price" | "sum", string | null>> = {}) => {
   const r = { product: "Demofon 16 Pro", variant: "256GB Black", qty: "10", price: "14 500 000", sum: "162 400 000", ...o };

@@ -11,8 +11,8 @@ import { color, gradient } from "~/lib/theme";
 type Day = { day: string; total: bigint };
 const HEIGHT = 92;
 
-// Sales of the last seven days; a touched day shows its sum, today's stands there at first.
-export function WeekBars({ week, label }: { week: Day[]; label: string }) {
+// Sales of the last days, seven on the start page; a touched day shows its sum, today's stands there at first.
+export function WeekBars({ week, label, name }: { week: Day[]; label: string; name?: (day: string) => string }) {
   const { locale } = useSession();
   const [at, setAt] = useState(week.length - 1);
   const most = week.reduce((m, d) => (d.total > m ? d.total : m), 1n);
@@ -25,7 +25,7 @@ export function WeekBars({ week, label }: { week: Day[]; label: string }) {
         </Txt>
         <Sum v="title" value={day.total} />
       </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: week.length > 7 ? 4 : 8 }}>
         {week.map((d, i) => (
           <Pressable
             key={d.day}
@@ -42,7 +42,7 @@ export function WeekBars({ week, label }: { week: Day[]; label: string }) {
               {d.total > 0n && <Bar part={Number((d.total * 1000n) / most) / 1000} index={i} on={i === at} />}
             </View>
             <Txt v="small" c={i === at ? color.text : color.faint}>
-              {formatNamed(d.day, "short", locale)}
+              {name ? name(d.day) : formatNamed(d.day, "short", locale)}
             </Txt>
           </Pressable>
         ))}

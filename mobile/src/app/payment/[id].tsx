@@ -6,9 +6,11 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
 import { Field } from "~/components/field";
 import { Icon } from "~/components/icon";
+import { PaperButtons } from "~/components/paper-buttons";
 import { Sum, Txt } from "~/components/txt";
 import { Badge, Button, buzz, Card, IconMark, Notice, Page, Row, Rows, Section } from "~/components/ui";
 import type { Answer } from "~/lib/api";
+import { receiptPaper } from "~/lib/paper";
 import { useSession } from "~/lib/session";
 import { color } from "~/lib/theme";
 import { useAct, useErrorText, useStore } from "~/lib/use-store";
@@ -24,6 +26,7 @@ function Receipt({ d }: { d: Answer<"payment"> }) {
   const t = useTranslations("payments");
   const a = useTranslations("agreements");
   const c = useTranslations("common");
+  const s = useTranslations("sales");
   const m = useTranslations("mobile");
   const { store } = useSession();
   const { payment: p } = d;
@@ -67,7 +70,12 @@ function Receipt({ d }: { d: Answer<"payment"> }) {
           {m("notFiscal")}
         </Txt>
       </Card>
-      {!d.reversed && <Button kind="quiet" icon="share" label={m("share")} onPress={share} />}
+      {!d.reversed && (
+        <View style={{ gap: 10 }}>
+          <Button kind="quiet" icon="share" label={m("share")} onPress={share} />
+          <PaperButtons name={`${m("receiptFile")}-${p.number}`} html={() => receiptPaper(store?.name ?? "", t("number", { number: p.number }), p.receivedAt, p.amount, [], facts, s, m)} />
+        </View>
+      )}
 
       <Section title={t("allocations")}>
         {d.allocations.length === 0 ? (

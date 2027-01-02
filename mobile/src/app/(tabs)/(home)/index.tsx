@@ -1,27 +1,27 @@
 import { router } from "expo-router";
-import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
-import { calendarRows, capitalize, dayChange, DUE_AHEAD, DUE_BACK, DUE_STATES, type DueState, greetingKey } from "@/lib/dashboard";
-import { addDays, formatNamed } from "@/lib/dates";
+import { capitalize, dayChange, DUE_AHEAD, DUE_BACK, greetingKey } from "@/lib/dashboard";
+import { addDays, businessDate, formatDateTime, formatNamed } from "@/lib/dates";
 import { formatUzs } from "@/lib/money";
-import { Chips } from "~/components/chips";
-import { DueRow } from "~/components/due-row";
+import { DueList } from "~/components/due-list";
 import { Glow } from "~/components/glow";
 import { Icon } from "~/components/icon";
+import { Star } from "~/components/star";
 import { Sum, Txt } from "~/components/txt";
-import { Card, Empty, IconMark, Page, Row, Rows, Section } from "~/components/ui";
+import { Badge, Card, Empty, IconMark, Page, Press, Row, Rows, Section, tap } from "~/components/ui";
 import { WeekBars } from "~/components/week-bars";
 import type { Answer } from "~/lib/api";
 import { useSession } from "~/lib/session";
-import { color, due, gradient } from "~/lib/theme";
+import { color, gradient } from "~/lib/theme";
 import { useStore } from "~/lib/use-store";
 
 const ios = process.env.EXPO_OS === "ios";
 
 export default function Home() {
   const t = useTranslations("overview");
+  const a = useTranslations("assistant");
   const insets = useSafeAreaInsets();
   const { name, store, locale } = useSession();
   const asked = useStore("today", {});
@@ -31,13 +31,24 @@ export default function Home() {
       {(d) => (
         <>
           <Glow />
-          <View style={{ gap: 2, paddingHorizontal: 4, marginBottom: -6 }}>
-            <Txt v="sub" c={color.dim}>
-              {store?.name} · {formatNamed(d.today, "full", locale).replace(/, \d{4}$/, "")}
-            </Txt>
-            <Txt v="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-              {t(`greeting.${greetingKey(new Date())}`, { name: capitalize(name.trim().split(/\s+/)[0]) })}
-            </Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, marginBottom: -6 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt v="sub" c={color.dim} numberOfLines={1}>
+                {store?.name} · {formatNamed(d.today, "full", locale).replace(/, \d{4}$/, "")}
+              </Txt>
+              <Txt v="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+                {t(`greeting.${greetingKey(new Date())}`, { name: capitalize(name.trim().split(/\s+/)[0]) })}
+              </Txt>
+            </View>
+            <Press
+              accessibilityLabel={`Tally AI. ${a("open")}`}
+              onPress={() => {
+                tap();
+                router.push("/assistant");
+              }}
+            >
+              <Star size={46} />
+            </Press>
           </View>
           <Today d={d} />
         </>
@@ -83,7 +94,21 @@ function Today({ d }: { d: Answer<"today"> }) {
         </Section>
       )}
 
-      <DueList d={d} />
+      <Section
+        title={t("due")}
+        aside={
+          <Pressable accessibilityRole="button" accessibilityLabel={t("calendarTitle")} hitSlop={10} onPress={() => router.push("/calendar")} style={{ padding: 4 }}>
+            <Icon name="calendar" size={22} c={color.brandPale} />
+          </Pressable>
+        }
+      >
+        <DueList
+          agreements={d.due}
+          first={addDays(d.today, -DUE_BACK)}
+          today={d.today}
+          empty={d.agreements > 0 ? <Empty icon="checkCircle" tone="green" title={t("allPaid")} lead={t("allPaidLead", { days: DUE_AHEAD })} /> : <Empty icon="people" title={t("noAgreements")} lead={t("noAgreementsLead")} />}
+        />
+      </Section>
 
       <Card style={{ gap: 16 }}>
         <WeekBars week={d.week} label={t("salesToday")} />
@@ -98,6 +123,8 @@ function Today({ d }: { d: Answer<"today"> }) {
           )}
         </Txt>
       </Card>
+
+      <Recent />
     </>
   );
 }
@@ -114,47 +141,34 @@ const Figure = ({ title, caption, value }: { title: string; caption: string; val
   </Card>
 );
 
-const STEP = 8;
-
-function DueList({ d }: { d: Answer<"today"> }) {
+// The last things done: sales and payments of the week.
+function Recent() {
   const t = useTranslations("overview");
-  const status = useTranslations("agreements.itemStatus");
-  const names: Record<DueState, string> = { overdue: status("overdue"), due: status("due"), upcoming: status("upcoming"), paid: status("paid") };
-  const rows = calendarRows(d.due, addDays(d.today, -DUE_BACK), d.today);
-  const count = (state: DueState) => rows.filter((r) => r.main.state === state).length;
-  const states = DUE_STATES.filter(count);
-  const [picked, setPicked] = useState<DueState>("overdue");
-  const [limit, setLimit] = useState(STEP);
-  const chosen = states.includes(picked) ? picked : states[0];
-  const list = rows.filter((r) => r.main.state === chosen);
-
-  if (!chosen)
-    return (
-      <Section title={t("due")}>
-        <Card>{d.agreements > 0 ? <Empty icon="checkCircle" tone="green" title={t("allPaid")} lead={t("allPaidLead", { days: DUE_AHEAD })} /> : <Empty icon="people" title={t("noAgreements")} lead={t("noAgreementsLead")} />}</Card>
-      </Section>
-    );
+  const s = useTranslations("sales");
+  const a = useTranslations("agreements");
+  const { data } = useStore("recent", {});
+  if (!data) return null;
+  const list = [
+    ...data.sales.map((x) => ({ key: x.id, to: "/sale/[id]" as const, icon: "cart" as const, title: x.customerName ?? t("walkIn"), kind: t("sale", { number: x.number }), at: x.createdAt, amount: x.total, mark: x.status !== "completed" && s(`statuses.${x.status}`), off: x.status === "cancelled" || x.status === "returned" })),
+    ...data.payments.map((x) => ({ key: x.id, to: "/payment/[id]" as const, icon: "cash" as const, title: x.customerName, kind: t("payment", { number: x.number }), at: x.receivedAt, amount: x.amount, mark: x.reversed && a("reversed"), off: x.reversed })),
+  ]
+    .sort((x, y) => y.at.getTime() - x.at.getTime())
+    .slice(0, 5);
   return (
-    <Section title={t("due")}>
-      <Chips
-        items={states.map((key) => ({ key, label: names[key], count: count(key), dot: key === "paid" ? color.up : due[key].mark }))}
-        chosen={chosen}
-        onChoose={(key) => {
-          setPicked(key);
-          setLimit(STEP);
-        }}
-      />
+    <Section title={t("recent")}>
       <Rows>
-        {list.slice(0, limit).map((row) => (
-          <DueRow key={row.id} row={row} today={d.today} />
+        {list.length === 0 && <Empty icon="cart" title={t("recentEmpty")} />}
+        {list.map((x) => (
+          <Row
+            key={x.key}
+            mark={<IconMark icon={x.icon} tone={x.off ? "gray" : x.icon === "cash" ? "green" : "blue"} />}
+            title={x.title}
+            lead={`${x.kind} · ${businessDate(x.at) === businessDate() ? formatDateTime(x.at).slice(-5) : formatDateTime(x.at).slice(0, 5)}`}
+            value={<Sum value={x.amount} c={x.off ? color.faint : color.text} style={x.off && { textDecorationLine: "line-through" }} />}
+            note={x.mark && <Badge tone={x.off ? "gray" : "amber"}>{x.mark}</Badge>}
+            onPress={() => router.push({ pathname: x.to, params: { id: x.key } })}
+          />
         ))}
-        {list.length > limit && (
-          <Pressable key="more" accessibilityRole="button" onPress={() => setLimit(limit + 25)} style={{ alignItems: "center", padding: 15 }}>
-            <Txt v="sub" c={color.brandPale} style={{ fontWeight: "600" }}>
-              {t("more", { count: list.length - limit })}
-            </Txt>
-          </Pressable>
-        )}
       </Rows>
     </Section>
   );

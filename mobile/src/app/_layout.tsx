@@ -57,7 +57,7 @@ export default function RootLayout() {
 const Guard = ({ on, children }: { on: boolean; children: ReactNode }) => (on ? <IdleLock>{children}</IdleLock> : <View style={{ flex: 1 }}>{children}</View>);
 
 function Screens() {
-  const { phase } = useSession();
+  const { phase, store } = useSession();
   return (
     <Stack
       screenOptions={{
@@ -69,18 +69,39 @@ function Screens() {
         title: "",
       }}
     >
-      <Stack.Protected guard={phase === "open"}>
+      <Stack.Protected guard={phase === "open" && !!store}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="customer/[id]" />
         <Stack.Screen name="agreement/[id]" />
         <Stack.Screen name="payment/[id]" />
         <Stack.Screen name="sale/[id]" />
+        <Stack.Screen name="product/[id]" />
+        <Stack.Screen name="payments" />
+        <Stack.Screen name="reports" />
+        <Stack.Screen name="calendar" />
+        <Stack.Screen name="duplicates" />
+        <Stack.Screen name="store-settings" />
+        <Stack.Screen name="bot" />
+        <Stack.Screen name="assistant" options={{ presentation: "modal" }} />
+        <Stack.Screen name="goods" options={{ presentation: "modal" }} />
+        <Stack.Screen name="product-form" options={{ presentation: "modal" }} />
+        <Stack.Screen name="variant-form" options={{ presentation: "modal" }} />
+        <Stack.Screen name="refund/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="merge/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="change-pin" options={{ presentation: "modal" }} />
+        <Stack.Screen name="change-password" options={{ presentation: "modal" }} />
         <Stack.Screen name="sell" options={{ presentation: "fullScreenModal", headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="customer-form" options={{ presentation: "modal" }} />
         <Stack.Screen name="pay/[id]" options={{ presentation: "modal" }} />
       </Stack.Protected>
+      {/* Also the first page of a seller who has no store yet. */}
+      <Stack.Protected guard={phase === "open"}>
+        <Stack.Screen name="new-store" options={store ? { presentation: "modal" } : { headerShown: false, animation: "fade" }} />
+      </Stack.Protected>
       <Stack.Protected guard={phase === "signedOut"}>
         <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />
+        <Stack.Screen name="sign-up" options={{ headerShown: false }} />
+        <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={phase === "locked" || phase === "noPin"}>
         <Stack.Screen name="lock" options={{ headerShown: false, animation: "fade" }} />
