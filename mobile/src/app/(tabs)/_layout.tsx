@@ -5,7 +5,6 @@ import { color } from "~/lib/theme";
 // The phone's own tab bar.
 export default function Tabs() {
   const t = useTranslations("storeNav");
-  const p = useTranslations("payments");
   const s = useTranslations("sales");
   return (
     <NativeTabs tintColor={color.brandPale} backgroundColor={process.env.EXPO_OS === "ios" ? undefined : color.card} indicatorColor="#6d40d266" minimizeBehavior="onScrollDown" labelVisibilityMode="labeled">
@@ -21,13 +20,13 @@ export default function Tabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
         <NativeTabs.Trigger.Label>{t("customers")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="payments">
-        <NativeTabs.Trigger.Icon sf={{ default: "banknote", selected: "banknote.fill" }} md="payments" />
-        <NativeTabs.Trigger.Label>{p("title")}</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="products">
+        <NativeTabs.Trigger.Icon sf={{ default: "shippingbox", selected: "shippingbox.fill" }} md="package_2" />
+        <NativeTabs.Trigger.Label>{t("products")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} md="settings" />
-        <NativeTabs.Trigger.Label>{t("settings")}</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="menu">
+        <NativeTabs.Trigger.Icon sf="line.3.horizontal" md="menu" />
+        <NativeTabs.Trigger.Label>{t("menu")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

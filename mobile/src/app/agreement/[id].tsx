@@ -6,14 +6,17 @@ import { businessDate, daysBetween, formatDate, formatDateTime } from "@/lib/dat
 import { formatUzs, sum } from "@/lib/money";
 import { reminderText } from "@/lib/reminder";
 import { Icon } from "~/components/icon";
+import { PaperButtons } from "~/components/paper-buttons";
 import { Progress } from "~/components/progress";
 import { Sum, Txt } from "~/components/txt";
 import { Action, Badge, Button, buzz, Card, Notice, Page, Press, Row, Rows, Section, Toggle } from "~/components/ui";
-import { type Answer, Refused } from "~/lib/api";
+import type { Answer } from "~/lib/api";
 import { call, sms, sure } from "~/lib/contact";
+import { contractPaper } from "~/lib/paper";
 import { useSession } from "~/lib/session";
 import { color, gradient, tone } from "~/lib/theme";
 import { AGREEMENT_TONE, ITEM_TONE } from "~/lib/tones";
+import { useRemind } from "~/lib/use-remind";
 import { useAct, useErrorText, useStore } from "~/lib/use-store";
 
 type Data = Answer<"agreement">;
@@ -36,27 +39,20 @@ function Agreement({ d }: { d: Data }) {
   const o = useTranslations("overview");
   const c = useTranslations("common");
   const m = useTranslations("mobile");
+  const paper = useTranslations("contract");
   const { store } = useSession();
   const { error } = useErrorText();
-  const remind = useAct("remind");
+  const remind = useRemind();
   const dispute = useAct("setDisputed");
   const { agreement: a } = d;
   const open = (a.status === "active" || a.status === "disputed") && d.remaining > 0n;
   const today = businessDate();
 
-  async function sendReminder() {
-    try {
-      await remind.mutateAsync({ id: a.id });
-      buzz("Success");
-    } catch (e) {
-      const { dueDate, amount } = owedNow(d.schedule, today);
-      // Not connected to the store's bot: the same text by SMS, from the seller's own phone.
-      if (e instanceof Refused && e.code === "telegramNotLinked" && dueDate)
-        sms(d.customerPhone, reminderText(daysBetween(dueDate, today), { amount: amount.toString(), dueDate, number: String(a.number), store: store?.name ?? "" }, d.card));
-      else buzz("Error");
-    }
+  function sendReminder() {
+    const { dueDate, amount } = owedNow(d.schedule, today);
+    if (dueDate) remind.send(a.id, d.customerPhone, reminderText(daysBetween(dueDate, today), { amount: amount.toString(), dueDate, number: String(a.number), store: store?.name ?? "" }, d.card));
   }
-  const refused = remind.error instanceof Refused && remind.error.code === "telegramNotLinked" ? null : error(remind.error ?? dispute.error);
+  const refused = remind.refused ?? error(dispute.error);
 
   return (
     <>
@@ -96,16 +92,17 @@ function Agreement({ d }: { d: Data }) {
         {open && <Action main icon="cash" label={m("pay")} onPress={() => router.push({ pathname: "/pay/[id]", params: { id: a.id } })} />}
         <Action icon="phone" label={o("call")} onPress={() => call(d.customerPhone)} />
         <Action icon="sms" label={m("sms")} onPress={() => sms(d.customerPhone)} />
-        {open && <Action icon="bell" label={o("remind")} disabled={remind.isPending} onPress={sendReminder} />}
+        {open && <Action icon="bell" label={o("remind")} disabled={remind.busy} onPress={sendReminder} />}
       </View>
       {refused && <Notice>{refused}</Notice>}
-      {remind.isSuccess && (
+      {remind.sent && (
         <Txt v="sub" role="status" c={color.up} style={{ textAlign: "center" }}>
           {o("reminded")}
         </Txt>
       )}
 
       {a.status === "pending" && <Confirm d={d} />}
+      {a.status !== "pending" && a.warnings.length > 0 && <Warnings of={a.warnings} />}
 
       <Section title={t("schedule")} aside={<Txt v="sub" c={color.dim}>{t("scheduleLead", { count: a.installmentsCount })}</Txt>}>
         <Card style={{ gap: 0, paddingVertical: 8 }}>
@@ -146,10 +143,18 @@ function Agreement({ d }: { d: Data }) {
             <Row key="price" title={<Txt v="sub" c={color.dim}>{t("cashPrice")}</Txt>} value={<Sum value={a.cashPrice} />} />,
             <Row key="markup" title={<Txt v="sub" c={color.dim}>{t("markup")}</Txt>} value={<Sum value={a.markup} />} />,
             <Row key="down" title={<Txt v="sub" c={color.dim}>{t("downPayment")}</Txt>} value={<Sum value={a.downPayment} />} />,
+            <Row key="count" title={<Txt v="sub" c={color.dim}>{t("count")}</Txt>} value={<Txt v="strong">{a.installmentsCount}</Txt>} />,
             <Row key="first" title={<Txt v="sub" c={color.dim}>{t("firstDue")}</Txt>} value={<Txt v="strong">{formatDate(a.firstDueDate)}</Txt>} />,
             <Row key="sale" title={t("sale")} last={<Icon name="chevron" size={14} c={color.faint} />} onPress={() => router.push({ pathname: "/sale/[id]", params: { id: a.saleId } })} />,
           ]}
         </Rows>
+      </Section>
+
+      <Section title={t("contract")}>
+        <PaperButtons name={`${m("contractFile")}-${a.number}`} html={() => contractPaper(d, paper)} />
+        <Txt v="small" selectable c={color.faint} style={{ paddingHorizontal: 4 }}>
+          {t("hash")}: {a.termsHash}
+        </Txt>
       </Section>
 
       {(a.status === "active" || a.status === "disputed") && (
@@ -170,6 +175,11 @@ const Small = ({ label, value, right }: { label: string; value: bigint; right?: 
   </View>
 );
 
+function Warnings({ of }: { of: unknown[] }) {
+  const t = useTranslations("agreements");
+  return <Notice kind="warn">{`${t("pq294Title")}: ${(of as ("term" | "priceCap" | "markupCap")[]).map((w) => t(`pq294.${w}`)).join("; ")}`}</Notice>;
+}
+
 function Confirm({ d }: { d: Data }) {
   const t = useTranslations("agreements");
   const { error, fieldError } = useErrorText();
@@ -185,7 +195,7 @@ function Confirm({ d }: { d: Data }) {
       </Txt>
       {warnings.length > 0 && (
         <>
-          <Notice kind="warn">{`${t("pq294Title")}: ${(warnings as ("term" | "priceCap" | "markupCap")[]).map((w) => t(`pq294.${w}`)).join("; ")}`}</Notice>
+          <Warnings of={warnings} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Txt v="sub" style={{ flex: 1 }}>
               {t("warningsExplained")}

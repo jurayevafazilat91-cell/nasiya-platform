@@ -8,12 +8,10 @@ import { Txt } from "~/components/txt";
 import { Button, buzz, Notice } from "~/components/ui";
 import { ask } from "~/lib/api";
 import { sure } from "~/lib/contact";
+import { SECRET } from "~/lib/secret";
 import { choosePin, signOut, unlock, useSession } from "~/lib/session";
 import { color } from "~/lib/theme";
 import { useErrorText } from "~/lib/use-store";
-
-// The keyboard must not suggest, correct or learn the code (D-053).
-const SECRET = { secureTextEntry: true, autoCapitalize: "none", autoCorrect: false, spellCheck: false, autoComplete: "off", textContentType: "none", importantForAutofill: "no" } as const;
 
 export default function Lock() {
   const { phase } = useSession();
@@ -67,13 +65,14 @@ function Open() {
 
 function Choose() {
   const t = useTranslations("pin");
+  const m = useTranslations("mobile");
   const { formError, fieldError } = useErrorText();
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
   const act = useMutation({ mutationFn: () => choosePin(pin, again), onError: () => buzz("Error") });
   const problem = formError(act.error);
   return (
-    <Gate title={t("createTitle")} lead={t("createLead")}>
+    <Gate title={t("createTitle")} lead={m("pinLead")}>
       <View style={{ gap: 14 }}>
         {problem && <Notice>{problem}</Notice>}
         <Field label={t("new")} hint={t("hint")} value={pin} onChangeText={setPin} error={fieldError(act.error, "pin")} {...SECRET} />

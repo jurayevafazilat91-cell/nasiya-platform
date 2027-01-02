@@ -95,8 +95,8 @@ export function Section({ title, aside, children }: { title: string; aside?: Rea
 }
 
 // Rows in one card, with a hairline between them that starts under the text.
-export function Rows({ children }: { children: ReactNode[] }) {
-  const rows = children.flat().filter(Boolean);
+export function Rows({ children }: { children: ReactNode }) {
+  const rows = [children].flat(2).filter(Boolean);
   return (
     <Card style={{ paddingHorizontal: 0, paddingVertical: 4, gap: 0, overflow: "hidden" }}>
       {rows.map((row, i) => (
@@ -143,6 +143,21 @@ export function Row({ mark, title, lead, value, note, onPress, last }: { mark?: 
     <Pressable accessibilityRole="button" onPress={onPress} android_ripple={{ color: color.raised }} style={({ pressed }) => [styles.row, pressed && process.env.EXPO_OS !== "android" && { backgroundColor: color.raised }]}>
       {body}
     </Pressable>
+  );
+}
+
+// At the end of a row that opens a page.
+export const chevron = <Icon name="chevron" size={14} c={color.faint} />;
+
+export const ToggleRow = ({ label, ...toggle }: { label: string; on: boolean; onChange: (on: boolean) => void }) => <Row title={<Txt v="sub">{label}</Txt>} last={<Toggle label={label} {...toggle} />} />;
+
+// The server sends no longer list (LIST_LIMIT in server/services/context.ts).
+export function Limited({ rows }: { rows: number }) {
+  const t = useTranslations("reports");
+  return rows < 500 ? null : (
+    <Txt v="small" c={color.faint} style={{ textAlign: "center", padding: 18 }}>
+      {t("limited", { count: rows })}
+    </Txt>
   );
 }
 
@@ -245,10 +260,11 @@ export function Scroller(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance
   );
 }
 
-// A scrolling page of one answer.
-export function Page<T>({ asked, children, ...props }: Omit<ScrollViewProps, "children"> & { asked: Asked<T>; children: (data: T) => ReactNode }) {
+// A scrolling page of one answer; `head` stays above it while another answer is on its way.
+export function Page<T>({ asked, head, children, ...props }: Omit<ScrollViewProps, "children"> & { asked: Asked<T>; head?: ReactNode; children: (data: T) => ReactNode }) {
   return (
     <Scroller {...props} contentContainerStyle={[styles.page, props.contentContainerStyle]} refreshControl={pullToAsk(asked)}>
+      {head}
       {asked.data === undefined ? <Waiting asked={asked} /> : children(asked.data)}
     </Scroller>
   );

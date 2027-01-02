@@ -100,6 +100,3 @@ export function goodKey(brand: string | null, ...parts: string[]) {
   const [name, maker] = [plain(parts.join("")), plain(brand ?? "")];
   return maker && name.startsWith(maker) && name !== maker ? name.slice(maker.length) : name;
 }
-
-// What a piece is sold for: the cost and the markup, up to a whole thousand.
-export const withMarkup = (cost: bigint, percent: number) => ((cost * BigInt(100 + percent) + 99_999n) / 100_000n) * 1000n;

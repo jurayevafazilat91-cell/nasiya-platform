@@ -1,11 +1,11 @@
 import type { z } from "zod";
 import { unpack } from "@/lib/wire";
-import type { sellerOps, storeOps } from "@/server/app-api";
+import type { accountOps, sellerOps, storeOps, visitorOps } from "@/server/app-api";
 
 // The site's side is server/app-api.ts; the types of questions and answers come from there.
 
 type StoreOps = typeof storeOps;
-type Ops = StoreOps & typeof sellerOps;
+type Ops = StoreOps & typeof sellerOps & typeof accountOps & typeof visitorOps;
 export type StoreOp = keyof StoreOps;
 export type Ask<K extends keyof Ops> = z.input<Ops[K]["input"]>;
 export type Answer<K extends keyof Ops> = Awaited<ReturnType<Ops[K]["run"]>>;
@@ -32,11 +32,12 @@ let shut: (code: "signedOut" | "locked") => void = () => {};
 export const onShut = (then: typeof shut) => (shut = then);
 
 const WAIT = 25_000;
+const LONG = 100_000; // a long list on a photo is read for up to 80 seconds (server/ai/config.ts)
 
 async function post(op: string, input: object): Promise<unknown> {
   const { token, pin, slug } = keys;
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), WAIT);
+  const timer = setTimeout(() => stop.abort(), op === "readGoods" ? LONG : WAIT);
   let status: number;
   let body: { error?: string; fieldErrors?: Record<string, string>; data?: unknown } | null;
   try {
@@ -61,4 +62,3 @@ async function post(op: string, input: object): Promise<unknown> {
 }
 
 export const ask = <K extends keyof Ops>(op: K, input: Ask<K>) => post(op, input as object) as Promise<Answer<K>>;
-export const signInWith = (email: string, password: string) => post("signIn", { email, password }) as Promise<{ token: string }>;

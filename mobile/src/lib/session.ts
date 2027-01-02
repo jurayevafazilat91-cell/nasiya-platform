@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
-import { type Answer, ask, keys, onShut, Refused, signInWith } from "~/lib/api";
+import { type Answer, ask, keys, onShut, Refused } from "~/lib/api";
 import { load, save } from "~/lib/storage";
 
 // Who is using the app and how far they have got: the account, then the cabinet's code, then the store.
@@ -45,8 +45,8 @@ function close(phase: "signedOut" | "locked") {
 }
 onShut(close);
 
-// Asks the site where this seller stands.
-async function enter() {
+// Asks the site where this seller stands; also after a change of the store's name or a new store.
+export async function enter() {
   const { name, email, pin, stores } = await ask("session", {});
   if (pin !== "open") return set({ phase: pin === "none" ? "noPin" : "locked", name, email });
   const last = await load("store");
@@ -65,8 +65,34 @@ export async function start() {
 }
 
 export async function signIn(email: string, password: string) {
-  keys.token = (await signInWith(email, password)).token;
-  await save("session", keys.token);
+  await begin((await ask("signIn", { email, password, rememberMe: "on" })).token);
+}
+
+async function begin(token: string) {
+  keys.token = token;
+  await save("session", token);
+  await enter();
+}
+
+// False: the address has to be confirmed first, by the letter that was sent to it.
+export async function signUp(form: { name: string; email: string; password: string }) {
+  const { token } = await ask("signUp", form);
+  if (token) await begin(token);
+  return !!token;
+}
+
+// The site ends every session, this one too, and gives a new one.
+export async function changePassword(currentPassword: string, password: string) {
+  const { token, pin } = await ask("changePassword", { currentPassword, password });
+  keys.token = token;
+  keys.pin = pin;
+  await save("session", token);
+}
+
+export async function createStore(storeName: string, slug: string) {
+  await ask("createStore", { storeName, slug });
+  await save("store", slug.trim()).catch(() => {});
+  queries.clear();
   await enter();
 }
 

@@ -73,6 +73,12 @@ export function formatRange(from: string, to: string): string {
   return `${from.slice(0, 4) === to.slice(0, 4) ? formatDate(from).slice(0, 5) : formatDate(from)} – ${formatDate(to)}`;
 }
 
+// The period a seller chose day by day: in order and at most a year long (validation.ts dateRange). The day chosen last stays.
+export function fitPeriod(from: string, to: string, chosen: "from" | "to"): { from: string; to: string } {
+  if (chosen === "to") return { from: [addMonthsClamped(to, -12), [from, to].sort()[0]].sort()[1], to };
+  return { from, to: [addMonthsClamped(from, 12), [from, to].sort()[1]].sort()[0] };
+}
+
 export function formatDateTime(at: Date | string, timeZone = BUSINESS_TZ): string {
   const p = parts(new Date(at), timeZone, true);
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;

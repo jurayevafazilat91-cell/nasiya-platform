@@ -11,6 +11,7 @@ import { type Line, lineTotal, useCart } from "~/components/cart";
 import { CloseButton } from "~/components/close-button";
 import { Field, SumField } from "~/components/field";
 import { Icon } from "~/components/icon";
+import { Scan } from "~/components/scan";
 import { Search } from "~/components/search";
 import { Stepper } from "~/components/stepper";
 import { Sum, Txt } from "~/components/txt";
@@ -120,7 +121,7 @@ function CartLine({ line: l }: { line: Line }) {
             <Icon name="trash" size={19} c={color.down} />
           </Pressable>
         </View>
-        {l.isSerialized && <Field label={t("serial")} value={l.serial} onChangeText={(serial) => changeLine(l.key, { serial })} error={typedWrong(l.serial) ? e("imeiInvalid") : null} maxLength={40} autoFocus={!l.serial} autoCapitalize="characters" autoCorrect={false} autoComplete="off" style={{ fontVariant: ["tabular-nums"] }} />}
+        {l.isSerialized && <Field label={t("serial")} value={l.serial} onChangeText={(serial) => changeLine(l.key, { serial })} error={typedWrong(l.serial) ? e("imeiInvalid") : null} maxLength={40} last={<Scan onCode={(serial) => changeLine(l.key, { serial })} />} autoFocus={!l.serial} autoCapitalize="characters" autoCorrect={false} autoComplete="off" style={{ fontVariant: ["tabular-nums"] }} />}
         {discounting && <SumField label={t("discount")} value={l.discount} onChange={(discount) => changeLine(l.key, { discount })} error={lineTotal(l) < 0n ? e("discountInvalid") : null} autoFocus={!l.discount} />}
         {(!l.isSerialized || !discounting) && (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 28 }}>

@@ -1,12 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Linking, Pressable, type TextInputInstance, View } from "react-native";
+import { Pressable, type TextInputInstance, View } from "react-native";
 import { useTranslations } from "use-intl";
 import { Field } from "~/components/field";
 import { Gate } from "~/components/gate";
 import { Txt } from "~/components/txt";
 import { Button, buzz, Notice } from "~/components/ui";
-import { SITE } from "~/lib/api";
 import { signIn } from "~/lib/session";
 import { color } from "~/lib/theme";
 import { useErrorText } from "~/lib/use-store";
@@ -30,13 +30,13 @@ export default function SignIn() {
         <View style={{ marginTop: 6 }}>
           <Button label={t("submit")} busy={act.isPending} onPress={() => act.mutate()} />
         </View>
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => Linking.openURL(`${SITE}/reset-password`)} style={{ alignSelf: "center", padding: 8 }}>
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push("/reset-password")} style={{ alignSelf: "center", padding: 8 }}>
           <Txt v="sub" c={color.brandPale}>
             {t("forgot")}
           </Txt>
         </Pressable>
       </View>
-      <Pressable accessibilityRole="link" hitSlop={8} onPress={() => Linking.openURL(`${SITE}/sign-up`)} style={{ alignSelf: "center" }}>
+      <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push("/sign-up")} style={{ alignSelf: "center" }}>
         <Txt v="sub" c={color.dim} style={{ textAlign: "center" }}>
           {t("noAccount")} <Txt v="sub" c={color.brandPale}>{nav("signUp")}</Txt>
         </Txt>

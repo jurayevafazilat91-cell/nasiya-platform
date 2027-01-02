@@ -4,8 +4,8 @@ import { Check, PackagePlus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
-import { type GoodsDocument as Document, withMarkup } from "@/lib/goods";
-import { formatUzs, parseUzs } from "@/lib/money";
+import type { GoodsDocument as Document } from "@/lib/goods";
+import { formatUzs, parseUzs, withMarkup } from "@/lib/money";
 import { addGoodsAction } from "./actions";
 import { Card, Thinking } from "./answers";
 

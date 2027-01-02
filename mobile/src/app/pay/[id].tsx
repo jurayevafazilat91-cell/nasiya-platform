@@ -9,6 +9,7 @@ import { CloseButton } from "~/components/close-button";
 import { Field } from "~/components/field";
 import { Icon } from "~/components/icon";
 import { AT_TILL, type Method, Methods } from "~/components/methods";
+import { ReceiptPhoto } from "~/components/receipt-photo";
 import { Txt } from "~/components/txt";
 import { Button, buzz, Notice, Page, Press, Scroller, tap } from "~/components/ui";
 import type { Answer } from "~/lib/api";
@@ -132,6 +133,9 @@ function Form({ d }: { d: Answer<"agreement"> }) {
             );
           })}
         </View>
+
+        {/* What the seller typed while the photo was being read stays. */}
+        <ReceiptPhoto onSum={(sum) => setAmount((now) => (sum === null ? "" : now || formatUzs(sum)))} />
 
         <Methods label={t("method")} items={METHODS} chosen={method} onChoose={setMethod} />
 
