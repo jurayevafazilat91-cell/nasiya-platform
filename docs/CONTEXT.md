@@ -20,6 +20,7 @@ Nasiya Platform: installment ("nasiya") sales and debt tracking for electronics 
 | Tally AI in that bot (D-056) | the seller: `server/services/telegram-seller.ts`; a customer: `answerCustomer` in `server/services/assistant.ts` |
 | The assistant "Tally AI" (D-040, D-041, D-054) and its free models (D-045) | `app/app/[slug]/assistant/`, `lib/assistant.ts`, `server/ai/` |
 | Goods from a photo of a supplier's document (D-055) | `app/app/[slug]/assistant/goods.tsx`, `lib/goods.ts`, `server/services/goods.ts` |
+| The seller's mobile app (D-057) | `mobile/` (Expo); its side of the site: `server/app-api.ts`, `app/api/m/` |
 | Business logic, the only code that writes | `server/services/` |
 | Who may open a store | `requireMember` in `server/auth/session.ts`; the seller's code before it (D-052): `server/auth/pin.ts`, `/lock` |
 | Tenant transaction (RLS) | `withContext` in `server/db.ts`, `inTenant` in `server/services/context.ts` |
@@ -39,6 +40,7 @@ A write goes: server action → `requireMember(slug)` → zod → service inside
 - Sales, payments and refunds take an idempotency key.
 - A new table needs `tenant_id`, forced RLS, composite foreign keys and grants for `nasiya_app` in the same migration.
 - Terms of a confirmed agreement never change. Receipts say they are not fiscal.
+- An operation of `server/app-api.ts` only grows: installed apps are older than the site, so nothing there is renamed, removed or made required.
 - Synthetic data only, everywhere. The repository is public: no real names, phone numbers, emails or secrets.
 
 ## Commands
@@ -61,6 +63,7 @@ A write goes: server action → `requireMember(slug)` → zod → service inside
 | Why something is the way it is | one entry of [DECISIONS](DECISIONS.md) (`graphify section "D-029"`) |
 | Isolation, auth, audit | [SECURITY](SECURITY.md) |
 | Money invariants the tests cover | [TEST_PLAN](TEST_PLAN.md) |
+| The mobile app: how it runs, what it has | [MOBILE_APP](MOBILE_APP.md) |
 | Hosting and release | [DEPLOYMENT_AND_OPERATIONS](DEPLOYMENT_AND_OPERATIONS.md) |
 | Law (PQ-294, personal data) | [COMPLIANCE_RESEARCH](COMPLIANCE_RESEARCH.md) |
 

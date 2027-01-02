@@ -21,6 +21,7 @@ Status: written 2026-12-21, updated 2026-12-23 for one seller per store (D-029).
 - Better Auth for passwords, sessions, email verification, reset. Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` in production.
 - Rate limits stored in PostgreSQL (in-memory limits do not survive serverless instances). Generic responses for sign-in and reset (no account enumeration).
 - A session alone opens nothing in the cabinet: `requireUser` also wants the seller's code (D-052). `auth_pin` holds its scrypt hash over an HMAC with the server's secret, `auth_unlock` the sessions that are open.
+- The mobile app (D-057) sends the same two keys in headers to `/api/m/*`; a request with cookies only is refused there, so it cannot be forged from another site. The session's token lies in the phone's secure storage, the code's token only in memory.
 - Session revocation: on password change and reset. Membership is read from the database on every request, so a removed member loses access at once.
 
 ## Authorization

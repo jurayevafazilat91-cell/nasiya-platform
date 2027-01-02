@@ -1025,5 +1025,19 @@
     "off": "Rasm oʻqiydigan AI bu yerda ulanmagan. Mahsulotni qoʻlda qoʻshing.",
     "limit": "Bugungi yuk xati oʻqish limiti tugadi. Ertaga yana yuboring.",
     "vat": "Tannarxga QQS qoʻshilgan."
+  },
+  "mobile": {
+    "share": "Ulashish",
+    "sms": "SMS",
+    "days30": "Soʻnggi 30 kun",
+    "elsewhere": "Savdo, mahsulotlar, hisobot va Tally AI",
+    "elsewhereLead": "Hozircha saytda. Ilovaga navbat bilan qoʻshiladi.",
+    "openSite": "Saytni ochish",
+    "version": "Versiya {version}",
+    "signOutAsk": "Hisobdan chiqasizmi?",
+    "cancel": "Bekor qilish",
+    "app": "Ilova",
+    "pay": "Toʻlov",
+    "notFiscal": "Bu fiskal chek emas."
   }
 }

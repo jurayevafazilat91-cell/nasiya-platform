@@ -496,3 +496,14 @@ One bot serves both (D-035); who writes is known by the chat.
 - **Limits:** 10 questions a day for a customer and 30 for all customers of a store, after which the bot answers as before D-056.
 - **Model.** Qwen on Groq, then the same Qwen on Workers AI. In an exam of 30 customers' questions on a synthetic store (uz and ru, 2027-01-02) Llama, the seller's second model, wrote poor Uzbek and answered "I have paid" with nonsense. Photos come from Telegram at 1280 px, smaller than from the site (1600): all rows of four documents tried (2 to 20 rows) were still right.
 - **Left out:** voice messages (the free recognisers get half of the Uzbek words wrong, D-047), a memory of the conversation, the stock ("is it there?" is for the store), and a switch per store.
+
+## D-057 — A mobile app for the seller (2027-01-02, requested by the owner, who chose the look, the audience and the scope)
+
+- **A native app with Expo,** for iPhone and Android from one code, over a wrapped web page: the owner asked for the most professional look. The brand's dark violet stays; the tab bar, headers, sheets, switches and search are the phone's own.
+- **For the seller only.** Customers keep the link and the bot. In the end the app is to do everything the site does; it is built in slices ([MOBILE_APP](MOBILE_APP.md) has the list).
+- **In this repository, in `mobile/`,** with its own `package.json`, so that the app shares the texts, the dates, the money format and the types of the answers, and the site gets no new dependency.
+- **One route, `/api/m/<operation>`, over the same services.** Server actions cannot be used: their addresses change with every build, and an installed app is older than the site.
+- **Keys go in headers and a request with cookies only is refused,** so a page of another site cannot use the route through a browser's cookies. Sign-in goes through Better Auth's own handler, so its limit on guesses holds. Its `bearer` plugin was left out: it would hand the `HttpOnly` token to scripts on the site.
+- **The code (D-052) is asked on the phone as well:** after every start of the app and 15 idle minutes, also when they pass in the background. Its token is never written to the phone. Opening with a face or a finger is left for later.
+- **A reminder to a customer without Telegram** opens the phone's own SMS with the text ready; the seller sends it, and the store pays nothing.
+- **Left out for now:** Google sign-in (an account made with Google can set a password through "Parolni unutdingizmi?"), work without internet, push notifications.
